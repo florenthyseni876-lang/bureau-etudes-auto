@@ -502,7 +502,7 @@ func _test_express() -> Array:
 	var regler := func(oui: bool) -> void:
 		if car.patron.express(z) != oui:
 			PanneauxEmployes.bureau(car, z)
-			_panneau().appuyer("Commande express en travail automatique : %s" % ("non" if oui else "oui"))
+			_panneau().appuyer("Commande express : %s" % ("non" if oui else "oui"))
 			Interface.fermer_tout()
 	# [cas, heure, compte, réglage, pièces, mode attendu (« » : rien), prix des pièces, ce que dit le message, ce qu'il ne dit pas]
 	var ex := "en express (%s de port), livraison aujourd'hui à 11 h 30." % Partie.euros(18.0)
