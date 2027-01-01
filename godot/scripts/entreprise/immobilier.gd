@@ -342,6 +342,12 @@ func dormir(id: String) -> bool:
 	Interface.notifier("Une bonne nuit de sommeil. Jour %d, %s." % [Partie.jour, heure(w)], "bien")
 	if bilan != "":
 		Interface.notifier(bilan, "info")
+	var poche := PremiersPasPatron.ou_est_l_argent(carriere)
+	if poche != "":
+		Interface.notifier(poche, "bien")
+	var ou := carriere.patron.conseil_des_prix()
+	if ou != "":
+		Interface.notifier("%s : des clients repartent faute de place et vos notes sont bonnes. Vous pouvez monter vos prix : ordinateur du bureau, « Changer mes prix »." % StockAtelier.nom_lieu(ou), "bien")
 	var p := bien(id)
 	var n := int(p.get("repos", 0)) if a(id) else 0
 	if n > 0 and titre(id).mode == "loc":

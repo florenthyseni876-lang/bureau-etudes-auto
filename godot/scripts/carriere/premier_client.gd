@@ -58,8 +58,10 @@ static func phase(a: Atelier, o: Dictionary) -> String:
 			return "rendre"
 		return "refermer" if not a.blocage(o).is_empty() else "ramener"
 	var l := pieces(a, o)
-	if not Diagnostic.a_controler(o).is_empty():       # avant d'aller chercher les pièces : il en faut peut-être d'autres
-		return "reparer"
+	var a_voir := Diagnostic.a_controler(o)
+	if not a_voir.is_empty():       # avant d'aller chercher les pièces : il en faut peut-être d'autres ; aux roues ou dessous, il faut le pont
+		var en_bas := a_voir.any(func(id: String) -> bool: return Catalogues.piece(id).zone in ["capot", "cabine"])
+		return "reparer" if en_bas or a.pont_de(a.voiture_de(o)) != null else "monter"
 	if not (l.commander as Array).is_empty():
 		return "commander"
 	if not (l.prendre as Array).is_empty():

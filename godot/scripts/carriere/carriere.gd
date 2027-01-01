@@ -363,6 +363,8 @@ func sur_evenement(nom: String, d: Dictionary) -> void:
 		patron.operation(str(d.zone), float(d.dx), str(d.motif), str(d.cat))
 	elif nom == "atelier:client_arrive":
 		patron.arrivee(d.get("ordre", {}))
+	elif nom == "atelier:file_perdue":
+		patron.client_perdu(str(d.zone))
 	elif nom == "carriere:entre_usine":
 		if EssaiFluidite.en_cours == null:      # l'essai de fluidité y passe tout seul : ce n'est pas une visite
 			c.stats.usine_vue = Partie.jour

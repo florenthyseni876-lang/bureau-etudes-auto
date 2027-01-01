@@ -370,7 +370,20 @@ func _test_comptoir_court() -> Array:
 	r.rechargee = not "écanicien" in lire.call()
 	car.embaucher("meca")
 	r.nouveau_poste = "Pour quitter ce poste" in lire.call()
-	r.reprise = "Reprendre le garage" in lire.call() and not "quitter ce poste" in lire.call()
+	r.reprise = "Reprendre le garage" in lire.call() and not "quitter ce poste" in lire.call() and "de loyer et charges" in lire.call()
+	# patron : l'explication une fois ; ensuite le loyer et les boutons. Une pièce absente : à lui de la commander
+	car.c.coin = true
+	car.embaucher("patron")
+	var patron: String = lire.call()
+	r.patron = "Vous pouvez aussi travailler ailleurs" in patron and "Mon garage" in patron
+	patron = lire.call()
+	r.patron_court = not "travailler ailleurs" in patron and "Loyer et charges" in patron and "Recruter" in patron and "Mon garage" in patron
+	while a.stock.qte("garage1", "huile") > 0:
+		a.stock.prendre("garage1", "huile")
+	r.a_commander = "À commander à l'ordinateur du bureau" in lire.call()
+	a.stock.cmd.append({"id": "cx", "lieu": "garage1", "items": {"huile": 1}, "due": a.t_abs() + 600.0, "mode": "next", "cout": 0.0, "payer": "biz"})
+	r.commandee = not "À commander" in lire.call() and "Livraison" in lire.call()
+	a.stock.cmd.clear()
 	a.file.clear()
 	a.fermer_a_moi(o, a.voiture_de(o))
 	return [r.values().all(func(x: bool) -> bool: return x), str(r)]

@@ -14,6 +14,35 @@ static func a_recruter(car: Carriere, z: String) -> bool:
 	return not car.employes.staff(z).is_empty() or Partie.jour - int(car.societe(z).ex.debut) < JOURS or not car.employeur().zone == z
 
 
+## Ce que le garage paie en une semaine, quoi qu'il arrive : bâtiment, emprunt, salaires et cotisations.
+static func une_semaine(car: Carriere, z: String) -> float:
+	var l := 7.0 * 120.0
+	if z != "garage1":
+		l = car.immo.semaine(z) if car.immo.titre(z).mode == "loc" else maxf(car.immo.semaine(z), 7.0 * Immobilier.par_jour(car.immo.bien(z)))
+	for e: Dictionary in car.employes.staff(z):
+		l += float(e.salaire) * (1.0 + ReglesEmployes.TAXP) * 7.0 / 30.0
+	return l
+
+
+## Ce que l'on peut se verser en laissant une semaine de dépenses au compte ; 0 : rien, ou garage à deux.
+static func sans_risque(car: Carriere, z: String) -> float:
+	var s := car.societe(z)
+	if Associes.a_deux(s):
+		return 0.0
+	return maxf(0.0, floorf(minf(float(Societe.distribuable(s).payable), float(s.compte) - une_semaine(car, z)) / 10.0) * 10.0)
+
+
+## Au réveil, une seule fois par garage : où est l'argent que l'on gagne, et combien on peut en prendre. "" sinon.
+static func ou_est_l_argent(car: Carriere) -> String:
+	for z: String in car.garages_possedes():
+		var s := car.societe(z)
+		if not s.get("verser_dit", false) and sans_risque(car, z) >= A_VERSER:
+			s["verser_dit"] = true
+			return "%s : l'argent des voitures va sur le compte du garage (%s), pas dans votre poche. Vous pouvez vous verser %s sans le mettre en danger : ordinateur du bureau, « Compte du garage »." % [
+				StockAtelier.nom_lieu(z), Partie.euros(float(s.compte)), Partie.euros(sans_risque(car, z))]
+	return ""
+
+
 ## {titre, aide, zone} de l'étape en cours pour le premier garage qui en a besoin, {} s'il n'y a rien à faire.
 static func etape(car: Carriere) -> Dictionary:
 	for z: String in car.garages_possedes():
