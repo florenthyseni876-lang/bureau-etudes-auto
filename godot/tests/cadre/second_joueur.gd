@@ -7,6 +7,9 @@ var jeu: Jeu
 var fil := StreamPeerTCP.new()
 var _recu := ""
 var _occupe := false
+var _dits := {}                    ## journal des messages : texte → {recu, vu, parti} en ms (0 : pas encore)
+var _ensemble := 0                 ## le plus de messages vus en même temps
+var _lenteur := 0                  ## ms perdues à chaque image (machine chargée)
 
 
 func _ready() -> void:
@@ -28,6 +31,9 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _lenteur > 0:
+		OS.delay_msec(_lenteur)
+	_noter_messages()
 	fil.poll()
 	if fil.get_status() == StreamPeerTCP.STATUS_CONNECTING:
 		return
@@ -53,7 +59,42 @@ func _s() -> PartieADeux:
 	return jeu.get_node("PartieADeux") as PartieADeux
 
 
+## Un message ne reste que quelques secondes : on le note à chaque image, la suite de tests peut demander après coup.
+func _noter_messages() -> void:
+	var t := Time.get_ticks_msec()
+	var vus := Interface.notifications_visibles()
+	_ensemble = maxi(_ensemble, vus.size())
+	for x: String in vus + Interface._en_attente.map(func(m: Dictionary) -> String: return m.texte):
+		if not _dits.has(x):
+			_dits[x] = {"recu": t, "vu": 0, "parti": 0}
+	for x: String in _dits:
+		if vus.has(x):
+			if _dits[x].vu == 0:
+				_dits[x].vu = t
+			_dits[x].parti = 0
+		elif _dits[x].vu > 0 and _dits[x].parti == 0:
+			_dits[x].parti = t
+
+
 # ═══════════ Ordres ═══════════
+
+## Tous les messages depuis le début, et le plus grand nombre à la fois.
+func messages() -> Dictionary:
+	return {"dits": _dits, "ensemble": _ensemble}
+
+
+## Écran et journal vidés : ce qui suit ne dépend pas des messages de la connexion.
+func effacer_messages() -> bool:
+	Interface.effacer_notifications()
+	_dits.clear()
+	_ensemble = 0
+	return true
+
+
+func ralentir(ms: int) -> bool:
+	_lenteur = ms
+	return true
+
 
 func rejoindre(adresse: String, code: String, prenom: String) -> bool:
 	_s().rejoindre(adresse, code, prenom)
@@ -101,11 +142,6 @@ func conduire(gaz: float) -> bool:
 	if jeu.mode != "volant":
 		jeu.monter(jeu.voiture)
 	jeu.voiture.commande_externe = {"gaz": gaz, "volant": 0.0, "frein": false} if gaz != 0.0 else {}
-	return true
-
-
-func effacer_messages() -> bool:
-	Interface.effacer_notifications()
 	return true
 
 
