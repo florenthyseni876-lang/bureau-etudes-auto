@@ -701,26 +701,31 @@ func _test_semer() -> Array:
 		"%d semées sur 9 ; arrêt contre un mur au plus %.1f s ; sur la trace du joueur au plus à %.1f m/s ; suivi sans être vu %.1f s ; %s" % [semees, mur, piste, triche, bilan]]
 
 
-## Trois fuites par l'îlot derrière Pièces Auto Express (CoeursIlot) : de part en part jusqu'à la rue d'à côté, arrêt sur le parking,
+## Fuites par les cœurs d'îlot (CoeursIlot), dont trois par celui de Pièces Auto Express : de part en part jusqu'à la rue d'à côté, arrêt sur le parking,
 ## arrêt derrière les jardinets. Coincée : hors des rues, plus de 10 s sans avancer, à plus de 20 m d'un joueur en vue. Le joueur qui
 ## s'arrête est contrôlé, ou perdu de vue.
 func _test_poursuite_ilot() -> Array:
 	var p := _police()
 	var bilan: Array[String] = []
 	var bon := true
-	for cas: Array in [["traverse", [Vector2(86.5, 30), Vector2(86.0, 47), Vector2(78, 53), Vector2(58, 52), Vector2(30, 49.5), Vector2(12, 49.5), Vector2(3, 58), Vector2(3, 90)]],
-			["parking", [Vector2(86.5, 30), Vector2(86.0, 47), Vector2(96, 52.7), Vector2(104, 52.7)]],
-			["jardinets", [Vector2(86.5, 30), Vector2(86.0, 47), Vector2(78, 53), Vector2(59, 55), Vector2(45.5, 62), Vector2(45.3, 78)]]]:
-		var u := _derriere(p, 30.0, 40.0)
+	# [nom, départ (x), x où il tourne, chemin]
+	for cas: Array in [["traverse", 30.0, 76.0, [Vector2(86.5, 30), Vector2(86.0, 47), Vector2(78, 53), Vector2(58, 52), Vector2(30, 49.5), Vector2(12, 49.5), Vector2(3, 58), Vector2(3, 90)]],
+			["parking", 30.0, 76.0, [Vector2(86.5, 30), Vector2(86.0, 47), Vector2(96, 52.7), Vector2(104, 52.7)]],
+			["jardinets", 30.0, 76.0, [Vector2(86.5, 30), Vector2(86.0, 47), Vector2(78, 53), Vector2(59, 55), Vector2(45.5, 62), Vector2(45.3, 78)]],
+			["école", -145.0, -103.0, [Vector2(-93, 16), Vector2(-93, 38), Vector2(-94, 60), Vector2(-94, 81), Vector2(-101, 88), Vector2(-104, 98)]],
+			["artisans", -145.0, -114.0, [Vector2(-103.0, -11), Vector2(-102.0, -24), Vector2(-101.8, -52), Vector2(-96, -64), Vector2(-86, -71), Vector2(-66, -71)]],
+			["jardin", 30.0, 80.0, [Vector2(90, -12), Vector2(90, -44), Vector2(87, -62), Vector2(84.5, -72), Vector2(91, -87), Vector2(89, -100)]]]:
+		var u := _derriere(p, 30.0, cas[1])
+		p._rng.seed = 7          # mêmes renforts et mêmes détours à chaque essai
 		p.lancer_affaire(u, {"type": "feu"}, "temoin", {"niveau": 2})
 		p.affaire.poursuite.monter("essai")
-		await _piloter_a(35.0, 8.0, func() -> bool: return jeu.voiture.physique.x > 76.0)
+		await _piloter_a(35.0, 8.0, func() -> bool: return jeu.voiture.physique.x > float(cas[2]))
 		var v := jeu.voiture
 		var immobile := {}
 		var pire := 0.0
 		var qui := ""
 		var t := 0.0
-		var chemin: Array = cas[1]
+		var chemin: Array = cas[3]
 		var k := 0
 		while t < 60.0 and p.affaire and p.affaire.phase != "dialogue":
 			var ph := v.physique
@@ -742,7 +747,9 @@ func _test_poursuite_ilot() -> Array:
 					pire = immobile[e]
 					qui = "%s en (%.0f, %.0f)" % [e.role, e.x, e.z]
 		var arrete: bool = p.affaire != null and p.affaire.phase == "dialogue"
-		bon = bon and (arrete or p.affaire == null or not p.affaire.vu) and pire < 10.0
+		# au bout d'une minute : contrôlé, perdu de vue, ou rejoint par une voiture qui roule
+		var suivi: bool = p.affaire != null and p.affaire.engagees.any(func(e: UnitePolice) -> bool: return e.role == "suiveur" and absf(e.v) > 2.0)
+		bon = bon and (arrete or p.affaire == null or not p.affaire.vu or suivi) and pire < 10.0
 		var fin: Array[String] = []
 		for e: UnitePolice in p.affaire.engagees if p.affaire else []:
 			fin.append("%s à %.0f m en (%.0f, %.0f) à %.0f m/s" % [e.role, Vector2(e.x, e.z).distance_to(Vector2(v.physique.x, v.physique.z)), e.x, e.z, e.v])

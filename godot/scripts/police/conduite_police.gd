@@ -143,6 +143,12 @@ func itineraire(u: UnitePolice, cible: Dictionary) -> Array:
 
 ## Roule vers {voie, s, p} par les routes ; renvoie la distance qui reste (m).
 func aller_par(u: UnitePolice, dt: float, cible: Dictionary, vitesse: float, o := {}) -> float:
+	# elle vient de buter : elle ne se presse pas, même partie en recherche, tant qu'elle n'a pas retrouvé une rue et son allure
+	if u.t_piste > 0.0:
+		if police.routes.proche(Vector2(u.x, u.z), NAN, 9.0, true).is_empty():
+			vitesse = minf(vitesse, ALLURE_PISTE)
+		elif u.v > ALLURE_PISTE:
+			u.t_piste = 0.0
 	u.t_chemin -= dt
 	if u.chemin.is_empty() or (calculs > 0 and (u.t_chemin <= 0.0 or u.voie_cible != cible.voie)):
 		calculs -= 1
@@ -202,7 +208,8 @@ func suivre(u: UnitePolice, dt: float, j: Dictionary, niveau: int) -> void:
 	var rel := (ici - p).dot(avant)
 	_noter_piste(p)
 	# droit sur lui, sauf si elle vient de buter sur quelque chose (voiture garée, clôture)
-	u.t_piste = DETOUR if u.essais > 0 else maxf(0.0, u.t_piste - dt)
+	if u.essais > 0:
+		u.t_piste = DETOUR
 	if d < 45.0 and u.voit_joueur and (u.t_piste <= 0.0 or d < 9.0):
 		if vp < 1.5:
 			# il s'arrête : derrière lui, ou à côté si on l'a déjà dépassé

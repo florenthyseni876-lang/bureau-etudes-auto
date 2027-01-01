@@ -184,7 +184,9 @@ func _hall(murs: Node3D) -> void:
 	Outils3D.mur(murs, Vector3(0.9, 1.1, 1.7), _l(porte.x + 4.3, z0 + 1.5, 0.6))
 	if not await _souffler():
 		return
+	var deja := get_child_count()
 	await SalonConcession.meubler(self, plan, c, murs, Vitrines.neuves(zone_id, "hall"), _souffler)
+	Outils3D.limiter_la_portee(self, deja, HallVitre.PORTEE_MEUBLES)
 	var l := OmniLight3D.new()
 	l.position = _l(cx, cz, hh - 0.8)
 	l.omni_range = 19.0

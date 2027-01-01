@@ -9,7 +9,9 @@ const NOMBRE := 24
 const RAYON := 75.0
 const LOIN := 48.0              ## au-delà, une arrivée ou un départ ne se remarque pas
 ## genre de lieu → [ouverture, fermeture, part des places prises]
-const HEURES := {"terrasse": [8.0, 22.5, 0.62], "banc": [8.5, 20.0, 0.5], "abribus": [6.0, 23.0, 0.7]}
+const HEURES := {"terrasse": [8.0, 22.5, 0.62], "banc": [8.5, 20.0, 0.5], "abribus": [6.0, 23.0, 0.7],
+	"promenade": [8.5, 20.0, 0.55], "artisan": [7.8, 17.8, 0.8], "recreation": [0.0, 24.0, 0.85]}
+const RECREATIONS: Array[Vector2] = [Vector2(8.2, 8.6), Vector2(10.0, 10.5), Vector2(12.0, 13.6), Vector2(15.3, 15.8)]       ## la cour de l'école est vide le reste du temps
 enum Pose { DEBOUT = 0, DISCUTE = 1, ASSIS = 2, ASSIS_PARLE = 3 }
 
 var circ: Circulation
@@ -71,6 +73,8 @@ func occupee(place: Dictionary, heure: float) -> bool:
 	var h: Array = HEURES[place.genre]
 	if heure < h[0] or heure > h[1]:
 		return false
+	if place.genre == "recreation" and not RECREATIONS.any(func(r: Vector2) -> bool: return heure >= r.x and heure <= r.y):
+		return false
 	return float(absi(hash([place.id, Partie.jour, int(heure / 2.0)])) % 1000) / 1000.0 < float(h[2])
 
 
@@ -100,7 +104,8 @@ func _installer(p: Dictionary, place: Dictionary) -> void:
 	circ._rng = _rng
 	_rng.seed = hash([place.id, Partie.jour])
 	circ._habiller(p, tampon)
-	while p.k < 0.85:             # pas d'enfant seul
+	var ecolier: bool = place.genre == "recreation"
+	while ecolier != (p.k < 0.85):             # des enfants dans la cour de l'école, jamais seuls ailleurs
 		circ._habiller(p, tampon)
 	circ._rng = rng
 	p.place = place
@@ -110,7 +115,7 @@ func _installer(p: Dictionary, place: Dictionary) -> void:
 	p.ry = float(place.ry) + _rng.randf_range(-0.12, 0.12)
 	p.ph = _rng.randf() * TAU
 	var debout: bool = float(place.assise) <= 0.0
-	p.pose = Pose.DEBOUT if debout else (Pose.ASSIS_PARLE if place.genre == "terrasse" and _rng.randf() < 0.6 else Pose.ASSIS)
+	p.pose = (Pose.DEBOUT if place.genre == "abribus" else Pose.DISCUTE) if debout else (Pose.ASSIS_PARLE if place.genre == "terrasse" and _rng.randf() < 0.6 else Pose.ASSIS)
 	# assis : la hanche (0,93 m debout) descend un peu au-dessus de l'assise
 	p.y = float(place.pos.y) + (0.0 if debout else float(place.assise) + 0.1 - 0.93 * p.k)
 	_pris[place.id] = p

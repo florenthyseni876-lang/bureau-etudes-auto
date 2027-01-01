@@ -366,6 +366,13 @@ func _test_coeurs() -> Array:
 		if i.decor and (i.decor.racine as Node3D).visible:
 			faux.append("voitures garées en qualité Basse")
 	v.coeurs.regler_qualite(Reglages.qualite)
+	# hall vitré : la coque se voit de loin, les meubles non
+	for id: String in ["pieces", "ecole"]:
+		var portees := {}
+		for n: GeometryInstance3D in v.get_node("Hall_" + id).find_children("*", "GeometryInstance3D", true, false):
+			portees[n.visibility_range_end] = true
+		if not (portees.has(0.0) and portees.has(HallVitre.PORTEE_MEUBLES)):
+			faux.append("hall %s : portées %s" % [id, portees.keys()])
 	return [faux.is_empty() and solides.size() > 20, "%d solides, %d maillages ; %s" % [solides.size(), dessins.size(), faux.slice(0, 5)]]
 
 
@@ -723,6 +730,12 @@ func _test_arbres() -> Array:
 		tailles.append(floori(pts.size() / 3.0))
 		if pts.size() > 520 * 3 or m.get_surface_count() != 1:
 			erreurs.append("essence %d : %d triangles" % [e, pts.size() / 3])
+		if e != Arbres.Essence.BUISSON:          # l'ombre : bien plus légère, même silhouette
+			var o := Arbres.maillage(e + Arbres.OMBRE)
+			var part := float((o.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / pts.size()
+			var ecart := (o.get_aabb().get_center() - m.get_aabb().get_center()).length() + (o.get_aabb().size - m.get_aabb().size).length()
+			if part > 0.6 or ecart > 1.6:
+				erreurs.append("essence %d : ombre à %.0f %% des triangles, silhouette à %.1f m" % [e, part * 100.0, ecart])
 		if e in [Arbres.Essence.PLATANE, Arbres.Essence.TILLEUL, Arbres.Essence.BOULEAU]:
 			for p in pts:
 				if p.y < 1.9 and Vector2(p.x, p.z).length() > 0.6:
@@ -741,6 +754,9 @@ func _test_arbres() -> Array:
 			par_rue[a[0]] = true
 	if par_rue.size() != 1:
 		erreurs.append("%d essences au centre de la Rue Principale" % par_rue.size())
+	var ombres := mob.find_children("*", "MultiMeshInstance3D", false, false).filter(func(n: GeometryInstance3D) -> bool: return n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	if ombres.reduce(func(n: int, o: MultiMeshInstance3D) -> int: return n + o.multimesh.instance_count, 0) != total:
+		erreurs.append("des arbres sans ombre, ou l'inverse")
 	if total < 120:
 		erreurs.append("%d arbres" % total)
 	return [erreurs.is_empty(), "%d arbres en ville ; triangles par essence %s%s" % [total, tailles, "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]

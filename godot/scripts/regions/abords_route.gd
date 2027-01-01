@@ -51,6 +51,8 @@ static func _libre(e: Dictionary, s: float, o: float, regions: Regions, marge: f
 	var l := float(e.longueur)
 	if s < float(e.coupe_a) + 4.0 or s > l - float(e.coupe_b) - 4.0:
 		return false
+	if PlacesValcombe.PLACE.grow(0.6).has_point(q):
+		return false
 	for z in Monde.zones():
 		if z.region == "centre":
 			continue

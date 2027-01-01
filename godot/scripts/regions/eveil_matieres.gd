@@ -1,6 +1,6 @@
 class_name EveilMatieres
 extends Node3D
-## Matières propres à une région (quai, conteneurs, relief) : la carte graphique ne traduit un programme qu'à la première pièce
+## Matières propres à une région (quai, conteneurs, relief, haies) : la carte graphique ne traduit un programme qu'à la première pièce
 ## qui s'en sert, et l'image se figeait en arrivant. Une minuscule pièce de chacune est posée peu après le départ, hors de toute
 ## vue (elle n'est jamais dessinée) : la traduction se fait en arrière-plan, une matière à la fois.
 
@@ -31,7 +31,7 @@ func _process(_delta: float) -> void:
 ## Une pièce par matière, de la même forme que dans la région (mêmes données par sommet, seule ou répétée) : sinon le programme
 ## préparé ne serait pas celui dont elle a besoin.
 static func pieces() -> Array[Callable]:
-	return [_quai, _conteneur, _relief]
+	return [_quai, _conteneur, _relief, _haie]
 
 
 static func _matiere(programme: Shader) -> ShaderMaterial:
@@ -48,6 +48,15 @@ static func _quai() -> GeometryInstance3D:
 
 
 static func _conteneur() -> GeometryInstance3D:
+	return _paves(preload("res://scripts/regions/conteneur.gdshader"))
+
+
+static func _haie() -> GeometryInstance3D:
+	return _paves(preload("res://scripts/regions/haie.gdshader"))
+
+
+## Pavés répétés, chacun de sa couleur.
+static func _paves(programme: Shader) -> GeometryInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -57,7 +66,7 @@ static func _conteneur() -> GeometryInstance3D:
 	mm.set_instance_color(0, Color.WHITE)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	mmi.material_override = _matiere(preload("res://scripts/regions/conteneur.gdshader"))
+	mmi.material_override = _matiere(programme)
 	return mmi
 
 

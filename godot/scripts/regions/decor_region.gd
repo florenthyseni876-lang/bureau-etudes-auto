@@ -19,6 +19,7 @@ var _buttes: Array = []
 var _halls: Array[Dictionary] = []   ## lieux à façade vitrée, bâtis par tranches dans terminer()
 var _garees: Array = []
 var _lourds: Array = []          ## camions garés : [genre de remorque, pose du tracteur, couleur, couleur de la remorque]
+var _haies: Array = []
 var _seuils: Array = []
 var _appliques: Array = []       ## lampes de porche
 var _tetes: Array = []           ## têtes lumineuses des lampadaires (MultiMesh émissif)
@@ -32,6 +33,7 @@ static var materiau_halo: ShaderMaterial
 static var materiau_seuil: ShaderMaterial
 static var materiau_garees: ShaderMaterial
 static var materiau_roues: StandardMaterial3D
+static var materiau_haie: ShaderMaterial
 static var materiau_feuillage: StandardMaterial3D
 static var feuillages: Array[ArrayMesh] = []
 
@@ -101,7 +103,14 @@ func terminer() -> void:
 		if Regions.ferme():
 			return
 	for essence: int in _arbres:
-		await par_carres(Arbres.maillage(essence), _arbres[essence], Arbres.materiau(), portee_arbres, essence != Arbres.Essence.BUISSON)
+		await par_carres(Arbres.maillage(essence), _arbres[essence], Arbres.materiau(), portee_arbres, false, null if essence == Arbres.Essence.BUISSON else Arbres.maillage(essence + Arbres.OMBRE))
+		if Regions.ferme():
+			return
+	if not _haies.is_empty():
+		if materiau_haie == null:
+			materiau_haie = ShaderMaterial.new()
+			materiau_haie.shader = preload("res://scripts/regions/haie.gdshader")
+		await par_carres(BoxMesh.new(), _haies, materiau_haie, portee_arbres, true)
 		if Regions.ferme():
 			return
 	if not _garees.is_empty():
@@ -394,7 +403,7 @@ func tete(p: Vector3, echelle: Vector3) -> void:
 
 ## Un MultiMesh par carré ; `objets` : Transform3D, ou [Transform3D, Color] (maillage null : une des trois masses
 ## irrégulières, choisie par carré).
-func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, ombre: bool) -> void:
+func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, ombre: bool, maillage_ombre: Mesh = null) -> void:
 	var carres := {}
 	for o: Variant in objets:
 		var t: Transform3D = o[0] if o is Array else o
@@ -413,6 +422,8 @@ func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, omb
 			halo_de_nuit(mmi)
 		if not ombre:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if maillage_ombre:          # l'ombre a son propre semis, plus léger (Arbres.semer)
+			Outils3D.multimesh(racine, maillage_ombre, carres[cle][0], mat, carres[cle][1], minf(portee, 220.0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		if not await Regions.instance.tranche():
 			return
 
@@ -689,7 +700,7 @@ func facade_lieu(q: Dictionary, o: Dictionary = {}) -> void:
 	var n: Vector2 = q.n
 	var devant := "N" if n.y > 0.5 else ("S" if n.y < -0.5 else ("E" if n.x < -0.5 else "W"))      # n va vers l'intérieur (Ville._devant)
 	var d := {"x": q.x, "z": q.z, "w": q.w, "d": q.d, "H": float(o.get("H", q.H)), "devant": devant, "style": o.get("style", Batiments.ENDUIT),
-		"teinte": Monde.couleur(q.mur), "boutique": bool(o.get("boutique", false)), "toit": o.get("toit", "plat"),
+		"teinte": Monde.couleur(q.mur), "boutique": bool(o.get("boutique", false)), "commerces": o.get("commerces", ""), "toit": o.get("toit", "plat"),
 		"teinte_toit": Monde.couleur(q.toit if int(q.toit) >= 0 else 0x5a5a60), "couleur_porte": Monde.couleur(q.enseigne)}
 	var largeur := minf(float(q.w) - 1.5, 9.0)
 	var haut_enseigne := float(d.H) - 1.0
@@ -803,10 +814,22 @@ func lieux(region: String, regions: Regions, o: Dictionary = {}) -> void:
 			return
 
 
-## Haie basse (js/45b : hedge) de longueur `long`, orientée selon x (horizontale) ou z.
-func haie(x: float, z: float, long: float, le_long_de_x: bool) -> void:
-	var t := Vector3(long, 0.9, 0.6) if le_long_de_x else Vector3(0.6, 0.9, long)
-	batiments.uni(Vector3(x, 0.45, z), t, Color(0.2, 0.36, 0.16))
+## Haie taillée (js/45b : hedge) de a à b : un corps (haie.gdshader) vu de loin, et de vraies feuilles que Verdure pose autour du joueur.
+func haie(a: Vector2, b: Vector2, haut: float, large: float, sol: float = 0.0, teinte := Color(0.0, 0.0, 0.0, 0.0)) -> void:
+	var long := a.distance_to(b)
+	if long < 0.3:
+		return
+	var c := Color(0.27, 0.42, 0.17) if teinte.a == 0.0 else teinte
+	c.a = 1.0
+	var sens := (b - a) / long
+	var angle := atan2(-sens.y, sens.x)
+	var m := (a + b) * 0.5
+	_haies.append([Transform3D(Basis(Vector3.UP, angle).scaled_local(Vector3(long, haut, large)), Vector3(m.x, sol + haut * 0.5, m.y)), c])
+	var nb := maxi(1, roundi(long / 1.7))
+	for i in nb:
+		var ton := c * (0.94 + 0.04 * (i % 4))
+		ton.a = 1.0
+		Regions.instance.haies.append([a + sens * (i + 0.5) * long / nb, angle + (PI if (i + roundi(m.x)) % 2 else 0.0), Vector3(long / nb / 1.5, haut / 0.76, large / 0.52), sol, ton])
 
 
 ## Où sont les troncs, poteaux et petits obstacles.

@@ -10,6 +10,9 @@ func tests() -> Array:
 		["Réseau de la version web : autoroute, nationales, échangeurs", _test_reseau],
 		["Limitations et route sous la voiture", _test_limites],
 		["Les Pins construits à l'approche : garage, concessions, zones", _test_pins],
+		["Parking des Pins : on y entre par les deux rues et on traverse chaque voie, haies garnies autour du joueur", _test_parking_pins],
+		["Terre-pleins du port : rien sur une chaussée, un trottoir, un bâtiment ni devant un quai de chargement", _test_terre_pleins],
+		["Cour de la longère et place de l'église : accès libre, rien de solide sur une rue ni contre un bâtiment", _test_places_valcombe],
 		["Quartier qui arrive : rien de montré avant d'être regroupé", _test_arrivee],
 		["Matières des régions éveillées d'avance, hors de vue", _test_eveil],
 		["Voies dégagées sur toutes les routes des régions", _test_voies],
@@ -172,6 +175,122 @@ func _test_pins() -> Array:
 	return [erreurs.is_empty(), "construit en %d ms (hors jeu, sans rendre la main) ; %d/%d unités prêtes ; garage8 : %s ; %d zones « banlieue », %d pavillons, %d lampadaires ; zone_en(0, 1440) : %s%s" % [
 		duree, s.construites, s.unites, "%d ponts" % g.ponts.size() if g else "absent", zones, maisons, lampes, en.get("id", "rue") if en else "rue",
 		"" if erreurs.is_empty() else " ; " + "; ".join(erreurs)]]
+
+
+## Une voiture passe des deux rues à toutes les voies du parking, sans toucher arbre, mât, abri ni voiture garée.
+func _test_parking_pins() -> Array:
+	var reg := _regions()
+	await reg.preparer_autour(0.0, 1400.0, true)
+	await _images(4)
+	var pk := RegionPins.PARKING
+	var erreurs: Array[String] = []
+	var forme := BoxShape3D.new()
+	forme.size = Vector3(2.2, 1.0, 2.2)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = forme
+	q.collision_mask = Outils3D.COUCHE_MURS
+	var espace := jeu.get_world_3d().direct_space_state
+	var sols: Array[Rect2] = []
+	for r in reg.paves:
+		if r.size.x == ParkingPins.ENTREE and r.end.y > pk.end.y and r.position.y == pk.end.y or r.size.y == ParkingPins.ENTREE and r.end.x == pk.position.x:
+			sols.append(r)
+	if sols.size() != 2:
+		return [false, "%d entrée(s) pour 2 rues" % sols.size()]
+	var ouest := sols[0] if sols[0].end.x == pk.position.x else sols[1]
+	var sud := sols[1] if ouest == sols[0] else sols[0]
+	var trajets: Array = [[Vector2(4.0, ouest.get_center().y), Vector2(23.0, ouest.get_center().y)], [Vector2(sud.get_center().x, 1436.0), Vector2(sud.get_center().x, 1416.0)],
+		[Vector2(23.0, 1349.0), Vector2(23.0, 1417.0)], [Vector2(88.0, 1349.0), Vector2(88.0, 1417.0)]]
+	for z: float in [1349.0, 1371.75, 1394.25, 1417.0]:
+		trajets.append([Vector2(23.0, z), Vector2(152.0, z)])
+	var essais := 0
+	for t: Array in trajets:
+		var long: float = (t[0] as Vector2).distance_to(t[1])
+		for i in ceili(long) + 1:
+			var p: Vector2 = (t[0] as Vector2).move_toward(t[1], i)
+			q.transform = Transform3D(Basis(), Vector3(p.x, 0.9, p.y))
+			essais += 1
+			if not espace.intersect_shape(q, 1).is_empty():
+				erreurs.append("bloqué en (%.0f, %.0f)" % [p.x, p.y])
+	# les haies : rien sur les chaussées, et des feuilles seulement autour du joueur
+	for h: Array in reg.haies:
+		if not reg.reseau.plus_proche(h[0].x, h[0].y, 0.3).is_empty():
+			erreurs.append("haie sur la chaussée en %s" % h[0])
+	var cam := Vector3(0.0, 1.7, 1400.0)
+	var v: Verdure = jeu.ville.verdure
+	for i in 200:
+		v.suivre_camera(cam)
+	var n := v._semis[0].multimesh.visible_instance_count
+	if n < 20 or n > 1600:
+		erreurs.append("%d morceaux de haie garnis" % n)
+	return [erreurs.is_empty(), "%d positions sondées, %d morceaux de haie dont %d garnis autour du joueur%s" % [essais, reg.haies.size(), n,
+		"" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 8))]]
+
+
+func _test_terre_pleins() -> Array:
+	var reg := _regions()
+	await reg.preparer_autour(1760.0, 430.0, true)
+	await _images(4)
+	var erreurs: Array[String] = []
+	var l := TerrePleinsPort.emprises()
+	for i in l.size():
+		var r := l[i]
+		for j in range(i + 1, l.size()):
+			if r.intersects(l[j]):
+				erreurs.append("%s touche %s" % [r, l[j]])
+		for c in TerrePleinsPort.CUVES:
+			if r.intersects(c):
+				erreurs.append("%s dans les cuves %s" % [r, c])
+		for b: Array in RegionPort.ENTREPOTS:
+			# le bâtiment, et treize mètres de manœuvre devant ses portes
+			var f := 1.0 if float(b[0]) < 1760.0 else -1.0
+			var e := Rect2(b[0] - b[2] * 0.5, b[1] - b[3] * 0.5, b[2], b[3])
+			if r.intersects(e.merge(Rect2(e.position + Vector2(13.0 * f, 0), e.size))):
+				erreurs.append("%s contre un entrepôt %s" % [r, e])
+		for z in RegionPort.ZONES:
+			if r.intersects(Rect2(z.x - z.w * 0.5, z.z - z.d * 0.5, z.w, z.d).grow(6.0)):
+				erreurs.append("%s contre %s" % [r, z.id])
+		for p in RegionPort.PARCS:
+			if r.intersects(p.grow(3.0)):
+				erreurs.append("%s dans un parc à conteneurs" % r)
+		var x := r.position.x
+		while x <= r.end.x:
+			var y := r.position.y
+			while y <= r.end.y:
+				if not reg.reseau.plus_proche(x, y, 0.3).is_empty():
+					erreurs.append("%s sur la rue en (%.0f, %.0f)" % [r, x, y])
+				y += 1.0
+			x += 1.0
+	return [erreurs.is_empty(), "%d emprises%s" % [l.size(), "" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 8))]]
+
+
+func _test_places_valcombe() -> Array:
+	var reg := _regions()
+	await reg.preparer_autour(-1450.0, 410.0, true)
+	await _images(4)
+	var erreurs: Array[String] = []
+	for r in PlacesValcombe.solides():
+		if Monde.gene_un_acces("campagne", r):
+			erreurs.append("%s gêne un accès" % r)
+		for b in reg.batis:
+			if b.intersects(r):
+				erreurs.append("%s contre un bâtiment %s" % [r, b])
+		for p: Vector2 in [r.position, r.end, r.get_center()]:
+			if not reg.reseau.plus_proche(p.x, p.y, 0.3).is_empty():
+				erreurs.append("%s sur une rue" % r)
+	for b in reg.batis:
+		if b.intersects(PlacesValcombe.PLACE) or b.intersects(PlacesValcombe.COUR):
+			erreurs.append("sol sous un bâtiment %s" % b)
+	# une voiture entre dans la cour depuis la rue
+	var forme := BoxShape3D.new()
+	forme.size = Vector3(2.2, 1.0, 2.2)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = forme
+	q.collision_mask = Outils3D.COUCHE_MURS
+	for i in 24:
+		q.transform = Transform3D(Basis(), Vector3(-1480.0, 0.9, 428.0 - i))
+		if not jeu.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			erreurs.append("cour bloquée à z = %.0f" % (428.0 - i))
+	return [erreurs.is_empty(), "%d obstacles%s" % [PlacesValcombe.solides().size(), "" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 8))]]
 
 
 func _test_voies() -> Array:
