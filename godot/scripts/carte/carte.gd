@@ -294,7 +294,6 @@ func ouvrir_grande_carte() -> Panneau:
 	Reglages.commande_changee.connect(aide)
 	p.tree_exiting.connect(func() -> void: Reglages.commande_changee.disconnect(aide))
 	p.touche_fermeture = "carte" if InputMap.has_action("carte") else ""
-	p.arrete_horloge = true      # comme la version web : l'heure s'arrête pendant qu'on lit la carte (le moteur tourne)
 	grande = PlanCarte.new()
 	grande.interactif = true
 	grande.taille_police = 13

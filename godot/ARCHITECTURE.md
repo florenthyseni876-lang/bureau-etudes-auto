@@ -603,7 +603,7 @@ Actions par domaine : conduite `rapport_plus` / `rapport_moins` (Maj / Ctrl, RB 
 `guide` (H, ouvre GuideAtelier à pied ; au volant H est le klaxon).
 Autres actions : `carte` (M, touche logique, contexte « jeu »), `carriere` (C, à pied ; au volant C change de vue).
 Réglage `Reglages.ambiance` (0,8 par défaut) → `jeu.ambiance.niveau`. Horloge : `Partie.arreter_horloge(qui)` /
-`reprendre_horloge(qui)`, ou `Panneau.arrete_horloge = true` (la grande carte) : l'heure s'arrête, le moteur tourne.
+`reprendre_horloge(qui)`. Toute fenêtre (`Panneau.arrete_horloge`, vrai par défaut) arrête l'heure, comme le web ; le moteur tourne. Jamais à deux.
 Fiche d'objectifs du HUD : sous la mini-carte (`Hud.HAUT_FICHE`).
 Chaque action déclare son contexte dans `Reglages.CONTEXTES` (« volant », « pieton », « panneau », sinon partout) :
 deux actions de contextes disjoints peuvent partager une touche ; `Reglages.conflits(action)` liste les vrais conflits
