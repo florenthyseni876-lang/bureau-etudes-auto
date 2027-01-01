@@ -4,6 +4,7 @@ extends SuiteTests
 
 func tests() -> Array:
 	return [
+		["« Finir la journée » au Centre technique : seulement mission rendue et seul ; ses garages travaillent jusqu'au soir comme s'il avait attendu", _test_fin_de_journee, MESURE],
 		["Modèle moteur : moteurs connus et conceptions au hasard = web", _test_moteurs],
 		["Modèle véhicule : masses, aérodynamique, départ arrêté, vitesse, freins, tenue, consommation, coûts, contrôles = web", _test_vehicules],
 		["Fiche chiffrée de chaque étape, étagement et tableaux = web ; lecture des courbes à la souris et aux flèches", _test_fiches],
@@ -1913,3 +1914,97 @@ func _test_compte_rendu() -> Array:
 	car.c.mission = null
 	return ["demande principale n'est pas respectée : 6 cylindres" in manque and "coûte 5" in manque and "ne compte pas pour la promotion" in manque and not "principale" in bon and not "ne compte pas" in bon,
 		manque.replace("\n", " / ")]
+
+
+func _test_fin_de_journee() -> Array:
+	var r := {}
+	var resultats := []
+	for vite: bool in [false, true]:
+		await _nouveau_jeu()
+		var car: Carriere = jeu.get_meta("carriere")
+		seed(5)
+		jeu.atelier._rng.seed = 5
+		car.employes.rng.seed = 5
+		car.patron.rng.seed = 5
+		car.c.coin = true
+		Partie.jour = 12
+		Partie.minute = 540.0
+		jeu.atelier.reputation = 60.0
+		var s := car.societe("garage1")
+		Societe.op(s, 8000.0, "Apport", "cap")
+		for i in 2:
+			car.employes.G("garage1").cv.append(ReglesEmployes.cv(car.employes.rnd, "garage1", "mecanicien", 0.6, "cvt%d" % i, Partie.jour))
+			car.employes.embaucher("garage1", "cvt%d" % i, 2100.0)
+		car.patron.suivre_courantes("garage1", 1, 3)
+		car.embaucher("ing")
+		var z := Monde.zone("bureau")
+		jeu.descendre()
+		jeu.pieton.placer(Vector3(z.porte.x, 0, z.porte.y), 0.0)
+		for i in 1200:
+			if PrechauffageVoitures.pret(jeu):
+				break
+			await get_tree().process_frame
+		var rendues := [0]
+		var compter := func(nom: String, _d: Dictionary) -> void:
+			if nom == "atelier:voiture_equipe":
+				rendues[0] += 1
+		Partie.evenement.connect(compter)
+		var compte := float(s.compte)
+		if vite:
+			var dit := func() -> bool: return FinDeJournee.proposee(car)
+			r.pas_sans_mission = not dit.call()
+			MissionsBE.nouvelle(car)
+			r.pas_en_cours = not dit.call()
+			car.c.mission = null
+			Partie.a_deux = true
+			r.pas_a_deux = not dit.call()
+			Partie.a_deux = false
+			r.propose = dit.call()
+			# police engagée, au volant, candidat à recevoir : pas de bouton, ou le passage s'arrête à temps
+			var police := jeu.get_node("Police") as Police
+			police.affaire = AffairePolice.new(police, police.nouvelle(Vector2(0, 300), 0.0, "garee"), {"type": "vitesse", "exces": 12.0, "limite": 50, "vitesse": 62.0}, "vu")
+			r.pas_police = not dit.call()
+			police.affaire = null
+			jeu.mode = "volant"
+			r.pas_volant = not dit.call()
+			jeu.mode = "pieton"
+			var g := car.employes.G("garage1")
+			g.rdv.append({"id": "rt", "cv": "cvt0", "due": Partie.jour * 1440.0 + 600.0, "etat": "att"})
+			r.trop_tot = FinDeJournee.jusqu_a(car) == 555.0 and "à 10 h" in FinDeJournee.annonce(car)
+			g.rdv[-1].due = Partie.jour * 1440.0 + 900.0
+			await FinDeJournee.finir(car)
+			r.rendez_vous = Partie.minute == 855.0 and "Rendez-vous à 15 h" in MotsBE.lu(_p()) and g.rdv.size() == 1
+			Interface.fermer_tout()
+			g.rdv.clear()
+			# une livraison arrive en route ; l'enregistrement automatique attend le soir
+			jeu.atelier.stock.cmd.append({"lieu": "garage1", "items": {"essuie": 2}, "due": Partie.jour * 1440.0 + 1000.0, "cout": 0.0})
+			var essuie := jeu.atelier.stock.qte("garage1", "essuie")
+			var pendant := [0]
+			var guet := func() -> void:
+				if Interface.detournees is Array and Sauvegarde.enregistrer_en_fond():
+					pendant[0] += 1
+			get_tree().process_frame.connect(guet)
+			var p := MissionsBE.centre(car)
+			var t := Time.get_ticks_msec()
+			r.bouton = p.appuyer("Finir la journée")
+			for i in 2000:
+				await get_tree().process_frame
+				if Partie.minute >= FinDeJournee.SOIR and Interface.panneau_actif() and Interface.panneau_actif().titre.begins_with("Il est 19"):
+					break
+			get_tree().process_frame.disconnect(guet)
+			r.livraison = jeu.atelier.stock.qte("garage1", "essuie") >= essuie + 1
+			r.sauvegarde = pendant[0] == 0 and not Sauvegarde.differee()
+			r.soir = Partie.minute < FinDeJournee.SOIR + 1.0 and Partie.jour == 12 and not jeu.atelier.passe_vite and Interface.detournees == null
+			r.bilan = "voiture" in MotsBE.lu(_p()) and "Garage du Coin" in MotsBE.lu(_p())
+			r.nuit = Immobilier.fait_nuit() and not dit.call()
+			r.secondes = (Time.get_ticks_msec() - t) < 30000
+			Interface.fermer_tout()
+		else:
+			while Partie.minute < FinDeJournee.SOIR:
+				Partie.minute += 0.1           # six fois l'allure du jeu : les voitures ont le temps de sortir
+				await get_tree().physics_frame
+		Partie.evenement.disconnect(compter)
+		resultats.append([rendues[0], float(s.compte) - compte])
+	# mêmes règles, hasard à peine décalé : du même ordre
+	r.pareil = resultats[1][0] >= 3 and absi(int(resultats[1][0]) - int(resultats[0][0])) <= 2
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; en attendant : %d voitures, %+.0f € ; journée finie d'un coup : %d voitures, %+.0f €" % [r, resultats[0][0], resultats[0][1], resultats[1][0], resultats[1][1]]]

@@ -54,6 +54,8 @@ func plans() -> Dictionary:
 		"siege_marque_pieton": [16.0 * 60, _plan_siege.bind(Vector2(3.0, -1.5), 1.7, Vector2(-8.0, 14.0))],
 		"siege_marque_haut": [11.0 * 60, _plan_siege.bind(Vector2(-26.0, -16.0), 22.0, Vector2(0.0, 18.0))],
 		"siege_marque_nuit": [22.5 * 60, _plan_siege.bind(Vector2(17.0, -14.0), 4.5, Vector2(-3.0, 18.0))],
+		"fin_de_journee_centre": [14.0 * 60, _plan_fin_de_journee.bind(false)],
+		"fin_de_journee_bilan": [14.0 * 60, _plan_fin_de_journee.bind(true)],
 		"siege_facade": [11.0 * 60, _plan_facade_marque],
 		"siege_terrain": [11.0 * 60, _plan_siege.bind(Vector2(17.0, -14.0), 4.5, Vector2(-3.0, 18.0), "")],
 		"immo_a_vendre": [11.0 * 60, _plan_immo_facade.bind("loge3")],
@@ -630,3 +632,25 @@ func _plan_facade_marque() -> void:
 	jeu.camera.changer_mode("libre")
 	jeu.camera.look_at_from_position(Monde.loc(z, 8.0, -16.0) + Vector3(0, 2.0, 0), Monde.loc(z, 0.0, 0.0) + Vector3(0, 5.0, 0))
 	await _attendre(20)
+
+
+## Centre technique, mission du jour rendue : le bouton, puis ce qui s'est passé jusqu'au soir.
+func _plan_fin_de_journee(bilan: bool) -> void:
+	Interface.fermer_tout()
+	_a_pied()
+	var car := jeu.get_meta("carriere") as Carriere
+	car.c.coin = true
+	car.embaucher("ing")
+	car.c.mission = null
+	car.c.mission_jour = Partie.jour
+	if not bilan:
+		MissionsBE.centre(car)
+		return
+	var s := car.societe("garage1")
+	Societe.op(s, 8000.0, "Apport", "cap")
+	if car.employes.effectif("garage1") == 0:
+		for i in 2:
+			car.employes.G("garage1").cv.append(ReglesEmployes.cv(car.employes.rnd, "garage1", "mecanicien", 0.6, "cvp%d" % i, Partie.jour))
+			car.employes.embaucher("garage1", "cvp%d" % i, 2100.0)
+	Partie.minute = 540.0
+	await FinDeJournee.finir(car)

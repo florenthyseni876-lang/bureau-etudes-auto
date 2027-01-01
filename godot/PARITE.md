@@ -329,4 +329,5 @@ Les douze manques relevés (E1 à E12) sont corrigés.
 | Publicité, réseau, salons, décisions | `31` | fait | `marketing_be.gd` | bureau : entreprise = web |
 | Usine de la marque sur le terrain industriel (nouveau : le web n'y montre qu'un panneau) | — | fait | `siege_marque.gd` | bureau : marque installée ; reseau : usine de l'hôte |
 | Objectif de l'ingénieur du Centre technique : sa promotion ; le web lui proposait encore les places de mécanicien chez Aurèle et Brivio | `42` | écart voulu | `carriere.gd` | carriere : ingénieur |
+| « Finir la journée » au Centre technique, une fois la mission du jour rendue, avant 19 h, seul : accepté par le joueur le 1er janvier 2027 (nouveau : le web n'a rien). Chaque minute est jouée pour ses garages : ni plus ni moins que d'attendre | — | nouveau | `fin_de_journee.gd` | bureau : finir la journée |
 | Accueil : nouvelle carrière, continuer | `22` | fait | `constructeur_be.gd` | constructeur |

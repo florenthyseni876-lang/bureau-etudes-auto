@@ -224,6 +224,11 @@ static func centre(car: Carriere) -> Panneau:
 				nouvelle(car)
 				refaire.call(), true)
 			demander.disabled = not mission_possible(car)
+			if FinDeJournee.proposee(car):
+				p.texte(o, FinDeJournee.annonce(car))
+				p.bouton_pied("Finir la journée" if FinDeJournee.jusqu_a(car) >= FinDeJournee.SOIR else "Laisser passer le temps", func() -> void:
+					p.fermer()
+					FinDeJournee.finir(car))
 		p.bouton_pied("Démissionner", func() -> void:
 			car.demissionner()
 			Interface.notifier("Vous avez quitté le centre technique.", "alerte")
