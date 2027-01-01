@@ -423,6 +423,13 @@ Rien d'invisible n'est dessiné : `DecorRegion.halo_de_nuit(g)` pour toute lueur
 Pleins phares : action `pleins_phares` (L, croix ↑), `Voiture.pleins_phares` ; `Jeu` ne les garde que feux allumés. `Carrosserie.regler_pleins_phares`
 règle les projecteurs et le témoin. À deux : champ « pp » de « pos ». De jour : simple appel (`appel_phares`). `LotsVrais.eblouir` : réponse d'en face.
 
+Autobus : `BusVille` (nœud `Bus` de `Circulation`, avancé par `etape`), corps `CorpsBus` (trois finesses, rôles .64 et .69 : intérieur et vitres
+éclairés la nuit), arrêts et lignes dans `ArretsBus` (Monde). Chaque `Ligne` est une boucle de droites et de virages à gauche, l'abscisse `s` est
+celle de l'essieu avant. Les autres les voient par `obstacles()` ; au carrefour `tourne_au` et `tourne_vers` leur réservent le passage. Un bus
+ne s'arrête que là où il ne bouche rien (`_sans_boucher`, `_bout_de_file`, `_sortie_libre`, `_passage_pris`) ; `contourner` passe la voiture laissée
+dans la voie ; bloqué 45 s hors de vue, il est remplacé. `impose` fixe leur nombre dans un essai. Toute règle nouvelle se vérifie par les dix
+minutes simulées de `tests/domaines/bus.gd`.
+
 ### Voitures de police
 `UnitePolice` a un modèle visible (`MODELES`, `POSTES` selon l'état) et une conduite (`MECANIQUES`, même rang). Près du joueur :
 `CarrosseriePolice` (vrai modèle, 17 appels de rendu, `animer`) ; au loin, la caisse simple. `LivreePolice` dessine bandes, lettres, rampe et
