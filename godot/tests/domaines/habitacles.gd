@@ -14,6 +14,7 @@ func tests() -> Array:
 		["Habitacle détaillé : peu d'appels de rendu vu de l'extérieur", _test_appels_habitacle],
 		["Ombres au volant : première découpe courte en vue intérieure seulement, en Moyenne et en Haute", _test_ombres_au_volant],
 		["Cadrans : visibles en entier sous la casquette, qui ne cache pas la route (66 modèles)", _test_cadrans_visibles],
+		["Trois niveaux d'habitacle tirés de la fiche ; l'écran ou l'autoradio donne l'heure et le cap ; maillages sous 40 000 triangles", _test_niveaux],
 	]
 
 
@@ -471,3 +472,40 @@ func _test_par_etapes() -> Array:
 	r.pareils = bati.size() == 3 and _ecart(bati[0], bati[1]) < 1e-4 and _ecart(bati[0], bati[2]) < 1e-4
 	Habitacle._prototypes = gardes
 	return [not false in r.values(), str(r)]
+
+
+## Ancienne : autoradio, sans écran ; les autres : carte, heure et cap. L'heure suit la partie, le cap suit la voiture.
+func _test_niveaux() -> Array:
+	var nombre := [0, 0, 0]
+	for f in Catalogues.voitures():
+		nombre[GarnituresHabitacle.niveau(f)] += 1
+	var bilan: Array[String] = []
+	var ok: bool = nombre.min() >= 5
+	var m0 := Partie.minute
+	for cas: Array in [["golf4", GarnituresHabitacle.ANCIENNE], ["clio4", GarnituresHabitacle.COURANTE], ["serie7", GarnituresHabitacle.HAUTE]]:
+		for essai in 2:      # construit, puis copié
+			var c := Carrosserie.new()
+			add_child(c)
+			c.construire_modele(cas[0], Color.GRAY)
+			c.detailler_habitacle(true)
+			var h := c.interieur as Habitacle
+			var heure := h.find_child("Heure", false, false) as Label3D
+			var cap := h.find_child("Cap", false, false) as Label3D
+			var ecran := h.find_child("Ecran", false, false) as MeshInstance3D
+			var vus: Array[String] = []
+			for q: Array in [[8.0 * 60 + 5, 0.0], [21.0 * 60 + 40, PI * 0.5], [21.0 * 60 + 40, PI]]:
+				Partie.minute = q[0]
+				c.rotation.y = q[1]
+				h.regler_compteurs(50.0, 2000.0)
+				vus.append(heure.text + (" " + cap.text if cap else ""))
+			var tri := 0
+			for mi: MeshInstance3D in h.find_children("*", "MeshInstance3D", true, false):
+				tri += mi.mesh.get_faces().size() / 3
+			var ancienne: bool = cas[1] == GarnituresHabitacle.ANCIENNE
+			var bon: bool = h.niveau == cas[1] and (ecran == null) == ancienne and tri < 40000 and vus == (["08:05", "21:40", "21:40"] if ancienne else ["08:05 sud", "21:40 est", "21:40 nord"] as Array)
+			ok = ok and bon
+			if essai == 1 or not bon:
+				bilan.append("%s : %s, %d triangles%s" % [cas[0], vus, tri, "" if bon else " FAUX (niveau %d)" % h.niveau])
+			c.free()
+	Partie.minute = m0
+	return [ok, "ancienne %d, courante %d, haut de gamme %d modèles ; %s" % [nombre[0], nombre[1], nombre[2], " ; ".join(bilan)]]

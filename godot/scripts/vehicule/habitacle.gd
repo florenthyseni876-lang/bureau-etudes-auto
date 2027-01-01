@@ -31,6 +31,11 @@ const PICTO_PHARES := preload("res://scripts/vehicule/temoin_phares.tres")
 var oeil_conducteur := Vector3(0.37, 1.17, -0.36)
 var vitesse_cadran := 240.0     ## km/h en bout de cadran
 var regime_cadran := 7000.0     ## tr/min en bout de cadran
+var niveau := GarnituresHabitacle.COURANTE      ## ancienne, courante ou haut de gamme
+var _ecran: ShaderMaterial                      ## carte de l'écran central
+var _heure: Label3D
+var _cap: Label3D
+var _affiche := Vector2i(-1, -1)                ## minute et huitième de tour écrits
 
 signal bati                     ## construit en entier
 signal _suite
@@ -88,6 +93,7 @@ func construire(gabarit: Dictionary = {}, fiche: Dictionary = {}) -> void:
 	_g = GABARIT.duplicate()
 	_g.merge(gabarit, true)
 	name = "Habitacle"
+	niveau = GarnituresHabitacle.niveau(fiche)
 	_graduations(fiche)
 	var sx: float = _g.siege_x
 	# les yeux suivent le haut du pare-brise, sans s'approcher trop du volant : un pavillon qui avance loin boucherait sinon la vue de la route
@@ -172,6 +178,7 @@ func _copier(proto: PackedScene) -> void:
 	aiguille_vitesse = find_child("AiguilleVitesse", false, false) as Node3D
 	aiguille_regime = find_child("AiguilleRegime", false, false) as Node3D
 	_lumiere = find_child("LumiereHabitacle", false, false) as OmniLight3D
+	_retrouver_ecran()
 	regler_compteurs(0.0, 0.0)
 
 
@@ -183,24 +190,26 @@ static func _sans_proprietaire(n: Node) -> void:
 
 func _construire_tout(fiche: Dictionary) -> void:
 	var sx: float = _g.siege_x
-	_materiaux(str(fiche.get("kind", "berline")))
-	_planche()
+	_materiaux(str(fiche.get("kind", "berline")), str(fiche.get("id", "")))
+	await _planche()
 	await _souffler()
 	await _combine()
 	await _souffler()
-	_volant()
+	_volant(fiche.get("kind", "") == "sport")
+	await _souffler()
 	_console(str(fiche.get("gb", "man")), bool(fiche.get("ev", false)) or fiche.get("gb", "") == "ev")
 	_pedalier(fiche.get("gb", "man") == "man")
 	var n0 := get_child_count()
 	for x: float in [sx, -sx]:
-		_siege(Vector3(x, 0.0, 0.0))
+		await GarnituresHabitacle.siege(self, Vector3(x, 0.0, 0.0), niveau, fiche.get("kind", "") == "sport")
+		await _souffler()
 	# l'appui-tête (1,30 m au dessin) derrière les yeux du conducteur, donc le dossier plus bas : il ne lui bouche ni les côtés ni l'arrière
 	_a_la_taille("SiegesAvant", n0, 0.94, (oeil_conducteur.y + 0.02 - PLANCHER) / (1.3 - PLANCHER))
 	n0 = get_child_count()
 	_banquette()
 	_a_la_taille("Banquette", n0, 0.7)
 	await _souffler()
-	_portes_et_pavillon()
+	await _portes_et_pavillon(int(fiche.get("doors", 5)))
 	await _souffler()
 	# plafonnier : lumière douce (sans ombre) pour lire le relief en vue intérieure ; allumée par la caméra
 	_lumiere = OmniLight3D.new()
@@ -217,10 +226,29 @@ func _construire_tout(fiche: Dictionary) -> void:
 	await _retenir_dans_la_caisse()
 	await _souffler()
 	# un maillage par matériau (≈ 60 pièces → une quinzaine) ; le volant et les aiguilles bougent : à part
-	Outils3D.fusionner(self, [volant, aiguille_vitesse, aiguille_regime])
-	Outils3D.fusionner(volant)
+	await _fondre([volant, aiguille_vitesse, aiguille_regime, get_node_or_null("Ecran")])
 	Carrosserie.sur_la_couche(self)
 	_regler_ombres(false)
+
+
+## Outils3D.fusionner, en rendant la main toutes les 3 ms tant que la construction est répartie.
+func _fondre(garder: Array) -> void:
+	var groupes := {}
+	var a_supprimer: Array[Node] = []
+	var inverse := Outils3D._dans_la_scene(self).affine_inverse()
+	Outils3D._preparer_ids()
+	var debut := Time.get_ticks_usec()
+	for n in find_children("*", "MeshInstance3D", true, false):
+		Outils3D._fusion_ajouter(n, inverse, garder, groupes, a_supprimer)
+		if progressif and Time.get_ticks_usec() - debut > 3000:
+			await _souffler()
+			debut = Time.get_ticks_usec()
+			inverse = Outils3D._dans_la_scene(self).affine_inverse()      # la voiture a pu rouler entre-temps
+	await _souffler()
+	for cle: String in groupes:
+		Outils3D._fusion_poser(self, groupes[cle])
+	await _souffler()
+	Outils3D._fusion_nettoyer(a_supprimer)
 
 
 const PLANCHER := 0.3
@@ -380,11 +408,41 @@ func regler_compteurs(kmh: float, rpm: float) -> void:
 	if aiguille_vitesse:
 		aiguille_vitesse.rotation.z = deg_to_rad(-120.0 + 240.0 * clampf(kmh / vitesse_cadran, 0.0, 1.0))
 		aiguille_regime.rotation.z = deg_to_rad(-120.0 + 240.0 * clampf(rpm / regime_cadran, 0.0, 1.0))
+	_afficher()
+
+
+func _retrouver_ecran() -> void:
+	_heure = find_child("Heure", false, false) as Label3D
+	_cap = find_child("Cap", false, false) as Label3D
+	var e := find_child("Ecran", false, false) as MeshInstance3D
+	_ecran = e.material_override as ShaderMaterial if e else null
+
+
+const CAPS := ["sud", "sud-est", "est", "nord-est", "nord", "nord-ouest", "ouest", "sud-ouest"]
+
+
+## Heure de la partie, cap, et rues autour de la voiture ; les textes ne sont refaits que s'ils changent.
+func _afficher() -> void:
+	if _heure == null or not is_inside_tree():
+		return
+	var devant := global_basis.z
+	var lacet := atan2(devant.x, devant.z)
+	var a := Vector2i(int(Partie.minute) % 1440, posmod(roundi(lacet / (PI * 0.25)), 8))
+	if a != _affiche:
+		_affiche = a
+		_heure.text = "%02d:%02d" % [a.x / 60, a.x % 60]
+		if _cap:
+			_cap.text = CAPS[a.y]
+	if _ecran and _lumiere and _lumiere.visible:
+		var p := global_position
+		_ecran.set_shader_parameter("ou", Vector2(p.x, p.z))
+		_ecran.set_shader_parameter("cap", lacet)
+		_ecran.set_shader_parameter("ville", 1.0 if maxf(absf(p.x), absf(p.z)) < 290.0 else 0.0)
 
 
 # ═══════════ Matériaux ═══════════
 
-func _materiaux(kind: String) -> void:
+func _materiaux(kind: String, id := "") -> void:
 	if _grain == null:
 		var bruit := FastNoiseLite.new()
 		bruit.frequency = 0.9
@@ -421,12 +479,29 @@ func _materiaux(kind: String) -> void:
 		"utilitaire":
 			teinte_tissu = Color(0.28, 0.29, 0.3)
 			insert = Color(0.22, 0.22, 0.23)
+	# selle : velours foncé d'une ancienne ; cuir d'une voiture haut de gamme, noir, cognac ou ivoire selon le modèle
+	var cuir := -1
+	match niveau:
+		GarnituresHabitacle.ANCIENNE:
+			teinte_tissu = [Color(0.25, 0.27, 0.33), Color(0.3, 0.27, 0.25), Color(0.27, 0.29, 0.28)][absi(id.hash()) % 3]
+			teinte_joues = teinte_tissu * 0.62
+			insert = Color(0.24, 0.24, 0.25)
+			accent = Color(0.42, 0.43, 0.45)
+		GarnituresHabitacle.HAUTE:
+			cuir = absi(id.hash()) % 3 if kind != "sport" else 0
+			teinte_tissu = [Color(0.085, 0.085, 0.09), Color(0.33, 0.18, 0.1), Color(0.52, 0.47, 0.4)][cuir]
+			teinte_joues = [Color(0.06, 0.06, 0.064), Color(0.27, 0.145, 0.08), Color(0.45, 0.405, 0.345)][cuir]
+			insert = Color(0.17, 0.11, 0.075) if kind != "sport" else Color(0.07, 0.07, 0.075)      # bois sombre, ou noir laqué
 	_plastique = _mat(Color(0.1, 0.1, 0.105), 0.78, 0.0, 0.35)
 	_plastique_doux = _mat(Color(0.17, 0.17, 0.175), 0.88, 0.0, 0.25)
 	_insert = _mat(insert, 0.7, 0.0, 0.3)
 	_tissu = _mat(teinte_tissu, 0.97, 0.0, 0.8)
-	_tissu.albedo_texture = _chine            # gris chiné (triplanaire, comme le grain)
-	_tissu_joues = _mat(teinte_joues, 0.85, 0.0, 0.5)
+	if cuir < 0:
+		_tissu.albedo_texture = _chine        # gris chiné (triplanaire, comme le grain)
+	else:
+		_tissu.roughness = 0.55
+		_insert.roughness = 0.35
+	_tissu_joues = _mat(teinte_joues, 0.85 if cuir < 0 else 0.5, 0.0, 0.5 if cuir < 0 else 0.3)
 	_cuir = _mat(Color(0.06, 0.06, 0.062), 0.5, 0.0, 0.25)
 	_alu = _mat(Color(0.66, 0.68, 0.71), 0.28, 0.85, 0.0)
 	_ciel = _mat(Color(0.74, 0.72, 0.68), 0.97, 0.0, 0.6)
@@ -543,14 +618,9 @@ func _planche() -> void:
 		ae.name = "Aerateur"
 		for i in 3:
 			Outils3D.boite(self, Vector3(0.11, 0.005, 0.012), Vector3(x, cb - 0.165 + i * 0.015, lev + r - 0.012), _alu)
-	# écran central posé sur la planche (pivot simple : pas de maillage enfant d'un maillage, pour la fusion)
-	var support := Node3D.new()
-	support.position = Vector3(0, cb + 0.0, lev + 0.11)
-	support.rotation.x = -0.18
-	add_child(support)
-	Outils3D.boite(support, Vector3(0.25, 0.13, 0.025), Vector3.ZERO, _plastique)
-	Outils3D.boite(support, Vector3(0.23, 0.11, 0.004), Vector3(0, 0, -0.013),
-		Outils3D.materiau(Color(0.13, 0.22, 0.32), 0.25, 0.0, 0.55)).name = "Ecran"
+	await _souffler()
+	_ecran_central(cb, lev)
+	GarnituresHabitacle.bloc_central(self, cb - 0.222, 0.51, lev - 0.002, niveau)
 	# tablier (côté moteur) et plancher
 	# entre les passages de roue (ils prennent le reste de la largeur) et sous le capot, même très bas
 	var haut := minf(0.8, cb - 0.06)
@@ -559,6 +629,51 @@ func _planche() -> void:
 	Outils3D.boite(self, Vector3(float(_g.W) * 0.51, 0.03, 2.7), Vector3(0, 0.3, -0.3), _moquette)
 	var arches: Vector2 = _g.get("arches", Vector2(0.95, -0.95))   # fin de l'arche avant, début de l'arche arrière
 	Outils3D.boite(self, Vector3(minf(float(_g.W) - 0.16, 2.0 * float(_g.get("demi_plancher", _g.W)) - 0.08), 0.03, arches.x - arches.y), Vector3(0, 0.301, (arches.x + arches.y) * 0.5), _moquette)
+
+
+## Écran posé sur la planche : carte, heure et cap ; une ancienne n'a que l'heure, sur l'afficheur de l'autoradio.
+func _ecran_central(cb: float, lev: float) -> void:
+	if niveau == GarnituresHabitacle.ANCIENNE:
+		_heure = _ecrire("Heure", Vector3(0, cb - 0.074, lev + 0.0115), 0.54, 30, Color(1.0, 0.62, 0.2))
+		GarnituresHabitacle.autoradio(self, Vector3(0, cb - 0.085, lev + 0.022))
+		return
+	var t := Vector2(0.23, 0.11) if niveau == GarnituresHabitacle.COURANTE else Vector2(0.29, 0.115)
+	var centre := Vector3(0, cb + 0.004, lev + 0.1)
+	var pente := -0.18
+	var b := Basis(Vector3.RIGHT, pente)
+	var cadre := GarnituresHabitacle.coussin(self, self, Vector3(t.x + 0.014, t.y + 0.014, 0.02), centre, _plastique, 0.16, 20, 6)
+	cadre.basis = b * Basis.from_scale(cadre.scale)
+	Outils3D.boite(self, Vector3(0.07, 0.05, 0.05), centre + Vector3(0, -t.y * 0.5 - 0.005, 0.015), _plastique)
+	var e := Carrosserie.maille()
+	var q := QuadMesh.new()
+	q.size = t
+	e.mesh = q
+	e.name = "Ecran"
+	_ecran = ShaderMaterial.new()
+	_ecran.shader = preload("res://scripts/vehicule/ecran_habitacle.gdshader")
+	_ecran.set_shader_parameter("rapport", t.x / t.y)
+	e.material_override = _ecran
+	var vers := b * Vector3(0, 0, -0.0115)
+	e.position = centre + vers
+	e.basis = b * Basis(Vector3.UP, PI)
+	add_child(e)
+	var x := -t.x * 0.32                 # le bandeau de droite (vu du conducteur, +X est à gauche)
+	_heure = _ecrire("Heure", centre + vers * 1.1 + b * Vector3(x, t.y * 0.16, 0), pente, 40 if niveau == GarnituresHabitacle.COURANTE else 46, Color(0.92, 0.95, 1.0))
+	_cap = _ecrire("Cap", centre + vers * 1.1 + b * Vector3(x, -t.y * 0.12, 0), pente, 25, Color(0.55, 0.72, 0.9))
+
+
+func _ecrire(nom: String, p: Vector3, pente: float, corps: int, c: Color) -> Label3D:
+	var l := Label3D.new()
+	l.name = nom
+	l.font_size = corps
+	l.pixel_size = 0.0005
+	l.outline_size = 0
+	l.modulate = c
+	l.shaded = false
+	l.position = p
+	l.basis = Basis(Vector3.RIGHT, pente) * Basis(Vector3.UP, PI)
+	add_child(l)
+	return l
 
 
 ## Passages de roue vus de la cabine : dessus et joue moquettés, 2 cm au large de l'arche, et tablier au-dessus d'eux.
@@ -763,7 +878,7 @@ func _baisse_du_volant() -> float:
 	return minf(baisse, 0.1)
 
 
-func _volant() -> void:
+func _volant(sport := false) -> void:
 	var sx: float = _g.siege_x
 	var lev: float = float(_g.z_pare_brise_bas) - 0.36
 	volant = Node3D.new()
@@ -771,29 +886,13 @@ func _volant() -> void:
 	volant.position = Vector3(sx, float(_g.ceinture) - 0.17 - _baisse_du_volant(), lev - 0.21)
 	volant.rotation.x = deg_to_rad(-64)   # colonne inclinée : le plan du volant fait face au conducteur
 	add_child(volant)
-	var couronne := Carrosserie.maille()
-	var tore := TorusMesh.new()
-	tore.inner_radius = 0.162
-	tore.outer_radius = 0.19
-	tore.rings = 40
-	tore.ring_segments = 12
-	couronne.mesh = tore
-	couronne.material_override = _cuir
-	couronne.name = "Couronne"
-	volant.add_child(couronne)
-	# trois branches : gauche, droite, bas (l'axe local +Z du volant pointe vers le haut de la couronne)
-	for a: float in [PI * 0.5, -PI * 0.5, PI]:
-		var dir := Vector3(sin(a), 0, cos(a))
-		var b := Outils3D.boite(volant, Vector3(0.05, 0.016, 0.12), dir * 0.115, _plastique)
-		b.rotation.y = a
-	# moyeu (coussin de sac gonflable) côté conducteur : l'axe local +Y du volant pointe vers lui
-	var coussin := Outils3D.cylindre(volant, 0.075, 0.05, Vector3(0, 0.012, -0.01), _plastique_doux, 24)
-	coussin.scale = Vector3(1.0, 1.0, 0.82)
-	Outils3D.cylindre(volant, 0.012, 0.003, Vector3(0, 0.039, 0.0), _alu, 12)
+	GarnituresHabitacle.volant(self, volant, niveau, sport)
+	Outils3D.fusionner(volant)
 	# colonne et carénage, dans l'axe du volant vers la planche
 	var axe := Vector3(0, -cos(deg_to_rad(64)), sin(deg_to_rad(64)))
 	var colonne := Outils3D.cylindre(self, 0.045, 0.24, volant.position + axe * 0.16, _plastique, 14)
 	colonne.rotation.x = deg_to_rad(-64)
+	GarnituresHabitacle.commodos(self, volant.position, axe)
 
 
 func _pedalier(trois: bool) -> void:
@@ -830,89 +929,16 @@ func _console(gb: String, ev: bool) -> void:
 			rang.append(Vector3(sin(a) * larg, 0.32 + (pts_y[k] - 0.32) * (0.75 + 0.25 * cos(a)), pts_z[k]))
 		rangs.append(rang)
 	_loft(rangs, _plastique, "Console")
-	# accoudoir central
-	var acc := Outils3D.boite(self, Vector3(0.19, 0.06, 0.32), Vector3(0, 0.63, lev - 0.85), _tissu_joues)
-	acc.name = "Accoudoir"
-	var pos := Vector3(0, 0.53, lev - 0.33)
-	if ev:
-		var molette := Outils3D.cylindre(self, 0.03, 0.03, pos + Vector3(0, 0.01, 0), _alu, 20)
-		molette.name = "Molette"
-	elif gb == "man":
-		var tige := Outils3D.cylindre(self, 0.008, 0.14, pos + Vector3(0, 0.07, 0.01), _alu, 8)
-		tige.rotation.x = -0.15
-		var pommeau := Carrosserie.maille()
-		var sphere := SphereMesh.new()
-		sphere.radius = 0.028
-		sphere.height = 0.05
-		pommeau.mesh = sphere
-		pommeau.material_override = _cuir
-		pommeau.position = pos + Vector3(0, 0.145, 0.0)
-		add_child(pommeau)
-		var soufflet := Outils3D.cylindre(self, 0.045, 0.03, pos + Vector3(0, 0.0, 0.01), _cuir, 12)
-		soufflet.scale = Vector3(1, 1, 1.3)
-	else:
-		Outils3D.boite(self, Vector3(0.08, 0.008, 0.18), pos + Vector3(0, 0.0, 0.0), _alu)
-		var poignee := Outils3D.boite(self, Vector3(0.045, 0.08, 0.06), pos + Vector3(0, 0.045, -0.02), _cuir)
-		poignee.rotation.x = -0.2
+	# accoudoir central, cousu
+	GarnituresHabitacle.coussin(self, self, Vector3(0.18, 0.062, 0.32), Vector3(0, 0.63, lev - 0.85), _tissu_joues, 0.3).name = "Accoudoir"
+	var couture := PackedVector3Array()
+	for cote: float in [1.0, -1.0]:
+		couture = PackedVector3Array([Vector3(cote * 0.07, 0.6605, lev - 0.985), Vector3(cote * 0.07, 0.6605, lev - 0.715)])
+		GarnituresHabitacle.piqure(self, self, couture, Vector3.UP, _accent)
+	GarnituresHabitacle.console(self, Vector3(0, 0.5, lev - 0.3), gb, ev, niveau)
 
 
 # ═══════════ Sièges ═══════════
-
-func _siege(base: Vector3) -> void:
-	var siege := Node3D.new()
-	siege.name = "Siege"
-	siege.position = base
-	add_child(siege)
-	# assise : rangées de l'avant vers l'arrière, joues relevées sur les côtés
-	var rangs := []
-	for k in 7:
-		var z := lerpf(0.22, -0.3, k / 6.0)
-		var nez := 0.02 * smoothstep(0.1, 0.22, z)
-		var rang := PackedVector3Array()
-		for i in 11:
-			var x := lerpf(-0.26, 0.26, i / 10.0)
-			var joue := 0.055 * smoothstep(0.15, 0.25, absf(x))
-			rang.append(Vector3(x, 0.55 + joue + nez - 0.025 * (1.0 - absf(x) / 0.26), z))
-		rangs.append(rang)
-	var assise := _loft(rangs, _tissu, "Assise")
-	assise.reparent(siege, false)
-	Outils3D.boite(siege, Vector3(0.5, 0.17, 0.5), Vector3(0, 0.45, -0.04), _tissu_joues)
-	# dossier incliné : rangées du bas vers le haut, joues vers l'avant
-	var dos := Node3D.new()
-	dos.position = Vector3(0, 0.56, -0.3)
-	dos.rotation.x = -0.22
-	siege.add_child(dos)
-	var rangs_d := []
-	for k in 8:
-		var h := lerpf(0.02, 0.62, k / 7.0)
-		var largeur := lerpf(0.26, 0.22, k / 7.0)
-		var lombaire := 0.025 * exp(-pow((h - 0.18) / 0.1, 2.0))
-		var rang := PackedVector3Array()
-		for i in 11:
-			var x := lerpf(-largeur, largeur, i / 10.0)
-			var joue := 0.07 * smoothstep(0.12, 0.24, absf(x)) * (1.0 - smoothstep(0.4, 0.62, h))
-			rang.append(Vector3(x, h, 0.04 + joue + lombaire))
-		rangs_d.append(rang)
-	var face := _loft(rangs_d, _tissu, "Dossier")
-	face.reparent(dos, false)
-	Outils3D.boite(dos, Vector3(0.5, 0.64, 0.08), Vector3(0, 0.32, -0.01), _tissu_joues)
-	# appui-tête arrondi sur deux tiges
-	var tete := Carrosserie.maille()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.07
-	capsule.height = 0.27
-	tete.mesh = capsule
-	tete.material_override = _tissu_joues
-	tete.rotation.z = PI * 0.5
-	tete.scale = Vector3(1.0, 1.0, 0.6)
-	tete.position = Vector3(0, 0.76, 0.0)
-	dos.add_child(tete)
-	for x: float in [0.06, -0.06]:
-		Outils3D.cylindre(dos, 0.006, 0.1, Vector3(x, 0.66, 0.0), _alu, 6)
-	# surpiqûre d'accent au milieu du dossier
-	Outils3D.boite(dos, Vector3(0.006, 0.5, 0.004), Vector3(0.12, 0.3, 0.085), _accent)
-	Outils3D.boite(dos, Vector3(0.006, 0.5, 0.004), Vector3(-0.12, 0.3, 0.085), _accent)
-
 
 ## Hauteur sous laquelle rien ne peut tenir contre la tôle à l'abscisse z : le dessus du passage de roue.
 func _dessus_arche(z: float) -> float:
@@ -952,12 +978,12 @@ func _banquette() -> void:
 	dos.rotation.x = -0.15
 	if coupe > 0.58:
 		Outils3D.boite(self, Vector3(larg, coupe - 0.58, 0.1), Vector3(0, (0.58 + coupe) * 0.5, -1.27), _tissu)
-	Outils3D.boite(self, Vector3(pleine + 0.04, 0.02, 0.45), Vector3(0, float(_g.ceinture) - 0.0, float(_g.z_lunette) + 0.12), _plastique)
+	Outils3D.boite(self, Vector3(pleine + 0.04, 0.02, 0.45), Vector3(0, float(_g.ceinture) - 0.0, minf(float(_g.z_lunette) + 0.12, -1.55)), _plastique)      # jamais devant le dossier, même sous une lunette très longue
 
 
 # ═══════════ Portes, montants, pavillon ═══════════
 
-func _portes_et_pavillon() -> void:
+func _portes_et_pavillon(portes := 5) -> void:
 	var W: float = _g.W
 	var cb: float = _g.ceinture
 	var toit: float = _g.toit
@@ -976,21 +1002,31 @@ func _portes_et_pavillon() -> void:
 			var pas := absf(zb - 0.28 - zl) / 16.0   # le bas passe au-dessus de l'aile, y compris entre deux rangs
 			var sur_aile := maxf(_dessus_arche(z), maxf(_dessus_arche(z - pas), _dessus_arche(z + pas)))
 			# voiture basse : les pièces du haut descendent avec la ceinture, dans le même ordre
-			var hauteurs := [0.33, minf(0.6, cb - 0.2), minf(0.78, cb - 0.12), minf(0.84, cb - 0.07), cb - 0.04, cb]
-			for i in 6:
-				var h: float = hauteurs[i]
-				var creux := 0.03 if i == 2 or i == 3 else 0.0
-				var q := Vector3(x - cote * creux, maxf(h, minf(sur_aile, cb)), z)
+			for i in 12:
+				var q := Vector3(x, maxf(lerpf(0.33, cb, i / 11.0), minf(sur_aile, cb)), z)
 				rang.append(peau.call(q) if peau.is_valid() else q)
 			rangs.append(rang)
 		_loft(rangs, _plastique_doux, "Garniture")
-		var y_poignee := minf(0.9, cb - 0.09)   # sous la ceinture, même dans une voiture très basse
-		# accoudoir posé sur la garniture, poignée d'ouverture dans une cuvette
-		Outils3D.boite(self, Vector3(0.08, 0.035, 0.5), Vector3(x - cote * 0.045, y_poignee - 0.125, -0.05), _insert)
-		Outils3D.boite(self, Vector3(0.012, 0.05, 0.13), Vector3(x - cote * 0.028, y_poignee, 0.3), _plastique)
-		Outils3D.boite(self, Vector3(0.014, 0.014, 0.1), Vector3(x - cote * 0.036, y_poignee, 0.3), _alu)
-		var hp := Outils3D.cylindre(self, 0.07, 0.01, Vector3(x - cote * 0.005, 0.45, 0.35), _plastique, 20)
-		hp.rotation.z = PI * 0.5
+		# un point de la garniture telle qu'elle est maillée : ce qu'on y pose ne la traverse nulle part
+		var mur := func(y: float, z: float, e: float) -> Vector3:
+			var fz := clampf(inverse_lerp(zb - 0.03, zl + 0.25, z) * 16.0, 0.0, 15.999)
+			var k := int(fz)
+			var xs := 0.0
+			for d: int in [0, 1]:
+				var rang: PackedVector3Array = rangs[k + d]
+				var i := 0
+				while i < 10 and rang[i + 1].y < y:
+					i += 1
+				var xd := lerpf(rang[i].x, rang[i + 1].x, clampf(inverse_lerp(rang[i].y, rang[i + 1].y, y), 0.0, 1.0)) if rang[i + 1].y > rang[i].y + 0.0001 else rang[i].x
+				xs += xd * ((fz - k) if d == 1 else 1.0 - (fz - k))
+			return Vector3(xs - cote * (e + 0.004), y, z)
+		await _souffler()
+		var arches: Vector2 = _g.get("arches", Vector2(0.95, -0.95))
+		var milieu := float(_g.get("z_montant_b", -0.6))
+		await GarnituresHabitacle.porte(self, cote, milieu + 0.06, minf(zb - 0.24, arches.x), cb, 0.33, mur, niveau, true)
+		if portes >= 4:
+			await _souffler()
+			await GarnituresHabitacle.porte(self, cote, maxf(arches.y + 0.03, zl + 0.3), milieu - 0.08, cb, 0.33, mur, niveau, false)
 		if _g.has("doublure"):
 			continue                   # montants et ciel de toit sont ceux de la doublure
 		# montant de pare-brise : fin et à plat dans le plan de la vitre

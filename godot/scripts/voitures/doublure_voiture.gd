@@ -48,14 +48,34 @@ static func construire(S: FormeCaisse, coque: GeoVoiture, habitacle: GeoVoiture,
 	g.ajouter(GeoVoiture.nappe(3, 12, func(s: float, t: float) -> Vector3:
 		var z := lerpf(S.zRf - 0.1, S.zRf + 0.008, s)
 		return S.point_dessus((2.0 * t - 1.0) * (S.gz(z).wt - 0.004), z, -0.006), Vector3.DOWN).colorer(CIEL))
-	# pare-soleil et plafonnier, de la couleur du ciel de toit
-	var pare_soleil := GeoVoiture.new()
-	for x: float in [0.37, -0.37]:
-		pare_soleil.ajouter(GeoVoiture.bxg(0.34, 0.016, 0.15, Vector3(x * S.W / 1.799, S.H - 0.09, S.zRf - 0.08), Vector3(0.22, 0, 0)))
-	pare_soleil.ajouter(GeoVoiture.bxg(0.12, 0.012, 0.07, Vector3(0, S.H - 0.07, S.zRf - 0.14)))
-	for k in pare_soleil.p.size():      # sous le toit, même bombé : un angle qui dépasse prendrait le soleil
-		pare_soleil.p[k] = S.dans_l_habitacle(pare_soleil.p[k], 0.02)
-	g.ajouter(pare_soleil.colorer(CIEL))
+	# pare-soleil couchés sous le toit dont ils suivent le bombé, coins ronds, leur charnière et l'agrafe du milieu ; plafonnier
+	var arriere_ps := S.zRf - 0.175
+	for sg: float in [1.0, -1.0]:
+		var x0 := sg * minf(0.37 * S.W / 1.799, S.gz(S.zRf - 0.1).wt - 0.2)
+		g.ajouter(GeoVoiture.nappe(16, 10, func(s: float, t: float) -> Vector3:
+			var u := 2.0 * s - 1.0
+			var v := 2.0 * t - 1.0
+			var rond := pow(pow(absf(u), 7.0) + pow(absf(v), 5.0), 0.5)
+			var k := 1.0 - 0.07 * rond * 0.5
+			var q := S.dans_l_habitacle(Vector3(x0 + 0.17 * u * k, S.H, lerpf(arriere_ps, S.zRf - 0.022, 0.5 + 0.5 * v * k)), 0.006)
+			q.y -= 0.02 * sqrt(maxf(0.0, 1.0 - pow(maxf(absf(u), absf(v)), 8.0)))
+			return q, Vector3.DOWN).colorer(CIEL * 0.93))
+		for bout: Array in [[0.172, 0.014], [-0.172, 0.011]]:
+			var q := S.dans_l_habitacle(Vector3(x0 + float(bout[0]), S.H, S.zRf - 0.04), 0.012)
+			g.ajouter(GeoVoiture.bxg(0.022, 0.012, bout[1] * 1.6, q).colorer(PLASTIQUE))
+	var plafonnier := GeoVoiture.bxg(0.13, 0.02, 0.085, Vector3(0, S.H - 0.07, S.zRf - 0.15))
+	for k in plafonnier.p.size():
+		var q := plafonnier.p[k]
+		plafonnier.p[k] = S.dans_l_habitacle(Vector3(q.x, S.H, q.z), 0.004 if q.y > S.H - 0.07 else 0.02)
+	g.ajouter(plafonnier.colorer(CIEL))
+	# coins hauts du pare-brise : un congé au lieu d'un angle vif
+	for sg: float in [1.0, -1.0]:
+		g.ajouter(GeoVoiture.nappe(10, 2, func(s: float, t: float) -> Vector3:
+			var a := PI * 0.5 * s
+			var dz := lerpf(0.0, 0.1 * (1.0 - sin(a)), t)
+			var dx := lerpf(0.0, 0.11 * (1.0 - cos(a)), t)
+			var z := S.zRf + 0.03 + dz
+			return S.point_dessus(sg * (S.demi_vitre(S.gz(z)) + 0.004 - dx), z, -0.009), Vector3.DOWN).colorer(JOINT))
 	# joints noirs et montants vitrés, dessinés dehors d'un seul côté : leur envers ferme le bord des vitres ; les mêmes, plus larges,
 	# recouvrent les coins : ceux-là sont ramenés point par point juste sous la tôle, pour ne jamais dépasser de la silhouette vue de dehors.
 	var joints := {"dark": [], "glass": []}
