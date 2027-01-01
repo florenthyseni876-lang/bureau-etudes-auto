@@ -56,19 +56,25 @@ func _test_atelier_etat() -> Array:
 	await _images(30)
 	var siennes: Array = (await b.dire("agir", ["vues", "garage1", ""]))[0]
 	r.partage = siennes == ["huile", "filtre_huile"] and not a.besoins("garage1")[0].has("huile") and a.a_ami(o2) and not a.a_ami(o) and a.travail_auto(o2) == "Tom s'occupe de cette voiture."
-	# l'accueil est à tous les deux : l'invité apprend que la file s'allonge, un seul message, et qu'un client s'impatiente
+	if OS.has_environment("LENT"):
+		await b.dire("ralentir", [int(OS.get_environment("LENT"))])
+	# l'accueil est à tous les deux : l'invité apprend que la file s'allonge, un seul message, et qu'un client s'impatiente. Les messages
+	# passent : on lit son journal, pas son écran à un instant donné.
+	if OS.has_environment("LENT"):
+		await b.dire("ralentir", [int(OS.get_environment("LENT"))])
+	await b.dire("effacer_messages")
 	for n in 2:
 		a.file.append({"client": "Mme Essai", "ot": a.t_ouvert(), "zone": o.zone})
 		a._dire_la_file("Mme Essai")
 	a._annoncer("Mme Essai s'impatiente à l'accueil : libérez un pont rapidement.", "attention")
 	a.file.clear()
 	r.file_dite = false
-	for k in 40:
-		var l: Array = (await b.dire("lire", [])).notes
-		if "2 clients attendent à l'accueil." in l and l.any(func(x: String) -> bool: return "s'impatiente" in x):
-			r.file_dite = not "Mme Essai attend à l'accueil." in l and l.size() <= 3
-			break
-		await _images(3)
+	var patience := Partenaire.patience(20.0)
+	while not r.file_dite and patience.call():
+		var m: Dictionary = await b.dire("messages")
+		var vu := func(debut: String) -> bool: return (m.dits as Dictionary).keys().any(func(x: String) -> bool: return x.begins_with(debut) and m.dits[x].vu > 0)
+		var seul: bool = not m.dits.has("Mme Essai attend à l'accueil.") or m.dits["Mme Essai attend à l'accueil."].vu == 0 or m.dits["Mme Essai attend à l'accueil."].parti > 0
+		r.file_dite = vu.call("2 clients attendent à l'accueil.") and vu.call("Mme Essai s'impatiente") and seul and m.ensemble <= 3
 	a._faire_partir(o)
 	r.repart = not (await _vu(b, func(x: Dictionary) -> bool: return not x.ordres.has(o.id) or x.ordres[o.id].etat == "depart")).is_empty()
 	b.queue_free()
