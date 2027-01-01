@@ -59,6 +59,7 @@ func _ready() -> void:
 	RegionMontagne.enregistrer(self)
 	EquipementsAutoroute.enregistrer(self)
 	Campagne.enregistrer(self)
+	BordsHabites.enregistrer(self)
 	_horizon = Campagne.horizon()
 	add_child(_horizon)
 	_mer_lointaine()
