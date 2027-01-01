@@ -30,6 +30,7 @@ func _physics_process(delta: float) -> void:
 	hauteur_imposee = NAN if cible.vh < 0.0 else float(cible.vh)
 	commande_externe = {"gaz": cible.vg} if cible.vo else {}
 	_suivre_sol(delta)
+	pleins_phares = phares_allumes and cible.vo and cible.pp
 	if cible.vo or absf(p.u) > 0.05 or absf(u_avant) > 0.05 or absf(p.ax) > 0.05:
 		_animer(commande_externe, delta)
 		son.klaxon = cible.vo and cible.kl

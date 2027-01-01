@@ -824,14 +824,36 @@ func regler_capot(ouverture: float) -> void:
 			(n as GeometryInstance3D).visibility_range_end = portee
 
 
+var _pleins := false
+
+
+## Pleins phares : deux fois plus loin, plus large et plus haut que le croisement. Les voitures, sur leur couche, ne reçoivent qu'un peu plus de
+## leur lumière douce : celle qui précède reste lisible.
+func regler_pleins_phares(oui: bool) -> void:
+	_pleins = oui
+	for i in phares.size():
+		var sp := phares[i]
+		sp.spot_range = 160.0 if oui else 80.0
+		sp.spot_angle = 38.0 if oui else 30.0
+		sp.rotation_degrees.x = -1.0 if oui else -3.0
+		if i < 2:
+			sp.light_energy = 34.0 if oui else 22.0
+		else:
+			sp.light_energy = ECLAIRAGE_VOITURES * (1.25 if oui else 1.0)
+	if interieur is Habitacle:
+		(interieur as Habitacle).temoin_pleins_phares(oui)
+
+
 ## Met à jour roues, volant et feux d'après l'état de la physique.
-func animer(braquage: float, rotation_roues: float, volant_pos: float, freine: bool, phares_allumes: bool) -> void:
+func animer(braquage: float, rotation_roues: float, volant_pos: float, freine: bool, phares_allumes: bool, pleins_phares := false) -> void:
 	for i in 4:
 		if i < 2:
 			roues[i].rotation.y = braquage
 		jantes[i].rotation.x = rotation_roues
 	volant.transform.basis = Basis(Vector3.RIGHT, deg_to_rad(-62)) * Basis(Vector3.UP, volant_pos * 1.5 * PI * 0.5)
 	mat_feux.emission_energy_multiplier = 3.5 if freine else (1.0 if phares_allumes else 0.15)
-	mat_phares.emission_energy_multiplier = 4.0 if phares_allumes else 0.06
+	mat_phares.emission_energy_multiplier = (7.0 if pleins_phares else 4.0) if phares_allumes else 0.06
+	if pleins_phares != _pleins:
+		regler_pleins_phares(pleins_phares)
 	for p in phares:
 		p.visible = phares_allumes

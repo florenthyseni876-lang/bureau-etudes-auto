@@ -30,7 +30,7 @@ func _jusqua(condition: Callable, secondes := 20.0) -> bool:
 
 
 func _pos(champs: Dictionary = {}) -> Dictionary:
-	var p := {"t": 1000, "vo": false, "oc": "", "x": 1.0, "y": 0.0, "z": 2.0, "c": 0.0, "vx": 5.0, "vz": 5.0, "vc": 0.0, "vu": 0.0, "vb": 0.0, "vg": 0.0, "vr": 0.0, "vh": -1.0, "kl": false}
+	var p := {"t": 1000, "vo": false, "oc": "", "x": 1.0, "y": 0.0, "z": 2.0, "c": 0.0, "vx": 5.0, "vz": 5.0, "vc": 0.0, "vu": 0.0, "vb": 0.0, "vg": 0.0, "vr": 0.0, "vh": -1.0, "kl": false, "pp": false}
 	p.merge(champs, true)
 	return p
 

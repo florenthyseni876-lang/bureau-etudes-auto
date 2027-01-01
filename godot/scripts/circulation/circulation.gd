@@ -240,6 +240,10 @@ func etape(dt: float) -> void:
 				_maj_voiture(c, dt)
 			elif (c.i % 2 == 0) == _pair:
 				_maj_voiture(c, dt * 2.0)
+	if is_instance_valid(_joueur_voiture) and _joueur_voiture.phares_allumes:
+		for c in voitures:
+			if c.on:
+				LotsVrais.eblouir(c, _joueur_voiture, dt)
 	if controle_accidents:
 		_controler_accidents()
 
