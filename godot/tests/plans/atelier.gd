@@ -8,6 +8,10 @@ func plans() -> Dictionary:
 		"garage_interieur": [10.0 * 60, _plan_garage_interieur],
 		"pont_leve": [10.0 * 60, _plan_pont_leve],
 		"atelier_client_comptoir": [9.0 * 60, _plan_client_comptoir],
+		"comptoir_entier": [14.0 * 60, _plan_comptoir_court.bind(false)],
+		"comptoir_court": [14.0 * 60, _plan_comptoir_court.bind(true)],
+		"touches_entieres": [14.0 * 60, _plan_touches.bind(false)],
+		"touches_courtes": [14.0 * 60, _plan_touches.bind(true)],
 		"atelier_devis": [9.0 * 60, _plan_devis],
 		"atelier_devis_rupture": [9.0 * 60, _plan_devis_rupture],
 		"atelier_vidange_pont": [10.5 * 60, _plan_vidange],
@@ -395,3 +399,35 @@ func _plan_pieces_vraies() -> void:
 			planche.blit_rect(im, Rect2i(0, 0, 480, 270), Vector2i(etat * 480, ligne * 270))
 		ligne += 1
 	planche.save_png("res://captures/compartiment_pieces_planche.png")
+
+
+## Le comptoir d'un apprenti, une voiture finie et un client en attente : première visite, puis les suivantes.
+func _plan_comptoir_court(court: bool) -> void:
+	Interface.fermer_tout()
+	var a := jeu.atelier
+	var car := jeu.get_meta("carriere") as Carriere
+	car.embaucher("apprenti")
+	car.c.stats.jobs = 2
+	a.stats.rendues = 2
+	if a.ordres.is_empty():
+		a.accepter(a.faire_venir_client(true, {"tpl": "vidange", "mdl": "golf7"}, "garage1"))
+	a.file = [{"client": "Mme Vidal", "ot": a.t_ouvert() - 40.0, "zone": "garage1"}]
+	car.c.erase("poste_dit")
+	if court:
+		PanneauxAtelier.comptoir(a, "garage1")
+		Interface.fermer_tout()
+		car.c.stats.jobs = 3
+		a.stats.rendues = 3
+	PanneauxAtelier.comptoir(a, "garage1")
+	await _attendre(12)
+
+
+## La ligne des touches dans la cour : au premier jour, puis quand le joueur sait marcher, agir et monter.
+func _plan_touches(court: bool) -> void:
+	Interface.fermer_tout()
+	Reglages.touches_sues = PackedStringArray(["pieton:marcher", "pieton:agir", "pieton:monter"] if court else [])
+	if jeu.mode == "volant":
+		jeu.descendre()
+	jeu.camera.changer_mode("pieton")
+	jeu.pieton.placer(Vector3(-80.0, 0, 2.0), 0.0)
+	await _attendre(12)

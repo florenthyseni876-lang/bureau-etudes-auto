@@ -17,6 +17,7 @@ func tests() -> Array:
 		["Petit écran et Steam Deck : interface agrandie, premier lancement", _test_deck],
 		["Version publique : pas de mode administrateur", _test_publique],
 		["Manette : noms des boutons, retour au clavier", _test_manette],
+		["Ligne des touches : entière au début, trois au plus quand les essentielles sont sues, entière si on le demande ; retenue d'une fois à l'autre ; manette inchangée", _test_ligne_touches],
 		["Manette : chaque panneau du menu se parcourt sans souris", _test_focus],
 		["Premier lancement : qualité conseillée selon la carte graphique, un cran de moins en 4K", _test_carte_graphique],
 	]
@@ -295,6 +296,53 @@ func _test_publique() -> Array:
 	var publique: bool = presence.call()
 	Plateforme.publique_imposee = -1
 	return [essai and not publique, "version d'essai : %s ; version publique : %s" % [essai, publique]]
+
+
+func _test_ligne_touches() -> Array:
+	var r := {}
+	var garde := [Reglages.touches_sues, Reglages.touches_toutes, Reglages.manette_active]
+	Reglages.manette_active = false
+	Reglages.touches_toutes = false
+	Reglages.touches_sues = PackedStringArray()
+	if jeu.mode == "volant":
+		jeu.descendre()
+	jeu.voiture.placer(Vector3(40.0, 0, Ville.VOIE), PI * 0.5)
+	jeu.pieton.placer(Vector3(42.0, 0, Ville.VOIE), 0.0)
+	await _images(3)
+	var n := func() -> int: return jeu.hud.lbl_aide.text.split(" · ").size()
+	r.entiere = n.call() == 9 and "marcher" in jeu.hud.lbl_aide.text
+	await _appuyer("avancer")
+	await _appuyer("interagir")
+	r.encore_entiere = n.call() == 9 and Reglages.touches_sues.has("pieton:agir")
+	jeu.pieton.placer(jeu.voiture.global_position + Vector3(0, 0, 1.6), 0.0)
+	await _images(3)
+	await _appuyer("voiture")
+	r.monte = jeu.mode == "volant" and Reglages.touches_sues.has("pieton:monter") and not Reglages.touches_sues.has("volant:descendre") and n.call() == 8
+	await _appuyer("avancer")
+	jeu.voiture.physique.u = 0.0
+	await _appuyer("voiture")
+	await _images(3)
+	r.courte = jeu.mode == "pieton" and n.call() <= 3 and jeu.hud.lbl_aide.text.ends_with("Échap : menu") and not "marcher" in jeu.hud.lbl_aide.text and not "agir" in jeu.hud.lbl_aide.text
+	for t: Array in LigneTouches.TOUCHES.pieton:
+		LigneTouches.apprendre("pieton", t[0])
+	Carte.instance.definir_repere("")
+	await _images(3)
+	r.tout_su = jeu.hud.lbl_aide.text == "Échap : menu"
+	Carte.instance.definir_repere("tune1")
+	await _images(3)
+	r.loin = "carte" in jeu.hud.lbl_aide.text and "courir" in jeu.hud.lbl_aide.text and n.call() == 3
+	Reglages.touches_toutes = true
+	await _images(3)
+	r.toujours = n.call() == 9
+	Reglages.enregistrer()
+	Reglages.touches_sues = PackedStringArray()
+	Reglages.charger()
+	r.retenue = Reglages.touches_sues.has("pieton:monter") and Reglages.touches_toutes
+	Reglages.touches_sues = garde[0]
+	Reglages.touches_toutes = garde[1]
+	Reglages.manette_active = garde[2]
+	Reglages.enregistrer()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · « %s »" % [r, jeu.hud.lbl_aide.text]]
 
 
 func _test_manette() -> Array:

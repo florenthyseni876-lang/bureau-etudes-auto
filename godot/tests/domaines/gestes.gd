@@ -60,6 +60,8 @@ func _interactif(o: Dictionary, nom: String) -> Interactif:
 
 
 ## Exécute un geste par son identifiant (comme MWG.run des tests web) : il doit être proposé et permis.
+var _ecrous_faits := 0             ## gestes d'écrou de roue faits par `_faire`
+
 func _faire(o: Dictionary, nom: String, journal: Array[String]) -> bool:
 	var it := _interactif(o, nom)
 	if it == null:
@@ -73,6 +75,7 @@ func _faire(o: Dictionary, nom: String, journal: Array[String]) -> bool:
 		journal.append("« %s » refusé : %s" % [it.texte(), r])
 		return false
 	it.action.call()
+	_ecrous_faits += int(nom.begins_with("ecrou:"))
 	await _images(1)
 	return true
 
@@ -141,6 +144,8 @@ func _deposer_roues(o: Dictionary, coins: Array, journal: Array[String], deja_le
 		await _lever(o)
 	for i: int in coins:
 		for j in (g.e.w[i].n as Array).size():
+			if int(g.e.w[i].n[j]) == 0:
+				continue   # retiré avec les autres : seule la première roue se fait écrou par écrou
 			if not await _faire(o, "ecrou:%d:%d" % [i, j], journal):
 				return false
 		if not await _faire(o, "roue:%d" % i, journal):
@@ -155,7 +160,7 @@ func _reposer_roues(o: Dictionary, coins: Array, journal: Array[String], oublier
 		if not await _faire(o, "roue:%d" % i, journal):
 			return false
 		for j in (g.e.w[i].n as Array).size():
-			if i == coins[0] and j == oublier:
+			if i == coins[0] and j == oublier or int(g.e.w[i].n[j]) == 2:
 				continue
 			if not await _faire(o, "ecrou:%d:%d" % [i, j], journal):
 				return false
@@ -164,7 +169,7 @@ func _reposer_roues(o: Dictionary, coins: Array, journal: Array[String], oublier
 	for i: int in coins:
 		var n := (g.e.w[i].n as Array).size()
 		for j: int in g._ordre_etoile(n):
-			if i == coins[0] and j == oublier:
+			if i == coins[0] and j == oublier or int(g.e.w[i].n[j]) == 3:
 				continue
 			if not await _faire(o, "ecrou:%d:%d" % [i, j], journal):
 				return false
@@ -262,6 +267,7 @@ func _test_pneus() -> Array:
 	if o.is_empty():
 		return [false, "; ".join(j)]
 	var tous := [0, 1, 2, 3]
+	_ecrous_faits = 0
 	if not await _deposer_roues(o, tous, j):
 		return [false, "roues : " + "; ".join(j)]
 	# la roue ne se repose pas avec son pneu usé
@@ -275,6 +281,10 @@ func _test_pneus() -> Array:
 		return [false, "les quatre pneus neufs ne sont pas comptés comme posés"]
 	if not await _reposer_roues(o, tous, j):
 		return [false, "remontage : " + "; ".join(j)]
+	# première roue écrou par écrou (4 temps chacun), puis un geste par temps sur les trois autres
+	var n := ((a.familles_de(o).filter(func(f: GestesTravail) -> bool: return f is GestesFreins)[0] as GestesFreins).e.w[0].n as Array).size()
+	if _ecrous_faits != n * 4 + 3 * 4:
+		return [false, "%d gestes d'écrou, attendu %d" % [_ecrous_faits, n * 4 + 12]]
 	var bl := a.blocage(o)
 	if not await _rendre(o, j):
 		return [false, "; ".join(j) + " ; blocages : " + ", ".join(bl)]
@@ -286,7 +296,7 @@ func _test_pneus() -> Array:
 		return [false, "voiture rendue mais rien dans l'historique"]
 	var h: Dictionary = a.hist[0]
 	var ok: bool = absf(float(h.facture) - float(ref.facture)) < 0.01 and int(h.note) == 5
-	return [ok, "megane3 : 4 roues déposées, 4 pneus neufs à la machine (2,2 s chacun), roues reposées, serrage en étoile ; facture %s (web %s), %d★" % [
+	return [ok, "megane3 : 4 roues déposées, 4 pneus neufs à la machine (2,2 s chacun), roues reposées, serrage en étoile, %d gestes d'écrou ; facture %s (web %s), %d★" % [_ecrous_faits,
 		Partie.euros(float(h.facture)), Partie.euros(float(ref.get("facture", 0.0))), int(h.note)]]
 
 
@@ -1003,11 +1013,14 @@ func _test_marques() -> Array:
 			var kind := str(("av" if q.ax == "*" else q.ax) if q.zone == "roue" else q.zone)
 			var p := PanneauxAtelier.point(a, o, kind)
 			await _images(1)
-			var titre := PiecesAuto.nom(str(o.mdl), id) + " · à contrôler"
+			var titre := PiecesAuto.nom(str(o.mdl), id) + " · à inspecter"
 			if p.find_children("*", "", true, false).any(func(n: Node) -> bool: return (n is Label or n is RichTextLabel) and str(n.get("text")).contains(titre)):
 				vues += 1
 			else:
 				mal.append("%s : %s pas marquée" % [x[0], id])
+			var rang := PanneauxAtelier.pieces_triees(o, kind).find_custom(func(z: Dictionary) -> bool: return z.id == id)
+			if rang < 0 or rang > l.size() + 1:
+				mal.append("%s : %s en %de ligne" % [x[0], id, rang + 1])
 			Interface.fermer_tout()
 	return [mal.is_empty() and vues > 0, "%d pièces marquées ; %s" % [vues, "aucun oubli" if mal.is_empty() else ", ".join(mal)]]
 

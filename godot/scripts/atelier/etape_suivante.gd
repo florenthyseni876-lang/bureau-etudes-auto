@@ -9,7 +9,7 @@ extends Node3D
 ## sont ceux de sa propre partie. Ce qu'il ne peut pas faire là-bas (acheter un outil, commander au compte du patron) devient « demandez à … ».
 ## si le pont ou le capot doit bouger, sa commande. Quand il faut rouler, l'anneau est sur la voiture, puis sur le pont ou la cour (`repere`).
 
-const PREMIERS := 4
+const PREMIERS := 4                ## premières voitures : aidées quoi qu'il arrive ; ensuite, la première fois de chaque travail (`nouveau`)
 const PANNES := 2                  ## premières pannes à chercher : l'aide revient, même après les premiers travaux
 const AU_GARAGE := 45.0            ## m : plus loin du comptoir, l'aide se tait
 
@@ -40,6 +40,7 @@ func _ready() -> void:
 	_anneau.visible = false
 	add_child(_anneau)
 	jeu.interactions.action_faite.connect(_geste_fait)
+	Partie.evenement.connect(_evenement)
 
 
 func active() -> bool:
@@ -50,7 +51,33 @@ func active() -> bool:
 			return true
 		2:
 			return false
-	return int(jeu.atelier.stats.rendues) < PREMIERS or _premiere_panne()
+	return int(jeu.atelier.stats.rendues) < PREMIERS or _premiere_panne() or jeu.atelier.ordres.any(func(o: Dictionary) -> bool:
+		return o.get("etat", "") == "travail" and _a_moi(o) and nouveau(jeu.atelier, o))
+
+
+## L'aide accompagne-t-elle cette voiture ? Pas un travail déjà fait, même si une autre voiture du garage en demande un nouveau.
+func aide_pour(o: Dictionary) -> bool:
+	if imposee or not forcee.is_empty() or Reglages.etape_suivante != 0:
+		return imposee or not forcee.is_empty() or Reglages.etape_suivante == 1
+	return int(jeu.atelier.stats.rendues) < PREMIERS or o.get("symp") is Dictionary and int(jeu.atelier.stats.get("pannes", 0)) < PANNES or nouveau(jeu.atelier, o)
+
+
+## Un travail que le joueur n'a encore jamais rendu ? (Panne : seulement une fois la cause trouvée, on ne la souffle pas.)
+static func nouveau(a: Atelier, o: Dictionary) -> bool:
+	var faits: Dictionary = a.stats.get("faits", {})
+	var ids: Array = Diagnostic.a_remplacer(o) if o.get("symp") is Dictionary and Diagnostic.trouvee(o) else o.get("ordre", [])
+	return ids.any(func(id: String) -> bool: return not faits.has(id))
+
+
+## La première voiture que l'aide n'accompagne plus : on le dit, une seule fois, et où la remettre.
+func _evenement(nom: String, d: Dictionary) -> void:
+	if nom != "atelier:travail_accepte" or Reglages.etape_suivante != 0 or Partie.invite or jeu.atelier.stats.has("aide_dite"):
+		return
+	var o: Dictionary = d.get("ordre", {})
+	if o.is_empty() or not _a_moi(o) or aide_pour(o):
+		return
+	jeu.atelier.stats.aide_dite = true
+	Interface.notifier("Vous avez déjà fait ce travail : l'anneau vert ne vous guide plus. Il reviendra pour un travail nouveau. Pour l'avoir toujours : %s, onglet « Réglages »." % Reglages.nom_touche("guide"), "bien")
 
 
 ## Les premières pannes à diagnostiquer sont un travail nouveau : l'aide des débuts revient le temps de celles-là.
@@ -113,6 +140,9 @@ func _chercher() -> void:
 		return
 	attente = false
 	var suivi := _suivi()
+	if not suivi.is_empty() and not aide_pour(suivi):
+		suivie = str(suivi.id)
+		return
 	if Partie.invite and forcee.is_empty():
 		suivie = str(suivi.get("id", ""))
 		if not suivi.is_empty():
@@ -312,7 +342,7 @@ func _diagnostic(o: Dictionary) -> bool:
 		if not par_lieu.has(lieu):
 			continue
 		var but := "%s : %d pièce%s à %s" % [{"capot": "sous le capot", "cabine": "dans l'habitacle", "av": "aux roues avant", "ar": "aux roues arrière", "*": "aux quatre roues", "dessous": "sous la voiture"}[lieu],
-			par_lieu[lieu], "s" if int(par_lieu[lieu]) > 1 else "", "inspecter" if cherche else "contrôler, la panne a pu l'abîmer" if int(par_lieu[lieu]) == 1 else "contrôler, la panne a pu les abîmer"]
+			par_lieu[lieu], "s" if int(par_lieu[lieu]) > 1 else "", "inspecter" if cherche else "inspecter, la panne a pu l'abîmer" if int(par_lieu[lieu]) == 1 else "inspecter, la panne a pu les abîmer"]
 		if lieu != "cabine":
 			var acces := _commande(o, "@baisser" if lieu == "capot" else "@lever")
 			if acces == null and lieu == "capot":
@@ -431,6 +461,8 @@ func _hors_reparation(o: Dictionary) -> bool:
 	var v := a.voiture_de(o)
 	var g := a.garage_de(o)
 	var conduit: bool = jeu.mode == "volant"
+	if v == null or not is_instance_valid(v):      # rendue à l'instant : sa voiture n'est plus là
+		return true
 	if o.etat == "arrivee":
 		phrase = "un client arrive : attendez-le au comptoir d'accueil."
 		return true
@@ -477,7 +509,7 @@ func _hors_reparation(o: Dictionary) -> bool:
 			repere = pont.global_position + Vector3(0, 0.6, 0) if conduit else ici + Vector3(0, 1.0, 0)
 			var mal := PontElevateur.proche(v) if not conduit else null
 			if mal and not mal.conseils(v).is_empty():                             # descendu trop tôt ou trop loin : la voiture semble sur le pont mais ne peut pas être levée
-				phrase = "la voiture n'est pas au milieu du pont : %s pour reprendre le volant, puis %s." % [Reglages.nom_touche("voiture"), " et ".join(mal.conseils(v))]
+				phrase = "la voiture n'est pas au milieu du pont : %s pour reprendre le volant, puis %s%s" % [Reglages.nom_touche("voiture"), " et ".join(mal.conseils(v)), PlacementPont.suite(a, mal)]
 				return true
 			phrase = "montez la voiture sur le pont : arrêtez-la sur le marquage jaune, puis descendez (%s)." % Reglages.nom_touche("voiture") if conduit \
 				else "montez la voiture sur le pont : %s pour prendre le volant." % Reglages.nom_touche("voiture")

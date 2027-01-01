@@ -198,21 +198,7 @@ func _voitures_garees() -> void:
 
 ## Interactions fixes du garage : commande du pont élévateur.
 func _interactions_garage() -> void:
-	var pont := garage.pont
-	var cmd := Interactif.creer("pont", pont.commande, func() -> String:
-		if pont.en_mouvement():
-			return "Pont en mouvement…"
-		return "Baisser le pont élévateur" if pont.hauteur > 0.01 else "Lever le pont élévateur", func() -> void:
-		if pont.hauteur > 0.01:
-			pont.baisser()
-		else:
-			pont.lever())
-	cmd.raison = func() -> String:
-		if pont.en_mouvement():
-			return "Attendez la fin du mouvement."
-		return pont.raison_baisser() if pont.hauteur > 0.01 else pont.raison_lever()
-	cmd.rayon = 0.3
-	interactions.ajouter(cmd)
+	interactions.ajouter(PlacementPont.commande(self, "pont", garage.pont))
 
 
 # ═══════════ Voiture ↔ piéton ═══════════
@@ -377,15 +363,7 @@ func _mettre_a_jour_hud() -> void:
 		hud.regler_aide(("Stick G : diriger · RT / LT : accélérer, freiner · %s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carte · %s : carnet · Start : menu" if mode == "volant"
 			else "Stick G : marcher · stick D : regarder · %s : courir · %s : se baisser · %s : agir · %s : monter · %s : carrière · %s : carte · %s : carnet · Start : menu") % (
 			["frein_main", "vue", "voiture", "klaxon", "carte", "carnet"] if mode == "volant" else ["courir", "accroupir", "interagir", "voiture", "carriere", "carte", "carnet"]).map(Reglages.nom_bouton))
-	elif mode == "volant":
-		var rapports := ""
-		if Reglages.boite_manuelle:
-			rapports = "%s / %s : rapports · " % [Reglages.nom_touche("rapport_plus"), Reglages.nom_touche("rapport_moins")]
-		hud.regler_aide("%s %s %s %s : conduire · %s%s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carte · %s : carnet · Échap : menu" % [
-			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),
-			rapports, Reglages.nom_touche("frein_main"), Reglages.nom_touche("vue"), Reglages.nom_touche("voiture"), Reglages.nom_touche("klaxon"),
-			Reglages.nom_touche("carte"), Reglages.nom_touche("carnet")])
 	else:
-		hud.regler_aide("%s %s %s %s : marcher · %s : courir · %s : se baisser · souris : regarder · %s : agir · %s : monter · %s : carte · %s : carnet · Échap : menu" % [
-			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),
-			Reglages.nom_touche("courir"), Reglages.nom_touche("accroupir"), Reglages.nom_touche("interagir"), Reglages.nom_touche("voiture"), Reglages.nom_touche("carte"), Reglages.nom_touche("carnet")])
+		if not Interface.bloque_le_jeu():
+			LigneTouches.noter(mode)
+		hud.regler_aide(LigneTouches.texte(self))

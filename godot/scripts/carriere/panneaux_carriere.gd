@@ -239,9 +239,21 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 				Interface.effacer_notifications()
 				Interface.notifier("Bon retour au Garage du Coin." if retour else "Vous voilà apprenti au Garage du Coin. Un client ne devrait pas tarder.", "bien"), true, true]], ORANGE)
 		return
+	if c.emp == "apprenti" and int(c.stats.jobs) == 0 and car.jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.etat == "accueil"):
+		return                       # la toute première cliente attend : son devis, rien d'autre
 	var texte := "Vous travaillez ici : %s." % car.employeur().nom
 	var boutons := []
+	var dit: Dictionary = c.get_or_add("poste_dit", {})      # dit une fois en entier ; ensuite seulement ce qui a changé, en petit, et ce qui se choisit
+	var deja: bool = dit.get("emp", "") == c.emp
+	dit.emp = c.emp
 	if c.emp == "apprenti":
+		var avance := [int(c.stats.jobs), car.niveau("entretien")]
+		var change: bool = Array(dit.get("avance", [])).map(func(x: Variant) -> int: return int(x)) != avance
+		dit.avance = avance
+		if deja:
+			if change:
+				PanneauxAtelier.petit(p, ct, "Mécanicien : %d / %d voitures rendues, entretien niveau %d / %d." % [mini(avance[0], int(pr.jobs)), int(pr.jobs), mini(avance[1], int(pr.niv)), int(pr.niv)])
+			return
 		texte += "\nPour devenir mécanicien : rendre au moins %d voitures (vous : %d) et atteindre le niveau %d en entretien (vous : %d)." % [int(pr.jobs), int(c.stats.jobs), int(pr.niv), car.niveau("entretien")]
 	elif c.emp == "meca":
 		texte += "\nLe patron songe à prendre sa retraite. Reprendre son garage : %s, plus %s que vous versez sur le compte du garage pour les premières pièces. Loyer et charges : %s par jour. Vous encaisseriez toutes les factures, mais paieriez vous-même les pièces.\nEnsuite, vous pourrez y travailler ou prendre un emploi ailleurs : le garage reste à vous, vos salariés le font tourner.\n%s" % [
@@ -260,7 +272,8 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 			p.fermer()
 			PanneauxPatron.ouvrir(car, "garage1")])
 		boutons.append(["Revendre le garage (%s)" % _e(float(own.prix) * 0.6), _confirmer_revente.bind(car, p, "garage1")])
-	texte += "\nPour quitter ce poste : « Ma carrière » (%s, à pied)." % Reglages.nom_touche("carriere")
+	if not deja:
+		texte += "\nPour quitter ce poste : « Ma carrière » (%s, à pied)." % Reglages.nom_touche("carriere")
 	PanneauxPatron._carte_boutons(p, ct, "Votre poste", texte, [], boutons, ORANGE)
 
 

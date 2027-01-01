@@ -108,20 +108,7 @@ func _commandes_des_ponts() -> void:
 				continue
 			if pont.son == null:
 				pont.son = jeu.garage.pont.son
-			var cmd := Interactif.creer("monde:pont:%s:%d" % [id, k], pont.commande, func() -> String:
-				if pont.en_mouvement():
-					return "Pont en mouvement…"
-				return "Baisser le pont élévateur" if pont.hauteur > 0.01 else "Lever le pont élévateur", func() -> void:
-				if pont.hauteur > 0.01:
-					pont.baisser()
-				else:
-					pont.lever())
-			cmd.raison = func() -> String:
-				if pont.en_mouvement():
-					return "Attendez la fin du mouvement."
-				return pont.raison_baisser() if pont.hauteur > 0.01 else pont.raison_lever()
-			cmd.rayon = 0.3
-			jeu.interactions.ajouter(cmd)
+			jeu.interactions.ajouter(PlacementPont.commande(jeu, "monde:pont:%s:%d" % [id, k], pont))
 
 
 func _astuce_dessous(hauteur: float) -> void:

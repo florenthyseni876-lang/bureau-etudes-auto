@@ -54,6 +54,7 @@ func plans() -> Dictionary:
 		"siege_marque_pieton": [16.0 * 60, _plan_siege.bind(Vector2(3.0, -1.5), 1.7, Vector2(-8.0, 14.0))],
 		"siege_marque_haut": [11.0 * 60, _plan_siege.bind(Vector2(-26.0, -16.0), 22.0, Vector2(0.0, 18.0))],
 		"siege_marque_nuit": [22.5 * 60, _plan_siege.bind(Vector2(17.0, -14.0), 4.5, Vector2(-3.0, 18.0))],
+		"siege_facade": [11.0 * 60, _plan_facade_marque],
 		"siege_terrain": [11.0 * 60, _plan_siege.bind(Vector2(17.0, -14.0), 4.5, Vector2(-3.0, 18.0), "")],
 		"immo_a_vendre": [11.0 * 60, _plan_immo_facade.bind("loge3")],
 		"immo_a_vendre_garage": [11.0 * 60, _plan_immo_facade.bind("garage5")],
@@ -606,8 +607,26 @@ func _plan_siege(oeil: Vector2, haut: float, cible: Vector2, marque := "Automobi
 	var car := jeu.get_meta("carriere") as Carriere
 	_a_pied()
 	car.immo._terrain(marque)
+	if car.marque.G.is_empty() and marque != "":
+		car.marque.fonder({"co": marque, "y": 2026, "cash": 1e8, "debt": 0.0, "fac": 2, "rep": 30.0})
+		car.marque.S.paint = "#b3261e"
+		car.marque.G.models.append({"id": 1, "st": "prod", "name": "Essai", "price": 9000.0, "snap": car.marque.S.duplicate(true)})
 	var z := Monde.zone("terrain")
 	jeu.pieton.global_position = Monde.loc(z, -26.0, -6.0)
 	jeu.camera.changer_mode("libre")
 	jeu.camera.look_at_from_position(Monde.loc(z, oeil.x, oeil.y) + Vector3(0, haut, 0), Monde.loc(z, cible.x, cible.y) + Vector3(0, 3.5, 0))
+	await _attendre(150)
+
+
+## Marque installée dans une usine achetée : son nom sur la façade.
+func _plan_facade_marque() -> void:
+	_a_pied()
+	var car := jeu.get_meta("carriere") as Carriere
+	if car.marque.G.is_empty():
+		car.marque.fonder({"co": "Automobiles Vallon", "y": 2026, "cash": 1e8, "debt": 0.0, "fac": 1, "rep": 30.0})
+	car.c.foundedIn = {"id": "usine1", "usine": "Atelier de fabrication Marchand", "fac": 1, "apport": 0.0, "investisseurs": 1e8, "day": 1}
+	car.immo.maj_monde()
+	var z := Monde.zone("usine1")
+	jeu.camera.changer_mode("libre")
+	jeu.camera.look_at_from_position(Monde.loc(z, 8.0, -16.0) + Vector3(0, 2.0, 0), Monde.loc(z, 0.0, 0.0) + Vector3(0, 5.0, 0))
 	await _attendre(20)

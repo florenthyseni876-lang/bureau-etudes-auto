@@ -65,6 +65,14 @@ static func _cartes(a: Atelier, p: Panneau, c: Container, zone: String) -> void:
 		f.call(p, c, zone)
 
 
+## Une ligne qui renseigne, sans rien à choisir : plus petite et plus pâle que le reste.
+static func petit(p: Panneau, dans: Container, texte: String) -> RichTextLabel:
+	var r := p.texte(dans, texte)
+	r.add_theme_font_size_override("normal_font_size", 13)
+	r.add_theme_color_override("default_color", Color("9aa0a8"))
+	return r
+
+
 static func comptoir(a: Atelier, zone: String) -> Panneau:
 	var g: GarageAtelier = a.garages.get(zone, a.garages["garage1"])
 	var p := Panneau.creer("Comptoir · " + g.nom, "%s · réputation %s / 100 · %d voiture(s) rendue(s)" % [Partie.heure_texte(), String.num(a.reputation, 1).replace(".", ","), int(a.stats.rendues)])
@@ -84,7 +92,8 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 			var part := ReglesAtelier.paie({"mainOeuvre": d.mainOeuvre, "facture": d.facture}, a.employeur_de(o)) if a.employeur().get("paie", "") == "tache" else 0.0
 			if part > 0.0:
 				lignes.append(["Votre part", _e(part)])
-			lignes.append(["À rendre", "rien ne presse"] if promis > 660 else ["À rendre dans", ("%d h %02d" % [promis / 60, promis % 60] if promis >= 60 else "%d min" % promis) + " d'ouverture"])
+			if promis <= 660 or int(a.stats.rendues) > 0:      # à la toute première voiture, rien ne presse : un mot de moins à lire
+				lignes.append(["À rendre", "première fois : prenez votre temps"] if a.sans_delai(o) else ["À rendre", "rien ne presse"] if promis > 660 else ["À rendre dans", ("%d h %02d" % [promis / 60, promis % 60] if promis >= 60 else "%d min" % promis) + " d'ouverture"])
 			var sous := _ligne_voiture(o) + ("\nIl veut récupérer ses anciennes pièces." if o.get("rend", false) else "")
 			var attente := livraison_a_prevoir(a, o)
 			if attente != "":
@@ -110,11 +119,14 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 		elif etat == "arrivee":
 			rien = false
 			p.carte(c, "%s arrive" % o.client, "%s · %s" % [a.nom_voiture(o), a.demande(o)])
+	var attente := []
 	for w: Dictionary in a.file.filter(func(x: Dictionary) -> bool: return str(x.get("zone", zone)) == zone):      # la file de l'employeur n'est pas celle de son garage
 		rien = false
 		var reste := maxf(0.0, ReglesAtelier.PATIENCE - (a.t_ouvert() - float(w.ot)))
-		p.carte(c, "%s attend à l'accueil" % w.client, "Patience : encore %d h %02d · un pont doit se libérer" % [int(reste) / 60, int(reste) % 60])
+		attente.append("%s (encore %d h %02d)" % [w.client, int(reste) / 60, int(reste) % 60])
 	_cartes(a, p, c, zone)
+	if not attente.is_empty():       # rien à y faire d'ici : en petit, sous ce qui se choisit
+		petit(p, c, "À l'accueil, en attente d'un pont : %s." % ", ".join(attente))
 	if rien:
 		p.texte(c, "Aucun client pour le moment. Les voitures arrivent de 8 h à 19 h." if a.ouvert() else "Le garage est fermé : les clients arrivent de 8 h à 19 h.")
 	p.bouton_pied("Carnet d'atelier", func() -> void: _rafraichir(p, func() -> void: carnet(a)))
@@ -139,7 +151,7 @@ static func livraison_a_prevoir(a: Atelier, o: Dictionary) -> String:
 		due = maxi(due, arrive)
 	var ouvert := floorf(due / 1440.0) * 660.0 + clampf(fmod(due, 1440.0) - ReglesAtelier.OUVERTURE, 0.0, 660.0)
 	return "Pas en stock : %s. Livraison %s%s" % [PremierClient._noms(o, manque), StockAtelier.texte_echeance(due, a.t_abs()),
-		" : la voiture sera rendue en retard, et le client le notera." if ouvert > float(o.promis) else "."]
+		" : la voiture sera rendue en retard, et le client le notera." if ouvert > float(o.promis) and not a.sans_delai(o) else "."]
 
 
 ## Accueil d'un garage où le joueur ne travaille pas : taux, clientèle, travaux (le lot carrière y proposera l'embauche).
@@ -210,11 +222,24 @@ static func point(a: Atelier, o: Dictionary, kind: String) -> Panneau:
 		if not (o.get("clues", []) as Array).is_empty():
 			p.texte(c, "[b]Indices relevés :[/b] " + " ".join(o.clues))
 	var par_gestes := a.pieces_par_gestes(o)
-	for q: Dictionary in _pieces_du_point(o, kind):
+	for q: Dictionary in pieces_triees(o, kind):
 		_carte_piece(a, p, c, o, q, par_gestes.has(q.id), rouvrir)
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
+
+
+## Les pièces de cet endroit : celles dont l'aide parle en premier, les autres dans l'ordre du catalogue.
+static func pieces_triees(o: Dictionary, kind: String) -> Array:
+	var l := _pieces_du_point(o, kind)
+	return l.filter(func(q: Dictionary) -> bool: return _utile(o, q.id)) + l.filter(func(q: Dictionary) -> bool: return not _utile(o, q.id))
+
+
+## Pièce demandée, en cause, ou qu'il reste à inspecter.
+static func _utile(o: Dictionary, id: String) -> bool:
+	if o.done.has(id):
+		return false
+	return (o.ordre as Array).has(id) or Diagnostic.a_changer(o, id) or Diagnostic.a_controler(o).has(id) or not o.insp.has(id) and not Diagnostic.trouvee(o) and Diagnostic.suspects(o).has(id)
 
 
 static func _carte_piece(a: Atelier, p: Panneau, c: Container, o: Dictionary, q: Dictionary, par_gestes: bool, rouvrir: Callable) -> void:
@@ -226,9 +251,9 @@ static func _carte_piece(a: Atelier, p: Panneau, c: Container, o: Dictionary, q:
 	elif not o.done.has(id) and Diagnostic.a_changer(o, id):
 		tags.append("en cause" if id == str(o.symp.c) else "abîmée par la panne")
 	elif not o.insp.has(id) and not Diagnostic.trouvee(o) and Diagnostic.suspects(o).has(id):
-		tags.append("à contrôler")
-	elif Diagnostic.a_controler(o).has(id):          # l'aide dit « 1 pièce à contrôler » : la fiche du dessous dit laquelle
-		tags.append("à contrôler, la panne a pu l'abîmer")
+		tags.append("à inspecter")
+	elif Diagnostic.a_controler(o).has(id):          # l'aide dit « 1 pièce à inspecter » : la fiche du dessous dit laquelle
+		tags.append("à inspecter, la panne a pu l'abîmer")
 	var boutons := []
 	var info := []
 	var acces := a.acces(o, id)
@@ -679,7 +704,7 @@ static func carnet(a: Atelier) -> Panneau:
 				"clé au comptoir jusqu'au jour %d" % (int(o.depot.jour) + Depots.JOURS) if o.etat == "depot" else "vous avez la clé, sans délai"], [], [], ORANGE)
 			continue
 		var retard := a.t_ouvert() > float(o.promis)
-		p.carte(o_ordres, "%s · %s (%s)" % [a.nom_voiture(o), a.demande(o), _progres(a, o)], _ligne_voiture(o) + ("\nEn retard sur la promesse faite au client." if retard else "\nPromis dans environ %d min de travail." % int(maxf(0.0, float(o.promis) - a.t_ouvert()))),
+		p.carte(o_ordres, "%s · %s (%s)" % [a.nom_voiture(o), a.demande(o), _progres(a, o)], _ligne_voiture(o) + ("\nEn retard sur la promesse faite au client." if retard else "\nPremière fois : prenez votre temps." if o.has("premiere") else "\nPromis dans environ %d min de travail." % int(maxf(0.0, float(o.promis) - a.t_ouvert()))),
 			[], [], ROUGE if retard else Color(0, 0, 0, 0))
 	var o_xp := p.onglet("Expérience")
 	for k: String in ReglesAtelier.competences():
@@ -765,11 +790,35 @@ static func fiche(a: Atelier) -> String:
 	var t := _fiche_ordres(a)
 	if Reglages.fiche_repliee and a.jeu.mode == "pieton":
 		t = replier(t)
+	elif fiche_debutant(a) and not a.fiche_entiere and a.jeu.mode == "pieton":
+		t = _courte(a, t)
 	for f: Callable in a.textes_fiche:
 		var x := str(f.call())
 		if x != "":
 			t = (t + "\n\n" if t != "" else "") + x
 	return t
+
+
+## Premières voitures : douze étapes d'un coup, c'est trop à lire. Le titre, l'étape en cours et la suivante ; une touche montre tout.
+static func fiche_debutant(a: Atelier) -> bool:
+	return not Reglages.fiche_repliee and not Partie.invite and int(a.stats.rendues) < EtapeSuivante.PREMIERS
+
+
+static func _courte(a: Atelier, t: String) -> String:
+	var lignes := Array(t.split("\n"))
+	var i := lignes.find_custom(func(l: String) -> bool: return "▶" in l)
+	if i < 0:
+		return t
+	var l := [lignes[0]] + lignes.slice(1, i).filter(func(x: String) -> bool: return not "✓" in x)
+	var o := _ordre_proche(a)
+	var etapes: bool = int(a.stats.rendues) > 0 or not PremierClient.phase(a, o) in ["commander", "prendre", "monter", "rendre", "ramener"]      # sinon l'objectif, juste dessous, le dit déjà
+	if etapes:
+		l.append(lignes[i])
+		l.append_array(lignes.slice(i + 1).filter(func(x: String) -> bool: return "○" in x).slice(0, 1))
+	l.append_array(lignes.slice(i + 1).filter(func(x: String) -> bool: return not "○" in x and not "✓" in x))      # pont en mouvement, bac en main…
+	if etapes:
+		l.append("[color=#9aa0a8]%s : toutes les étapes[/color]" % (Reglages.nom_touche("fiche") if not Reglages.manette_active else "%s, « Réglages »" % Reglages.nom_touche("guide")))
+	return "\n".join(l)
 
 
 ## Fiche repliée (js/61 htmlEtapes, « replie ») : le titre, où l'on en est, la prochaine étape. Un texte sans étapes reste entier.
@@ -812,6 +861,8 @@ static func _fiche_ordres(a: Atelier) -> String:
 		var h := heure_promise(a, proche)
 		if h != "":
 			lignes.append(h)
+		if not a.ouvert() and Immobilier.fait_nuit() and not Atelier.a_moi(proche) and not proche.has("noir"):
+			lignes.append("[color=#8fb8ff]Garage fermé : finissez ce soir, ou dormez et finissez demain. La nuit ne met pas en retard.[/color]")
 		var courante := true
 		for et: Array in etapes:
 			et[0] = a.mots(proche, et[0])
@@ -863,8 +914,10 @@ static func _fiche_ordres(a: Atelier) -> String:
 	return "\n".join(lignes)
 
 
-## « À rendre avant 14 h 05 », en orange la dernière demi-heure ; "" si rien ne presse.
+## « À rendre avant 14 h 05 », en orange la dernière demi-heure ; la première fois d'un travail : « prenez votre temps » ; "" si rien ne presse.
 static func heure_promise(a: Atelier, o: Dictionary) -> String:
+	if o.has("premiere"):
+		return "[color=#7fe08a]Première fois : prenez votre temps[/color]"
 	var reste := float(o.get("promis", 1e9)) - a.t_ouvert()
 	if Atelier.a_moi(o) or reste > 660.0:
 		return ""

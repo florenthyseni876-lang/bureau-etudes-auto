@@ -85,6 +85,7 @@ func _test_commande_invite() -> Array:
 	car.c.coin = true
 	car.embaucher("patron")
 	car.societe("garage1").compte = 5000.0
+	await b.dire("effacer_messages")          # les refus des sept paniers truqués, en trois secondes, feraient attendre celui-ci
 	await brut.call(590, "{\"batterie\": 1}")
 	r.compte = a.payeur("garage1") == "biz" and a.stock.cmd.size() == 2 and float(car.societe("garage1").compte) == 5000.0 and await dits.call("Le compte du garage paie")
 	car.embaucher("meca")

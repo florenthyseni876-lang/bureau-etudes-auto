@@ -249,6 +249,10 @@ func _construire_reglages() -> void:
 		Reglages.modifier("disposition", i)
 		_maj_touches())
 	_ligne(v, "Lettres affichées des touches", dispo)
+	var toutes := CheckButton.new()
+	toutes.button_pressed = Reglages.touches_toutes
+	toutes.toggled.connect(func(b: bool) -> void: Reglages.modifier("touches_toutes", b))
+	_ligne(v, "Toujours montrer toutes les touches en bas de l'écran", toutes)
 	# atelier
 	_titre(v, "Atelier")
 	for r: Array in [["gestes_detailles", "Réparer à la main, pièce par pièce (sinon, par boutons)"], ["outils_soi_meme", "Aller chercher ses outils au chariot rouge"],

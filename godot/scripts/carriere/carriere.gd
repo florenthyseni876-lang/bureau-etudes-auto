@@ -243,6 +243,13 @@ func siege(id: String) -> bool:
 	return not marque.G.is_empty() and c.get("foundedIn") is Dictionary and str(c.foundedIn.get("id", "")) == id
 
 
+## [nom de la marque, usine achetée où elle siège ("" : le terrain industriel)] ; ["", ""] sans marque.
+func installee() -> Array:
+	if marque.G.is_empty() or not c.get("foundedIn") is Dictionary:
+		return ["", ""]
+	return [str(marque.G.co), str(c.foundedIn.get("id", ""))]
+
+
 ## Oublie une marque en faillite.
 func clore_marque() -> void:
 	marque = EntrepriseBE.new()
