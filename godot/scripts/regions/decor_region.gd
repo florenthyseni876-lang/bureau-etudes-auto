@@ -205,7 +205,20 @@ static func _mat_halo() -> ShaderMaterial:
 	return materiau_halo
 
 
+const HALOS_DE_NUIT := &"halos_de_nuit"
+static var _halos_allumes := false
+
+
+## Lueur au sol (halo.gdshader) : éteinte le jour, elle ne doit pas non plus être dessinée.
+static func halo_de_nuit(g: GeometryInstance3D) -> void:
+	g.add_to_group(HALOS_DE_NUIT)
+	g.visible = _halos_allumes
+
+
 static func regler_nuit(n: float) -> void:
+	if Regions.instance and (n > 0.15) != _halos_allumes:      # le seuil où halo.gdshader commence à luire
+		_halos_allumes = n > 0.15
+		Regions.instance.get_tree().set_group(HALOS_DE_NUIT, "visible", _halos_allumes)
 	for m: ShaderMaterial in [_mat_halo(), materiau_seuil]:
 		m.set_shader_parameter("nuit", clampf((n - 0.15) / 0.6, 0.0, 1.0))
 	if Regions.instance and Regions.instance.has_node("Garees"):
@@ -286,12 +299,14 @@ func _poser_garees() -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.material_override = materiau_garees
+		mi.layers = Carrosserie.COUCHE_VOITURES
 		mi.visibility_range_end = 260.0
 		racine.add_child(mi)
 		if not await Regions.instance.tranche():
 			return
 	for c: Vector2i in carres:
 		var mi := Outils3D.multimesh(racine, CarrosseriesVille.roue(), carres[c], materiau_roues, [], 110.0)
+		mi.layers = Carrosserie.COUCHE_VOITURES
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		carres[c] = mi.multimesh
 	for v in posees:
@@ -333,6 +348,8 @@ func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, omb
 	for cle: Vector2i in carres:
 		var m := maillage if maillage else feuillages[posmod(cle.x + cle.y * 2, 3)]
 		var mmi := Outils3D.multimesh(racine, m, carres[cle][0], mat, carres[cle][1], portee)
+		if mat == materiau_halo or mat == materiau_seuil:
+			halo_de_nuit(mmi)
 		if not ombre:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if not await Regions.instance.tranche():

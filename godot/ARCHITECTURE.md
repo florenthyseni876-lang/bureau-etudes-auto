@@ -412,6 +412,13 @@ La nuit, tout le bloc optique d'un vrai modèle s'éclaire (rôles `BLOC_AVANT`,
 par feu (un appel, `HALOS`). `CarrosseriesVille.ECLATS` et voiture_ville.gdshader portent les mêmes forces : changer les deux ensemble. L'essai
 « La nuit : phares… » compare chaque corps des 66 modèles à la caisse simple.
 
+Couche d'éclairage : tout ce qui est voiture (joueur, clients, police, ville, régions, camions) est affiché sur `Carrosserie.COUCHE_VOITURES` ;
+créer ses maillages par `Carrosserie.maille()`. Les deux phares d'une voiture éclairent tout le reste ; une troisième lumière, douce, n'éclaire
+que cette couche : la voiture qui précède garde sa couleur. Les glissières et murets des routes (`RouteMaillage`) y sont aussi. Une lampe ordinaire (masque par défaut) éclaire les deux.
+
+Rien d'invisible n'est dessiné : `DecorRegion.halo_de_nuit(g)` pour toute lueur au sol (cachée le jour) ; une voiture s'arrête à `FIN_VOITURE`, ses roues
+à `FIN_ROUES`.
+
 ### Voitures de police
 `UnitePolice` a un modèle visible (`MODELES`, `POSTES` selon l'état) et une conduite (`MECANIQUES`, même rang). Près du joueur :
 `CarrosseriePolice` (vrai modèle, 17 appels de rendu, `animer`) ; au loin, la caisse simple. `LivreePolice` dessine bandes, lettres, rampe et

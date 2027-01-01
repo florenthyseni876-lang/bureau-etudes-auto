@@ -218,6 +218,7 @@ func _construire_tout(fiche: Dictionary) -> void:
 	# un maillage par matériau (≈ 60 pièces → une quinzaine) ; le volant et les aiguilles bougent : à part
 	Outils3D.fusionner(self, [volant, aiguille_vitesse, aiguille_regime])
 	Outils3D.fusionner(volant)
+	Carrosserie.sur_la_couche(self)
 	_regler_ombres(false)
 
 
@@ -319,7 +320,7 @@ static func _plafond(w: PackedFloat32Array, x: float) -> float:
 
 ## Pose la doublure tirée de la tôle (DoublureVoiture), calculée en tâche de fond : elle arrive quelques images après l'habitacle.
 func poser_doublure(mesh: ArrayMesh, decalage: Vector3, distance: float) -> void:
-	var mi := MeshInstance3D.new()
+	var mi := Carrosserie.maille()
 	mi.name = "Doublure"
 	mi.mesh = mesh
 	mi.position = decalage
@@ -449,7 +450,7 @@ func _loft(rangs: Array, mat: Material, nom: String) -> MeshInstance3D:
 			st.add_vertex(a[i + 1])
 	st.index()
 	st.generate_normals()
-	var mi := MeshInstance3D.new()
+	var mi := Carrosserie.maille()
 	mi.mesh = st.commit()
 	mi.material_override = mat
 	mi.name = nom
@@ -612,7 +613,7 @@ func _combine() -> void:
 		await _souffler()
 		var vitesse := i == 0
 		var c := Vector3(sx + (0.095 if vitesse else -0.095), centre_y, face)
-		var cadran := MeshInstance3D.new()
+		var cadran := Carrosserie.maille()
 		var q := QuadMesh.new()
 		q.size = Vector2(0.15, 0.15)
 		cadran.mesh = q
@@ -750,7 +751,7 @@ func _volant() -> void:
 	volant.position = Vector3(sx, float(_g.ceinture) - 0.17 - _baisse_du_volant(), lev - 0.21)
 	volant.rotation.x = deg_to_rad(-64)   # colonne inclinée : le plan du volant fait face au conducteur
 	add_child(volant)
-	var couronne := MeshInstance3D.new()
+	var couronne := Carrosserie.maille()
 	var tore := TorusMesh.new()
 	tore.inner_radius = 0.162
 	tore.outer_radius = 0.19
@@ -819,7 +820,7 @@ func _console(gb: String, ev: bool) -> void:
 	elif gb == "man":
 		var tige := Outils3D.cylindre(self, 0.008, 0.14, pos + Vector3(0, 0.07, 0.01), _alu, 8)
 		tige.rotation.x = -0.15
-		var pommeau := MeshInstance3D.new()
+		var pommeau := Carrosserie.maille()
 		var sphere := SphereMesh.new()
 		sphere.radius = 0.028
 		sphere.height = 0.05
@@ -876,7 +877,7 @@ func _siege(base: Vector3) -> void:
 	face.reparent(dos, false)
 	Outils3D.boite(dos, Vector3(0.5, 0.64, 0.08), Vector3(0, 0.32, -0.01), _tissu_joues)
 	# appui-tête arrondi sur deux tiges
-	var tete := MeshInstance3D.new()
+	var tete := Carrosserie.maille()
 	var capsule := CapsuleMesh.new()
 	capsule.radius = 0.07
 	capsule.height = 0.27
@@ -999,12 +1000,12 @@ func _portes_et_pavillon() -> void:
 	retro.rotation = Vector3(0.05, 0.12, 0)     # orienté vers le conducteur
 	add_child(retro)
 	# boîtier plastique noir aplati aux coins arrondis ; glace (reflet) seulement côté conducteur (face −Z)
-	var boitier := MeshInstance3D.new()
+	var boitier := Carrosserie.maille()
 	boitier.mesh = _plaque_arrondie(MIROIR.x, MIROIR.y, 0.018, 0.032)
 	boitier.material_override = _plastique
 	boitier.name = "Boitier"
 	retro.add_child(boitier)
-	var glace := MeshInstance3D.new()
+	var glace := Carrosserie.maille()
 	glace.mesh = _plaque_arrondie(0.236, 0.055, 0.013, 0.002)
 	var reflet := StandardMaterial3D.new()
 	reflet.albedo_color = Color(0.5, 0.53, 0.56)
