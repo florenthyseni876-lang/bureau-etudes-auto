@@ -41,7 +41,7 @@ static func _etape(a: Atelier) -> Dictionary:
 				return _but("Montez la voiture sur le pont", "Entrez dans le garage et arrêtez-la sur le marquage jaune, entre les deux bras du pont, puis %s pour descendre." % Reglages.nom_touche("voiture"), zone)
 			var mal := PontElevateur.proche(a.voiture_de(o))
 			if mal and not mal.conseils(a.voiture_de(o)).is_empty():
-				return _but("Replacez la voiture au milieu du pont", "%s pour reprendre le volant, puis %s." % [Reglages.nom_touche("voiture"), " et ".join(mal.conseils(a.voiture_de(o)))], zone)
+				return _but("Replacez la voiture au milieu du pont", "%s pour reprendre le volant, puis %s%s" % [Reglages.nom_touche("voiture"), " et ".join(mal.conseils(a.voiture_de(o))), PlacementPont.suite(a, mal)], zone)
 			return _but("Montez la voiture sur le pont", "Elle est garée dehors : suivez l'anneau vert, %s pour prendre le volant, puis entrez dans le garage et arrêtez-la sur le marquage jaune." % Reglages.nom_touche("voiture"), zone)
 	if not Diagnostic.trouvee(o):
 		return _but("Trouvez la panne", "Le client dit : %s La fiche de travail montre où chercher ; changez ensuite la pièce en cause." % a.demande_dite(o), zone)

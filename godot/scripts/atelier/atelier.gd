@@ -31,6 +31,7 @@ var xp := {}                          ## compétence → points d'expérience (j
 var reputation := 0.0                 ## 0 à 100 (js/41 MW.S.rep)
 var stats := {"rendues": 0, "note": 0, "gain": 0.0}
 var hist: Array = []                  ## 15 dernières voitures rendues
+var mal_placees := {}              ## ordre → descentes de suite sans être bien placé sur le pont (PlacementPont)
 var ordres: Array = []                ## ordres en cours (dictionnaires JSON, voir ReglesAtelier)
 var file: Array = []                  ## clients en attente à l'accueil (sans voiture) : {client, ot, zone, warn}
 var seq := 0
@@ -250,7 +251,9 @@ func _garages_du_monde() -> void:
 
 
 ## Garage d'une région construit quand le joueur s'en approche : l'atelier le prend en charge à ce moment-là.
-func _sur_evenement(nom: String, _d: Dictionary) -> void:
+func _sur_evenement(nom: String, d: Dictionary) -> void:
+	if nom == "joueur:descend" and d.get("voiture") is Voiture:
+		PlacementPont.descendu(self, d.voiture)
 	if nom == "monde:garage_construit":
 		_garages_du_monde()
 		for o: Dictionary in ordres:
@@ -2216,6 +2219,7 @@ func reprendre_mains(objets: Array) -> void:
 
 
 func _vider() -> void:
+	mal_placees.clear()
 	_en_chemin = ""
 	for o: Dictionary in ordres.filter(a_moi):
 		fermer_a_moi(o)      # c'est la voiture du joueur : elle reste

@@ -8,6 +8,7 @@ func tests() -> Array:
 		["Première fois de chaque travail : pas de retard compté, l'écran le dit ; ensuite le délai compte", _test_premiere_fois],
 		["Guidage : la flèche ne regarde jamais en arrière et la distance ne fait que baisser", _test_fleche],
 		["Aide au placement sur chaque pont de chaque garage ; descendue mal placée, la voiture n'est pas dite « sur le pont »", _test_ponts],
+		["Voiture deux fois de travers sur le pont : sa commande propose de la placer, gratuitement ; jamais au premier essai, ni avec quelqu'un au volant, ni sur un pont occupé", _test_placer],
 		["Outil resté loin de la voiture : l'aide y mène sans dire de revenir", _test_bac],
 		["Premier client : une seule consigne à la fois, pas d'essai sur route pour aller au pont, jamais en retard", _test_premier],
 		["Première voiture garée droit devant la porte, client par la porte piétonne sans traverser le comptoir", _test_arrivee],
@@ -228,6 +229,51 @@ func _test_ponts() -> Array:
 	var but := PremierClient.etape(a)
 	var dit: bool = "Replacez" in but.titre and "reculez de 1,5 m" in but.aide
 	return [faux.is_empty() and n > 8 and dit, "%d ponts ; %s ; mal placée : « %s » %s" % [n, " | ".join(faux), but.titre, but.aide]]
+
+
+func _test_placer() -> Array:
+	(jeu.get_meta("carriere") as Carriere).embaucher("apprenti")
+	var a := jeu.atelier
+	var r := {}
+	if jeu.mode == "volant":
+		jeu.descendre()
+	jeu.voiture.placer(Vector3(40.0, 0, Ville.VOIE), PI * 0.5)
+	for nom: String in ["pont", "monde:pont:garage1:1"]:
+		var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "golf7"}, "garage1")
+		a.accepter(o)
+		a.stock.ajouter("garage1", "huile")
+		a.stock.ajouter("garage1", "filtre_huile")
+		a.prendre_besoins("garage1")
+		var v := a.voiture_de(o)
+		var it: Interactif = jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom == nom)[0]
+		var p: PontElevateur = (a.garages["garage1"].ponts as Array).filter(func(x: PontElevateur) -> bool: return x.commande == it.noeud)[0]
+		var essai := func(travers: float) -> void:
+			jeu.monter(v)
+			v.placer(p.global_position + Vector3(0.3, 0, 0.2), p.global_rotation.y + travers)
+			jeu.descendre()
+		essai.call(1.4)
+		r[nom + " un"] = "Lever" in it.texte() and it.pourquoi_pas() != "" and not "faites-la placer" in PremierClient.etape(a).aide
+		essai.call(0.0)                 # bien placée : on repart de zéro
+		essai.call(-1.4)
+		r[nom + " un encore"] = "Lever" in it.texte()
+		essai.call(1.4)
+		r[nom + " deux"] = it.texte() == "Faire placer la voiture" and it.pourquoi_pas() == "" and "faites-la placer" in PremierClient.etape(a).aide
+		v.pilote = true
+		r[nom + " au volant"] = "au volant" in PlacementPont.placer(a, o)
+		v.pilote = false
+		jeu.voiture.placer(p.global_position + Vector3(1.0, 0, 1.0), 0.0)
+		r[nom + " occupe"] = "occupé" in PlacementPont.placer(a, o)
+		jeu.voiture.placer(Vector3(40.0, 0, Ville.VOIE), PI * 0.5)
+		var avant := [Partie.minute, Partie.argent]
+		it.action.call()
+		r[nom + " placee"] = p.voiture_en_place() == v and [Partie.minute, Partie.argent] == avant and "Lever" in it.texte() and it.pourquoi_pas() == ""
+		it.action.call()
+		await _images(3)
+		r[nom + " monte"] = p.voiture == v and p.cible > 0.5
+		a.fermer_a_moi(o, v)
+		p.regler_hauteur(0.0, null)
+		await _images(3)
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
 
 
 func _test_bac() -> Array:

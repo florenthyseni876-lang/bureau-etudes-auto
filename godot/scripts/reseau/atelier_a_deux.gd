@@ -18,7 +18,7 @@ const TENIR_MAX := 30.0             ## s : au-delà, un geste continu s'arrête 
 const XP_MAX := 100000.0
 const LONGUE_ATTENTE := 3.0         ## s : au-delà, l'attente du modèle d'une voiture est écrite au journal
 const A_POSER_MAX := 60             ## voitures de l'hôte en attente de leur modèle
-const ACTIONS := ["accepter", "rendre", "capot", "pont", "roues", "inspecter", "demonter", "monter", "remettre", "valise", "prendre",
+const ACTIONS := ["accepter", "rendre", "capot", "pont", "placer", "roues", "inspecter", "demonter", "monter", "remettre", "valise", "prendre",
 	"besoins", "rapporter", "deposer", "reclamer", "commander", "suivi", "auto", "auto_finir", "t_accepter", "t_etape", "t_rendre"]
 const GESTES := ["vidange:", "freins:", "pieces:", GestesTuning.PREFIXE]      ## points faits par l'hôte pour l'invité (familles de gestes détaillés)
 const MORCEAU := 40000              ## caractères d'un message du suivi de gestion
@@ -466,6 +466,8 @@ func _faire(f: String, cible: String, arg: String) -> String:
 		"pont":
 			var p := a.pont_de(v)
 			return a.basculer_pont(o) if p == null or ("1" if p.cible > 0.01 else "0") != arg else ""
+		"placer":
+			return PlacementPont.placer(a, o)
 		"roues":
 			var ax := arg.left(2)
 			if not ax in ["av", "ar"]:
@@ -848,6 +850,10 @@ func _detour(i: Interactif, phase: String) -> bool:
 		return true
 	if i.nom == "pont" or i.nom.begins_with("monde:pont:"):
 		for o: Dictionary in a.ordres:
+			var q := PontElevateur.proche(a.voiture_de(o)) if a.voiture_de(o) else null
+			if q and q.commande == i.noeud and PlacementPont.a_placer(a, q) == o:
+				PlacementPont.placer(a, o)
+				return true
 			var p := a.pont_de(a.voiture_de(o))
 			if p and p.commande == i.noeud:
 				var r := a.basculer_pont(o)

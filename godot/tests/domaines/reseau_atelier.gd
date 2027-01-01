@@ -11,6 +11,7 @@ func tests() -> Array:
 		["Atelier à deux : l'invité cherche la panne, la trouve, la répare geste par geste, rend la voiture et est payé une fois", _test_panne],
 		["Atelier à deux : vidange par l'invité, voiture menée sur le pont, gestes tenus", _test_atelier_vidange],
 		["Atelier à deux : écrous de roue par l'invité : la première roue un par un, la suivante d'un seul geste, une demande répétée ne fait rien de plus", _test_ecrous],
+		["Atelier à deux : l'invité met deux fois la voiture de travers sur le pont, puis la fait placer : l'hôte la pose, les deux la voient droite", _test_placer],
 		["Atelier à deux : l'invité part ou est coupé, ses pièces reviennent, rien ne change chez l'hôte", _test_atelier_depart],
 		["Atelier à deux : la partie de l'invité n'est jamais remplacée par celle de l'hôte", _test_atelier_sauvegarde],
 		["Atelier à deux : demandes truquées, de trop loin, répétées", _test_atelier_triche],
@@ -369,6 +370,33 @@ func _test_ecrous() -> Array:
 	r.d_un_coup = await _jusqua(func() -> bool: return roue.call(1).count(1) == n, 8.0)
 	await _images(30)
 	r.pas_deux_fois = roue.call(1).count(1) == n and roue.call(2).count(3) == n
+	b.queue_free()
+	return _bilan(r)
+
+
+func _test_placer() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	var a := jeu.atelier
+	r.uni = await _debut(b)
+	var o := await _client({"tpl": "vidange", "rend": false})
+	a.accepter(o)
+	var id: String = o.id
+	var p: PontElevateur = a.garage_de(o).ponts[0]
+	var v := a.voiture_de(o)
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(id) and x.ordres[id].etat == "travail")
+	await _pied(b, _a_cote(o))
+	await b.dire("point", ["pont", "fait"])
+	for k in 2:
+		r["mene_%d" % k] = await b.dire("mener", [id, p.global_position.x + 0.3, p.global_position.z, p.global_rotation.y + 1.2]) \
+			and await _jusqua(func() -> bool: return v.verrouillee, 8.0) and await _jusqua(func() -> bool: return not v.verrouillee and PontElevateur.proche(v) == p, 20.0)
+		r["de_travers_%d" % k] = p.voiture_en_place() == null
+	await _pied(b, p.commande.global_position + Vector3(0.6, 0, 0))
+	await b.dire("point", ["pont", "fait"])
+	r.placee = await _jusqua(func() -> bool: return p.voiture_en_place() == v, 8.0) and p.hauteur < 0.01
+	r.vue = not (await _vu(b, func(x: Dictionary) -> bool: return absf(x.ordres[id].x - p.global_position.x) < 0.05 and absf(x.ordres[id].z - p.global_position.z) < 0.05)).is_empty()
+	await b.dire("point", ["pont", "fait"])
+	r.levee = await _jusqua(func() -> bool: return p.voiture == v and p.hauteur > 0.5, 20.0)
 	b.queue_free()
 	return _bilan(r)
 

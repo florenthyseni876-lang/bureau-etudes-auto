@@ -198,21 +198,7 @@ func _voitures_garees() -> void:
 
 ## Interactions fixes du garage : commande du pont élévateur.
 func _interactions_garage() -> void:
-	var pont := garage.pont
-	var cmd := Interactif.creer("pont", pont.commande, func() -> String:
-		if pont.en_mouvement():
-			return "Pont en mouvement…"
-		return "Baisser le pont élévateur" if pont.hauteur > 0.01 else "Lever le pont élévateur", func() -> void:
-		if pont.hauteur > 0.01:
-			pont.baisser()
-		else:
-			pont.lever())
-	cmd.raison = func() -> String:
-		if pont.en_mouvement():
-			return "Attendez la fin du mouvement."
-		return pont.raison_baisser() if pont.hauteur > 0.01 else pont.raison_lever()
-	cmd.rayon = 0.3
-	interactions.ajouter(cmd)
+	interactions.ajouter(PlacementPont.commande(self, "pont", garage.pont))
 
 
 # ═══════════ Voiture ↔ piéton ═══════════

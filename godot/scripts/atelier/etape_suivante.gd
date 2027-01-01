@@ -509,7 +509,7 @@ func _hors_reparation(o: Dictionary) -> bool:
 			repere = pont.global_position + Vector3(0, 0.6, 0) if conduit else ici + Vector3(0, 1.0, 0)
 			var mal := PontElevateur.proche(v) if not conduit else null
 			if mal and not mal.conseils(v).is_empty():                             # descendu trop tôt ou trop loin : la voiture semble sur le pont mais ne peut pas être levée
-				phrase = "la voiture n'est pas au milieu du pont : %s pour reprendre le volant, puis %s." % [Reglages.nom_touche("voiture"), " et ".join(mal.conseils(v))]
+				phrase = "la voiture n'est pas au milieu du pont : %s pour reprendre le volant, puis %s%s" % [Reglages.nom_touche("voiture"), " et ".join(mal.conseils(v)), PlacementPont.suite(a, mal)]
 				return true
 			phrase = "montez la voiture sur le pont : arrêtez-la sur le marquage jaune, puis descendez (%s)." % Reglages.nom_touche("voiture") if conduit \
 				else "montez la voiture sur le pont : %s pour prendre le volant." % Reglages.nom_touche("voiture")
