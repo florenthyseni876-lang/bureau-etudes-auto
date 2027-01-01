@@ -340,9 +340,12 @@ func _basket(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
 	var z := j.position.y - 0.3
 	_boite(fixe, cx, 0.0, z, 0.14, 3.3, 0.14, gris, 0.5)
 	_boite(fixe, cx, 3.2, z + 0.45, 0.1, 0.1, 0.9, gris, 0.5)
-	_boite(fixe, cx, 2.9, z + 0.92, 1.8, 1.05, 0.04, Color(0.9, 0.9, 0.88), 0.4)
-	for q: Array in [[0.0, 3.05, 0.62, 0.05], [0.0, 3.47, 0.62, 0.05], [-0.29, 3.05, 0.05, 0.46], [0.29, 3.05, 0.05, 0.46]]:
-		_boite(fixe, cx + q[0], q[1], z + 0.945, q[2], q[3], 0.02, Color("c23a1c"), 0.5)
+	# panneau blanc cerné de rouge, poteau gainé : il se détache de loin sur les façades claires comme sur le ciel
+	_boite(fixe, cx, 2.78, z + 0.915, 2.04, 1.29, 0.03, Color("a82a18"), 0.5)
+	_boite(fixe, cx, 2.9, z + 0.92, 1.8, 1.05, 0.05, Color(0.95, 0.95, 0.93), 0.4)
+	_boite(fixe, cx, 0.0, z, 0.3, 1.9, 0.3, Color("1f4a86"), 0.8)
+	for q: Array in [[0.0, 3.05, 0.66, 0.08], [0.0, 3.46, 0.66, 0.08], [-0.29, 3.05, 0.08, 0.46], [0.29, 3.05, 0.08, 0.46]]:
+		_boite(fixe, cx + q[0], q[1], z + 0.95, q[2], q[3], 0.02, Color("c23a1c"), 0.5)
 	for i in 10:
 		var a := TAU * i / 10.0
 		var t := Outils3D.boite(fixe, Vector3(0.15, 0.03, 0.03), Vector3(cx + cos(a) * 0.23, 3.05, z + 1.2 + sin(a) * 0.23), Outils3D.materiau(Color("d9531e"), 0.5))
@@ -365,16 +368,16 @@ func _boules(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
 
 ## Étendoir : deux potences, trois fils, du linge.
 func _etendoir(fixe: Node3D, p: Vector2) -> void:
-	var gris := Color(0.55, 0.57, 0.6)
+	var gris := Color(0.16, 0.24, 0.2)          # poteaux vert sombre : lisibles devant l'herbe et les murs
 	for x: float in [0.0, 3.4]:
-		_boite(fixe, p.x + x, 0.0, p.y, 0.07, 1.85, 0.07, gris, 0.5)
-		_boite(fixe, p.x + x, 1.82, p.y, 0.06, 0.06, 1.2, gris, 0.5)
+		_boite(fixe, p.x + x, 0.0, p.y, 0.1, 1.85, 0.1, gris, 0.5)
+		_boite(fixe, p.x + x, 1.82, p.y, 0.08, 0.08, 1.2, gris, 0.5)
 		Outils3D.poteau(_murs, 0.06, 1.8, Vector3(p.x + x, 0.9, p.y))
-	var teintes: Array[Color] = [Color("e9e6dd"), Color("7fa6c9"), Color("c9695a"), Color("e4c569"), Color("8fae8b"), Color("cfd6dc")]
+	var teintes: Array[Color] = [Color("f6f4ee"), Color("2f6fb0"), Color("c23b30"), Color("f0b92e"), Color("f6f4ee"), Color("274a7a")]
 	var h := absi(hash(p))
 	for fil in 3:
 		var z := p.y + (fil - 1) * 0.5
-		_boite(fixe, p.x + 1.7, 1.86, z, 3.4, 0.012, 0.012, gris)
+		_boite(fixe, p.x + 1.7, 1.86, z, 3.4, 0.02, 0.02, gris)
 		var x := 0.35 + (h >> fil) % 5 * 0.12
 		while x < 2.7 and (h + fil) % 4 != 0:
 			h = absi(hash(h + fil))
