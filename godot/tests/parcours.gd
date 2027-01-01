@@ -322,7 +322,7 @@ func _decider(car: Carriere) -> void:
 	for z: String in car.garages_possedes():
 		_gerer(car, z)
 	# un entretien d'embauche
-	if parcours == "employe" or (parcours == "cumul" and c.coin and car.employes.effectif("garage1") >= 1):
+	if c.emp != "ing" and (parcours == "employe" or (parcours == "cumul" and c.coin and car.employes.effectif("garage1") >= 1)):
 		for id: String in ["brivio", "aurele", "ventoux"]:
 			var rang := ["ventoux", "aurele", "brivio"]
 			if rang.find(str(c.emp)) >= rang.find(id) or not ReglesCarriere.tout_ok(ReglesCarriere.emploi(id).req, car.profil()) or int(c.refus.get(id, 0)) > Partie.jour:
