@@ -208,6 +208,8 @@ func _boucle(fini: Callable) -> void:
 		if _image - _etat_dit > 60 * 45:           # pour comprendre une partie qui n'avance plus
 			_etat_dit = _image
 			dire("ÉTAT %s · %s · étape « %s » · %s" % [t, jeu.mode, (jeu.get_node("EtapeSuivante") as EtapeSuivante).phrase, a.ordres.map(func(x: Dictionary) -> String: return "%s:%s" % [x.etat, x.nom])])
+			if not a.stock.cmd.is_empty():
+				dire("COMMANDES EN COURS %s" % [a.stock.cmd])
 		var agi := await _suivre(t, o)
 		if agi:
 			_oisif = 0.0

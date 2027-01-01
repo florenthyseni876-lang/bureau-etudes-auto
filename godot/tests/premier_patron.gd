@@ -131,6 +131,8 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		var pas := (jeu.get_node("EtapeSuivante") as EtapeSuivante).phrase
 		if "commandez-la" in pas or t.begins_with("Pièce en rupture"):
 			return await _commander()
+		if pas.begins_with("accueillez le client"):
+			return await super("Accueillez", but)
 	return await super(t, but)
 
 
