@@ -78,7 +78,9 @@ static func poser(ville: Ville, parent: Node3D, fixe: Node3D, t: Trottoir) -> vo
 	Outils3D.multimesh(parent, plafond, dalles, ville.mobilier.materiau_ampoule, [], PORTEE).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var disque := PlaneMesh.new()
 	disque.size = Vector2.ONE
-	Outils3D.multimesh(parent, disque, halos, DecorRegion.mat_seuil(), [], PORTEE).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ronds := Outils3D.multimesh(parent, disque, halos, DecorRegion.mat_seuil(), [], PORTEE)
+	ronds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	DecorRegion.halo_de_nuit(ronds)
 
 
 ## Plan de la ligne, sur le panneau de l'abri : un trait, un point par arrêt, « vous êtes ici » en gras.

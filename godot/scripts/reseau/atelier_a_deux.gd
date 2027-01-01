@@ -18,7 +18,7 @@ const TENIR_MAX := 30.0             ## s : au-delà, un geste continu s'arrête 
 const XP_MAX := 100000.0
 const LONGUE_ATTENTE := 3.0         ## s : au-delà, l'attente du modèle d'une voiture est écrite au journal
 const A_POSER_MAX := 60             ## voitures de l'hôte en attente de leur modèle
-const ACTIONS := ["accepter", "rendre", "capot", "pont", "roues", "inspecter", "demonter", "monter", "remettre", "valise", "prendre",
+const ACTIONS := ["accepter", "rendre", "capot", "pont", "placer", "roues", "inspecter", "demonter", "monter", "remettre", "valise", "prendre",
 	"besoins", "rapporter", "deposer", "reclamer", "commander", "suivi", "auto", "auto_finir", "t_accepter", "t_etape", "t_rendre"]
 const GESTES := ["vidange:", "freins:", "pieces:", GestesTuning.PREFIXE]      ## points faits par l'hôte pour l'invité (familles de gestes détaillés)
 const MORCEAU := 40000              ## caractères d'un message du suivi de gestion
@@ -31,6 +31,7 @@ var tuning := TuningADeux.new()
 # ── hôte ──
 var mains := InventaireAtelier.new()        ## ce que porte l'invité
 var xp_ami := {}
+var faits_ami := {}                ## travaux que l'invité a déjà faits une fois (Atelier.sans_delai)
 var essai := EssaiRoute.new()               ## essai sur route de l'invité
 var _derniere := 0                          ## numéro de la dernière demande traitée : une demande répétée est ignorée
 var _a_annoncer: Array[String] = []        ## ce que l'invité vient de faire, dit à l'hôte après son geste
@@ -87,7 +88,7 @@ func commencer() -> void:
 	else:
 		_mettre_de_cote()
 		tuning.commencer(self)
-		session.envoyer("capacites", {"xp": _solo.xp, "outils": _solo.outils})
+		session.envoyer("capacites", {"xp": _solo.xp, "outils": _solo.outils, "faits": _solo.faits})
 
 
 func finir() -> void:
@@ -198,6 +199,9 @@ func _capacites(m: Dictionary) -> void:
 	for k: String in ReglesAtelier.outils_catalogue():
 		if m.outils.get(k) is float and m.outils[k] == 1.0:
 			mains.outils[k] = 1
+	for id: Variant in m.faits:
+		if id is String and not Catalogues.piece(id).is_empty():
+			faits_ami[id] = 1
 
 
 ## Exécute `faire` avec les mains et l'expérience de l'invité ; ses notifications lui sont envoyées, et la partie n'est
@@ -205,10 +209,12 @@ func _capacites(m: Dictionary) -> void:
 func _a_sa_place(faire: Callable, o: Dictionary = {}) -> Variant:
 	var inv := a.inventaire
 	var xp := a.xp
+	var faits: Dictionary = a.stats.get_or_add("faits", {})
 	var notes := []
 	if not Atelier.a_moi(o):                    # sur la voiture de l'hôte, on travaille avec les pièces et les outils de l'hôte
 		a.inventaire = mains
 	a.xp = xp_ami
+	a.stats.faits = faits_ami
 	a.qui = "g"
 	a.nom_ami = session.prenom
 	var e: Dictionary = session.presence.etat if session.presence else {}
@@ -218,6 +224,7 @@ func _a_sa_place(faire: Callable, o: Dictionary = {}) -> Variant:
 	var r: Variant = faire.call()
 	a.inventaire = inv
 	a.xp = xp
+	a.stats.faits = faits
 	a.qui = "h"
 	a.nom_ami = session.ami
 	a.ou_je_suis = Vector3.INF
@@ -380,6 +387,8 @@ func _notre_partie() -> Dictionary:
 		xp[k] = maxf(float(xp.get(k, 0.0)), float(a.xp[k]))
 	if d.sections.get("atelier") is Dictionary:
 		d.sections.atelier.xp = xp
+		if d.sections.atelier.get("stats") is Dictionary:
+			d.sections.atelier.stats["faits"] = (a.stats.get("faits", {}) as Dictionary).duplicate()
 	if d.sections.get("carriere") is Dictionary:      # son bilan du jour et ses visites, rien d'autre de sa carrière
 		var c: Dictionary = (jeu.get_meta("carriere") as Carriere).c
 		d.sections.carriere.journee = (c.journee as Dictionary).duplicate(true)
@@ -457,6 +466,8 @@ func _faire(f: String, cible: String, arg: String) -> String:
 		"pont":
 			var p := a.pont_de(v)
 			return a.basculer_pont(o) if p == null or ("1" if p.cible > 0.01 else "0") != arg else ""
+		"placer":
+			return PlacementPont.placer(a, o)
 		"roues":
 			var ax := arg.left(2)
 			if not ax in ["av", "ar"]:
@@ -676,7 +687,7 @@ func _dire_etat() -> void:
 		return                                  # il n'a pas encore dit son expérience : on lui en renverrait une vide
 	var zone := a.zone_travail()
 	var g := {"rep": a.reputation, "zone": zone, "emploi": a.employeur(), "mains": mains.objets, "outils": mains.outils,
-		"xp": xp_ami, "stock": a.stock._lieu(zone).p, "cmd": a.stock.commandes(zone).slice(0, 40), "depots": {}}
+		"xp": xp_ami, "faits": faits_ami.keys(), "stock": a.stock._lieu(zone).p, "cmd": a.stock.commandes(zone).slice(0, 40), "depots": {}}
 	for z: String in _lieux_des_depots():
 		if z != zone:
 			g.depots[z] = a.stock._lieu(z).p
@@ -751,7 +762,8 @@ func fin_conduite_ami() -> void:
 func _mettre_de_cote() -> void:
 	_ecrire_solo = Sauvegarde.sauvegarder()
 	_paie_a_ecrire = not _ecrire_solo
-	_solo = {"partie": Sauvegarde.vers_dictionnaire(), "xp": a.xp.duplicate(), "outils": a.inventaire.outils.duplicate()}
+	_solo = {"partie": Sauvegarde.vers_dictionnaire(), "xp": a.xp.duplicate(), "outils": a.inventaire.outils.duplicate(),
+		"faits": (a.stats.get("faits", {}) as Dictionary).keys()}
 	if jeu.mode == "volant":
 		jeu.voiture_conduite.placer(jeu.voiture_conduite.position, jeu.voiture_conduite.physique.ry)
 		jeu.descendre()
@@ -838,6 +850,10 @@ func _detour(i: Interactif, phase: String) -> bool:
 		return true
 	if i.nom == "pont" or i.nom.begins_with("monde:pont:"):
 		for o: Dictionary in a.ordres:
+			var q := PontElevateur.proche(a.voiture_de(o)) if a.voiture_de(o) else null
+			if q and q.commande == i.noeud and PlacementPont.a_placer(a, q) == o:
+				PlacementPont.placer(a, o)
+				return true
 			var p := a.pont_de(a.voiture_de(o))
 			if p and p.commande == i.noeud:
 				var r := a.basculer_pont(o)
@@ -964,6 +980,9 @@ func _lire_garage(m: Dictionary) -> void:
 			Carte.instance.definir_repere(m.zone)
 		_zone = m.zone
 	a.xp = m.xp
+	for id: Variant in m.faits:
+		if id is String:
+			(a.stats.get_or_add("faits", {}) as Dictionary)[id] = 1
 	a.inventaire.lire({"objets": m.mains.filter(func(it: Variant) -> bool: return it is Dictionary and it.get("k") is String and it.get("id") is String), "outils": m.outils})
 	a.stock._lieu(_zone).p = m.stock
 	a.stock.cmd = m.cmd.filter(_commande_lisible)

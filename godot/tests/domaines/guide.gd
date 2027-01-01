@@ -30,7 +30,7 @@ func _jusqua(fini: Callable, s: float) -> bool:
 ## « Dévisser · Vis de la pompe (1/4) » → « Dévisser » : le libellé tel que le guide le cite.
 static func _geste_nu(t: String) -> String:
 	var x := t.get_slice(" · ", 0).get_slice(" : ", 0)
-	for q: String in [" (travail", " (1/", " (2/", " (3/", " (4/", " (5/", " (doucement", " (cale", " (schéma", " avant gauche", " avant droite", " arrière gauche", " arrière droite", " 5W-30", " 0W-", " 5W-", " 10W-"]:
+	for q: String in [" (travail", " (avant", " (arrière", " (1/", " (2/", " (3/", " (4/", " (5/", " (doucement", " (cale", " (schéma", " avant gauche", " avant droite", " arrière gauche", " arrière droite", " 5W-30", " 0W-", " 5W-", " 10W-"]:
 		x = x.get_slice(q, 0)
 	return x
 

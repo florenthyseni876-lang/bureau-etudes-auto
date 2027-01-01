@@ -253,7 +253,7 @@ static func _instance(parent: Node3D, o: Dictionary, mats: Dictionary, nom: Stri
 			g.vers_surface(mesh, mats[k], k)
 	if mesh.get_surface_count() == 0:
 		return
-	var mi := MeshInstance3D.new()
+	var mi := Carrosserie.maille()
 	mi.name = nom
 	mi.mesh = mesh
 	mi.visibility_range_end = 70.0
@@ -301,7 +301,7 @@ static func _neon(c: Carrosserie, teinte: Color) -> void:
 	m.albedo_color = teinte * 0.8
 	var plan := PlaneMesh.new()
 	plan.size = Vector2(c.W * 1.5, c.L * 1.2)
-	var mi := MeshInstance3D.new()
+	var mi := Carrosserie.maille()
 	mi.name = "Halo"
 	mi.mesh = plan
 	mi.material_override = m

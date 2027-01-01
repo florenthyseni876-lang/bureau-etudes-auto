@@ -264,7 +264,9 @@ func _lampadaires() -> void:
 	var ronds: Array = []
 	for p in lampadaires:
 		ronds.append(Transform3D(Basis().scaled(Vector3(24.0, 1, 24.0)), Vector3(p.x, 0.16, p.z)))
-	_sans_ombre(Outils3D.multimesh(self, disque, ronds, DecorRegion._mat_halo()), "Halos")
+	var halos := Outils3D.multimesh(self, disque, ronds, DecorRegion._mat_halo())
+	_sans_ombre(halos, "Halos")
+	DecorRegion.halo_de_nuit(halos)
 	# vasques lumineuses sous les têtes
 	var vasque := BoxMesh.new()
 	vasque.size = Vector3(0.26, 0.04, 0.78)

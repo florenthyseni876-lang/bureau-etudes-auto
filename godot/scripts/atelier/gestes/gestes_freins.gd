@@ -826,7 +826,27 @@ func _interactions() -> void:
 
 
 ## Écrou de roue : 3 serré · 1 desserré (au sol) · 0 retiré (dans le bac) · 2 vissé, pas encore au couple.
-func _geste_ecrou(w: Dictionary, j: int) -> void:
+## La première roue se fait écrou par écrou ; sur les suivantes de la même voiture, un geste fait d'un coup tous ceux qui en sont au même
+## point, dans le temps d'un seul (écart voulu avec js/46, accepté par le joueur : 80 gestes identiques sur 97 pour quatre pneus. PARITE.md).
+func _geste_ecrou(i: int, j: int) -> void:
+	var w: Dictionary = e.w[i]
+	var st := int(w.n[j])
+	if not e.has("premiere"):
+		e.premiere = i
+	if not _d_un_coup(i):
+		_un_ecrou(w, j)
+		return
+	for q in (w.n as Array).size():
+		if int(w.n[q]) == st:
+			_un_ecrou(w, q)
+
+
+## Cette roue se fait-elle par gestes groupés ? Pas la première touchée.
+func _d_un_coup(i: int) -> bool:
+	return e.has("premiere") and int(e.premiere) != i
+
+
+func _un_ecrou(w: Dictionary, j: int) -> void:
 	var st := int(w.n[j])
 	if st == 3:
 		w.n[j] = 1
@@ -840,8 +860,10 @@ func _geste_ecrou(w: Dictionary, j: int) -> void:
 		w.n[j] = 3
 
 
-func _texte_ecrou(w: Dictionary, j: int, n: int, nom: String, etoile: Array) -> String:
-	var st := int(w.n[j])
+func _texte_ecrou(i: int, j: int, n: int, nom: String, etoile: Array) -> String:
+	var st := int(e.w[i].n[j])
+	if _d_un_coup(i):
+		return ["Visser les écrous (%s)", "Retirer les écrous (%s)", "Serrer les écrous au couple, en étoile (%s)", "Retirer les écrous (%s)" if leve() else "Desserrer les écrous au sol (%s)"][st] % nom
 	if st == 3:
 		return ("Retirer l'écrou (%d/%d · %s)" if leve() else "Desserrer l'écrou au sol (%d/%d · %s)") % [j + 1, n, nom]
 	if st == 1:
@@ -861,8 +883,8 @@ func _interactions_roue(i: int) -> void:
 	for j in n:
 		var ecrou := ecrous[j] as Node3D
 		_ajouter("ecrou:%d:%d" % [i, j], ecrou, Vector3.ZERO,
-			func() -> String: return _texte_ecrou(w, j, n, nom, etoile),
-			func() -> void: _geste_ecrou(w, j),
+			func() -> String: return _texte_ecrou(i, j, n, nom, etoile),
+			func() -> void: _geste_ecrou(i, j),
 			func() -> float: return 0.9 if int(w.n[j]) == 2 else (0.55 if int(w.n[j]) == 3 else 0.5),
 			func() -> bool: return w.o == 0 and _concerne(i),
 			func() -> String:
@@ -876,6 +898,8 @@ func _interactions_roue(i: int) -> void:
 				if st == 2:
 					if leve():
 						return "Serrez les roues au sol : baissez le pont."
+					if _d_un_coup(i):
+						return ""
 					var suivant := -1
 					for q: int in etoile:
 						if int(w.n[q]) == 2:

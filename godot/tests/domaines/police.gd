@@ -25,6 +25,7 @@ func tests() -> Array:
 		["Refus de s'arrêter, choc, fuite pendant le contrôle", _test_refus],
 		["Gyrophares en rentrant au pas dans son garage : le compte à rebours attend 20 s en tout ; ni ailleurs, ni plus vite, ni en repartant", _test_rentrer_au_pas],
 		["Police semée : zone de recherche, avis dû par courrier", _test_semee],
+		["Un renfort libéré avant d'avoir bougé, le nez contre une voiture arrêtée : il recule et repart", _test_renfort_libere],
 		["Réponses au policier : payer, contester, s'excuser", _test_reponses],
 		["Poursuite : niveaux 1 à 5, renforts, rôles, barrages", _test_niveaux],
 		["Interception : la police rejoint et arrête un joueur qui se laisse prendre", _test_poursuite_reelle],
@@ -1472,3 +1473,20 @@ func _test_carrosseries() -> Array:
 			var a := (PreparationPolice.livree(id)[k] as ArrayMesh).surface_get_arrays(0)
 			octets += (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 20 + (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() * 2      # position, normale, couleur ; indices
 	return [ok and octets < 1500000, "%s ; pose la plus longue %.2f ms ; livrées : %d ko" % [r, pire, octets / 1024]]
+
+
+## Vu en jouant : libérée juste après son arrivée, cette voiture n'avait encore jamais été conduite (erreur de calcul à chaque pas).
+func _test_renfort_libere() -> Array:
+	var p := _police()
+	var u := _derriere(p, 0.0)
+	await _piloter_a(0.0, 0.1, func() -> bool: return false)
+	jeu.voiture.placer(Vector3(u.x + 6.0, 0, u.z), PI * 0.5)
+	await get_tree().physics_frame
+	var jamais := u.phys == null
+	var avant := u.x
+	p.conduite.liberer(u)
+	var recul := 0.0
+	for i in 60 * 3:
+		await get_tree().physics_frame
+		recul = maxf(recul, avant - u.x)
+	return [jamais and recul > 0.8, "jamais conduite %s, recule de %.1f m" % [jamais, recul]]

@@ -34,6 +34,7 @@ func tests() -> Array:
 		["Chaque voiture se voit à toute distance : corps détaillé ou corps simple, jamais aucun des deux", _test_voitures_entieres],
 		["La ville au loin n'est plus dessinée, ses lampadaires éclairent encore les régions ; elle revient en approchant", _test_ville_au_loin],
 		["Sous la ville : rien de la surface n'est dessiné, le soleil est éteint, les ombres des lampes suivent le réglage", _test_salles],
+		["Rien d'invisible n'est dessiné : halos éteints le jour, voitures garées à un demi-kilomètre", _test_invisibles],
 	]
 
 
@@ -336,3 +337,28 @@ func _test_salles() -> Array:
 		await _images(3)
 		r[salle[0] + "_dehors"] = jeu.ville.visible and Regions.instance.visible and jeu.ciel.soleil.visible == soleil
 	return [r.values().all(func(v: bool) -> bool: return v), str(r)]
+
+
+func _test_invisibles() -> Array:
+	var r := {}
+	var halos := get_tree().get_nodes_in_group(DecorRegion.HALOS_DE_NUIT)
+	for cas: Array in [["nuit", 1.0], ["jour", 0.0], ["soir", 0.3], ["jour_encore", 0.1]]:
+		DecorRegion.regler_nuit(cas[1])
+		r[cas[0]] = halos.all(func(g: GeometryInstance3D) -> bool: return g.visible == (float(cas[1]) > 0.15))
+	jeu.ville.regler_nuit(jeu.ciel.nuit)
+	r.assez = halos.size() > 5
+	# une voiture garée, vue à 500 m puis à 100 m
+	var v := jeu.find_child("Garee0", true, false) as Voiture
+	var compte := CompteAffichage.new(jeu)
+	var surfaces := func(d: float) -> int:
+		var cam := Camera3D.new()
+		add_child(cam)
+		cam.far = 2000.0
+		cam.global_position = v.global_position + Vector3(0, 2, d)
+		cam.look_at(v.global_position)
+		var n := compte.a_l_image(cam).filter(func(g: GeometryInstance3D) -> bool: return v.is_ancestor_of(g)).size()
+		cam.free()
+		return n
+	r.loin = surfaces.call(500.0) == 0
+	r.pres = surfaces.call(100.0) >= 5
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; %d halos" % [r, halos.size()]]

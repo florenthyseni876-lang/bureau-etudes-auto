@@ -68,6 +68,7 @@ func _lot(mesh: Mesh, places: int, mat: Material, nom: String, teinte: bool) -> 
 	mm.instance_count = places
 	mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new()
+	mi.layers = Carrosserie.COUCHE_VOITURES
 	mi.multimesh = mm
 	mi.material_override = mat
 	mi.name = nom

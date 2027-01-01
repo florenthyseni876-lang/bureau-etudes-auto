@@ -7,6 +7,7 @@ extends RefCounted
 ##   GuideTravaux.outils(ids) · pieces_du_diagnostic(niveau) · notes(ids) · ouvrir(atelier, titre, ids)
 
 const DEPOSE_ROUE := [["Desserrer l'écrou au sol", "boulonneuse"], ["Lever le pont élévateur", ""], ["Retirer l'écrou", "boulonneuse"], ["Déposer la roue", "main"]]
+const ROUES_SUIVANTES := [["Desserrer les écrous au sol", "boulonneuse"], ["Retirer les écrous", "boulonneuse"], ["Visser les écrous", "boulonneuse"], ["Serrer les écrous au couple, en étoile", "cle_dyn"]]      ## GestesFreins
 const REPOSE_ROUE := [["Reposer la roue", "main"], ["Visser l'écrou", "boulonneuse"], ["Baisser le pont élévateur", ""], ["Serrer au couple en étoile", "cle_dyn"]]
 
 
@@ -115,6 +116,7 @@ static func _roues(ids: Array) -> Array[String]:
 	var d := _gestes(DEPOSE_ROUE)
 	l.append("Roues au sol, sinon elles tournent avec la clé : %s, d'un quart de tour." % d[0])
 	l.append("%s, %s, puis %s." % [d[1], d[2], d[3]])
+	l.append("Écrou par écrou sur la première roue seulement. Sur les autres, un geste les fait tous : %s." % ", ".join(_gestes(ROUES_SUIVANTES)))
 	if ids.has("pneus"):
 		l.append("Sur chacune des quatre roues : %s." % _g("Monter un pneu neuf (machine à pneus)", "machine"))
 	var plaq := ids.has("plaq_av") or ids.has("plaq_ar")

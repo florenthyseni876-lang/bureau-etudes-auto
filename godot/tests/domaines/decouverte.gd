@@ -5,8 +5,11 @@ extends SuiteTests
 func tests() -> Array:
 	return [
 		["Débuts : aide à la première fois de chaque travail, jamais si le joueur l'a coupée ni dans une partie avancée ; fiche courte ; soir ; pièces à inspecter d'abord ; « Tout faire refaire » et travail au noir plus tard", _test_debuts],
+		["Première fois de chaque travail : pas de retard compté, l'écran le dit ; ensuite le délai compte", _test_premiere_fois],
 		["Guidage : la flèche ne regarde jamais en arrière et la distance ne fait que baisser", _test_fleche],
 		["Aide au placement sur chaque pont de chaque garage ; descendue mal placée, la voiture n'est pas dite « sur le pont »", _test_ponts],
+		["Voiture deux fois de travers sur le pont : sa commande propose de la placer, gratuitement ; jamais au premier essai, ni avec quelqu'un au volant, ni sur un pont occupé", _test_placer],
+		["Comptoir : « devenir mécanicien » en entier une fois, puis en petit et seulement s'il a changé ; « quitter ce poste » une fois ; la file en petit, sous les choix", _test_comptoir_court],
 		["Outil resté loin de la voiture : l'aide y mène sans dire de revenir", _test_bac],
 		["Premier client : une seule consigne à la fois, pas d'essai sur route pour aller au pont, jamais en retard", _test_premier],
 		["Première voiture garée droit devant la porte, client par la porte piétonne sans traverser le comptoir", _test_arrivee],
@@ -117,6 +120,65 @@ func _test_debuts() -> Array:
 	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
 
 
+func _test_premiere_fois() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var a := jeu.atelier
+	var garde: Variant = JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire()))
+	var r := {}
+	jeu.descendre()
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	car.embaucher("apprenti")
+	Partie.jour = 3
+	Partie.minute = 600.0
+	a.stats = {"rendues": 6, "note": 30, "gain": 0.0, "pannes": 2, "faits": {"huile": 1, "filtre_huile": 1}}
+	var venir := func(options: Dictionary) -> Dictionary:
+		return a.faire_venir_client(true, options, "garage1")
+	# quatre pneus, jamais faits : rendus cinq heures après, sans retard
+	var pneus: Dictionary = venir.call({"travaux": ["pneus"], "nom": "Pneus", "mdl": "clio4"})
+	pneus.etat = "accueil"
+	var lu := MotsBE.lu(PanneauxAtelier.comptoir(a, "garage1"))
+	Interface.fermer_tout()
+	r.carte = "première fois : prenez votre temps" in lu and not "À rendre dans" in lu
+	a.accepter(pneus)
+	pneus.done.pneus = 1
+	r.a_l_heure = float(ReglesAtelier.evaluer(pneus, {"ot": a.t_ouvert() + 300.0}).retard) == 0.0
+	r.fiche = "Première fois : prenez votre temps" in PanneauxAtelier.heure_promise(a, pneus)
+	# deux voitures de pneus prises en même temps : la première rendue, l'autre garde ce qu'on lui a promis, et l'écran aussi
+	var jumelle: Dictionary = venir.call({"travaux": ["pneus"], "nom": "Pneus", "mdl": "clio4"})
+	a.accepter(jumelle)
+	a.stats.faits.merge(pneus.done)
+	a.fermer_a_moi(pneus, a.voiture_de(pneus))
+	jumelle.done.pneus = 1
+	r.jumelle = float(ReglesAtelier.evaluer(jumelle, {"ot": a.t_ouvert() + 300.0}).retard) == 0.0 and "Première fois : prenez votre temps" in PanneauxAtelier.heure_promise(a, jumelle) \
+		and not "À rendre dans" in MotsBE.lu(PanneauxAtelier.comptoir(a, "garage1"))
+	Interface.fermer_tout()
+	a.fermer_a_moi(jumelle, a.voiture_de(jumelle))
+	# la deuxième fois, le délai compte
+	var encore: Dictionary = venir.call({"travaux": ["pneus"], "nom": "Pneus", "mdl": "clio4"})
+	a.accepter(encore)
+	encore.done.pneus = 1
+	r.ensuite = float(ReglesAtelier.evaluer(encore, {"ot": a.t_ouvert() + 300.0}).retard) > 0.0
+	a.fermer_a_moi(encore, a.voiture_de(encore))
+	# une panne : le délai compte tant que la cause n'est pas trouvée, puis s'arrête si la réparation est nouvelle
+	var panne: Dictionary = venir.call({"symp": "demarre", "mdl": "clio4"})
+	r.panne = panne.symp is Dictionary
+	if r.panne:
+		a.accepter(panne)
+		var avant := float(panne.promis)
+		a.stats.faits.erase(str(panne.symp.c))
+		a.deposer_usagee(panne, str(panne.symp.c))
+		r.cause = avant < 1.0e8 and float(panne.promis) >= 1.0e9
+	# travail au noir et voiture de l'équipe : pas concernés
+	var autre := pneus.duplicate()
+	autre.ordre = ["embrayage"]
+	r.concerne = a.sans_delai(autre) and not a.sans_delai(autre.merged({"noir": {}})) and not a.sans_delai(autre.merged({"staff": {}}))
+	Sauvegarde.appliquer(garde)
+	Interface.effacer_notifications()
+	await _images(3)
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
+
+
 func _test_fleche() -> Array:
 	var carte := Carte.instance
 	if jeu.mode != "volant":
@@ -176,6 +238,83 @@ func _test_ponts() -> Array:
 	var but := PremierClient.etape(a)
 	var dit: bool = "Replacez" in but.titre and "reculez de 1,5 m" in but.aide
 	return [faux.is_empty() and n > 8 and dit, "%d ponts ; %s ; mal placée : « %s » %s" % [n, " | ".join(faux), but.titre, but.aide]]
+
+
+func _test_placer() -> Array:
+	(jeu.get_meta("carriere") as Carriere).embaucher("apprenti")
+	var a := jeu.atelier
+	var r := {}
+	if jeu.mode == "volant":
+		jeu.descendre()
+	jeu.voiture.placer(Vector3(40.0, 0, Ville.VOIE), PI * 0.5)
+	for nom: String in ["pont", "monde:pont:garage1:1"]:
+		var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "golf7"}, "garage1")
+		a.accepter(o)
+		a.stock.ajouter("garage1", "huile")
+		a.stock.ajouter("garage1", "filtre_huile")
+		a.prendre_besoins("garage1")
+		var v := a.voiture_de(o)
+		var it: Interactif = jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom == nom)[0]
+		var p: PontElevateur = (a.garages["garage1"].ponts as Array).filter(func(x: PontElevateur) -> bool: return x.commande == it.noeud)[0]
+		var essai := func(travers: float) -> void:
+			jeu.monter(v)
+			v.placer(p.global_position + Vector3(0.3, 0, 0.2), p.global_rotation.y + travers)
+			jeu.descendre()
+		essai.call(1.4)
+		r[nom + " un"] = "Lever" in it.texte() and it.pourquoi_pas() != "" and not "faites-la placer" in PremierClient.etape(a).aide
+		essai.call(0.0)                 # bien placée : on repart de zéro
+		essai.call(-1.4)
+		r[nom + " un encore"] = "Lever" in it.texte()
+		essai.call(1.4)
+		r[nom + " deux"] = it.texte() == "Faire placer la voiture" and it.pourquoi_pas() == "" and "faites-la placer" in PremierClient.etape(a).aide
+		v.pilote = true
+		r[nom + " au volant"] = "au volant" in PlacementPont.placer(a, o)
+		v.pilote = false
+		jeu.voiture.placer(p.global_position + Vector3(1.0, 0, 1.0), 0.0)
+		r[nom + " occupe"] = "occupé" in PlacementPont.placer(a, o)
+		jeu.voiture.placer(Vector3(40.0, 0, Ville.VOIE), PI * 0.5)
+		var avant := [Partie.minute, Partie.argent]
+		it.action.call()
+		r[nom + " placee"] = p.voiture_en_place() == v and [Partie.minute, Partie.argent] == avant and "Lever" in it.texte() and it.pourquoi_pas() == ""
+		it.action.call()
+		await _images(3)
+		r[nom + " monte"] = p.voiture == v and p.cible > 0.5
+		a.fermer_a_moi(o, v)
+		p.regler_hauteur(0.0, null)
+		await _images(3)
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
+
+
+func _test_comptoir_court() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	var a := jeu.atelier
+	var r := {}
+	car.embaucher("apprenti")
+	car.c.stats.jobs = 1
+	a.file = [{"client": "Mme Essai", "ot": a.t_ouvert(), "zone": "garage1"}]
+	var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "golf7"}, "garage1")
+	o.etat = "accueil"
+	var lire := func() -> String:
+		var t := MotsBE.lu(PanneauxAtelier.comptoir(a, "garage1"))
+		Interface.fermer_tout()
+		return t
+	var un: String = lire.call()
+	r.une_fois = "Pour devenir mécanicien" in un and "Pour quitter ce poste" in un
+	r.file_dessous = un.find("Mme Essai (encore") > un.find("Accepter le travail") and un.find("Accepter le travail") > 0
+	var deux: String = lire.call()
+	r.plus_rien = not "écanicien" in deux and not "quitter" in deux and "Mme Essai (encore" in deux
+	car.c.stats.jobs = 2
+	var trois: String = lire.call()
+	r.change = "Mécanicien : 2 / " in trois and not "quitter" in trois
+	var lu: Dictionary = JSON.parse_string(JSON.stringify(car.c))      # partie rechargée : les nombres reviennent décimaux
+	car.c.poste_dit = lu.poste_dit
+	r.rechargee = not "écanicien" in lire.call()
+	car.embaucher("meca")
+	r.nouveau_poste = "Pour quitter ce poste" in lire.call()
+	r.reprise = "Reprendre le garage" in lire.call() and not "quitter ce poste" in lire.call()
+	a.file.clear()
+	a.fermer_a_moi(o, a.voiture_de(o))
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
 
 
 func _test_bac() -> Array:
@@ -326,6 +465,7 @@ func _test_poste() -> Array:
 	Partie.minute = 600.0
 	var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "golf7"}, "garage1")
 	a.accepter(o)
+	o.erase("premiere")
 	o.promis = a.t_ouvert() + 90.0
 	r.heure = "À rendre avant 11 h 30" in PanneauxAtelier.fiche(a) and not "fbb83f" in PanneauxAtelier.heure_promise(a, o)
 	o.promis = a.t_ouvert() + 20.0

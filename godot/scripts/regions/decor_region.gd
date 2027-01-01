@@ -19,6 +19,7 @@ var _buttes: Array = []
 var _halls: Array[Dictionary] = []   ## lieux à façade vitrée, bâtis par tranches dans terminer()
 var _garees: Array = []
 var _haies: Array = []
+var _lourds: Array = []          ## camions garés : [genre de remorque, pose du tracteur, couleur, couleur de la remorque]
 var _seuils: Array = []
 var _appliques: Array = []       ## lampes de porche
 var _tetes: Array = []           ## têtes lumineuses des lampadaires (MultiMesh émissif)
@@ -115,6 +116,10 @@ func terminer() -> void:
 	if not _garees.is_empty():
 		await _poser_garees()
 		if Regions.ferme():
+			return
+	if not _lourds.is_empty():
+		_poser_lourds()
+		if not await regions.tranche():
 			return
 	if not _buttes.is_empty():
 		var dome := SphereMesh.new()
@@ -214,7 +219,20 @@ static func _mat_halo() -> ShaderMaterial:
 	return materiau_halo
 
 
+const HALOS_DE_NUIT := &"halos_de_nuit"
+static var _halos_allumes := false
+
+
+## Lueur au sol (halo.gdshader) : éteinte le jour, elle ne doit pas non plus être dessinée.
+static func halo_de_nuit(g: GeometryInstance3D) -> void:
+	g.add_to_group(HALOS_DE_NUIT)
+	g.visible = _halos_allumes
+
+
 static func regler_nuit(n: float) -> void:
+	if Regions.instance and (n > 0.15) != _halos_allumes:      # le seuil où halo.gdshader commence à luire
+		_halos_allumes = n > 0.15
+		Regions.instance.get_tree().set_group(HALOS_DE_NUIT, "visible", _halos_allumes)
 	for m: ShaderMaterial in [_mat_halo(), materiau_seuil]:
 		m.set_shader_parameter("nuit", clampf((n - 0.15) / 0.6, 0.0, 1.0))
 	if Regions.instance and Regions.instance.has_node("Garees"):
@@ -242,7 +260,59 @@ func poser_garees_seules() -> void:
 	await _poser_garees()
 
 
-func _poser_garees() -> void:
+## Semi-remorque garée, avant du tracteur vers `ry` ; solide. `remorque` : une de CorpsLourds.
+func camion_gare(tracteur: Vector3, ry: float, remorque: String, cabine: Color, toile: Color) -> void:
+	_lourds.append([remorque, Transform3D(Basis(Vector3.UP, ry), tracteur), cabine.srgb_to_linear(), toile.srgb_to_linear()])
+	var l := PoidsLourds.QUEUE + 3.0
+	collision(tracteur + Basis(Vector3.UP, ry) * Vector3(0, 1.5, 3.0 - l * 0.5), Vector3(2.7, 3.0, l), ry)
+
+
+## Un lot par élément pour tout le lieu (ils sont peu nombreux), un pour les roues : corps légers, avec leur ombre. De près : GareesRegions.
+func _poser_lourds() -> void:
+	_matieres_garees()
+	var garees := GareesRegions.de(Regions.instance)
+	var recul := -(PoidsLourds.QUEUE - PoidsLourds.L_REMORQUE * 0.5)
+	var lots := {}
+	for q: Array in _lourds:
+		var t: Transform3D = q[1]
+		lots.get_or_add("tracteur", []).append([t, q[2]])
+		lots.get_or_add(q[0], []).append([t * Transform3D(Basis(), Vector3(0, 0, recul)), q[3]])
+	var roues: Array = []
+	var poses: Array[Dictionary] = []
+	for id: String in lots:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = CorpsLourds.maillage_leger(id)
+		mm.instance_count = lots[id].size()
+		for i in lots[id].size():
+			var t: Transform3D = lots[id][i][0]
+			var c: Color = lots[id][i][1]
+			mm.set_instance_transform(i, t)
+			mm.set_instance_custom_data(i, Color(c.r, c.g, c.b, 0.0))
+			var v := {"lourd": true, "x": t.origin.x, "y": t.origin.y, "z": t.origin.z, "ry": t.basis.get_euler().y, "L": 6.0 if id == "tracteur" else PoidsLourds.L_REMORQUE,
+				"W": 2.5, "modele": {"id": id}, "couleur": c, "lot": mm, "rang": i, "rang_roue": roues.size(), "racine": racine}
+			for e: Array in CorpsLourds.essieux(id):
+				for sx: float in [-1.0, 1.0]:
+					roues.append(t * Transform3D(Basis().scaled(Vector3.ONE * float(e[2])), Vector3(sx * float(e[1]), e[2], e[0])))
+			v.poses_roues = roues.slice(v.rang_roue)
+			poses.append(v)
+		var mi := MultiMeshInstance3D.new()
+		mi.name = "Camions_" + id
+		mi.multimesh = mm
+		mi.material_override = materiau_garees
+		mi.layers = Carrosserie.COUCHE_VOITURES
+		mi.visibility_range_end = 620.0
+		racine.add_child(mi)
+	var mr := Outils3D.multimesh(racine, CorpsLourds.roue_legere(), roues, materiau_roues, [], 300.0)
+	mr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mr.layers = Carrosserie.COUCHE_VOITURES
+	for v in poses:
+		v.roues = mr.multimesh
+		garees.ajouter(v)
+
+
+static func _matieres_garees() -> void:
 	if materiau_garees == null:
 		materiau_garees = ShaderMaterial.new()
 		materiau_garees.shader = preload("res://scripts/circulation/voiture_ville.gdshader")   # sa propre matière : feux éteints
@@ -250,6 +320,10 @@ func _poser_garees() -> void:
 		materiau_roues.vertex_color_use_as_albedo = true
 		materiau_roues.roughness = 0.7
 		materiau_roues.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+
+func _poser_garees() -> void:
+	_matieres_garees()
 	var garees := GareesRegions.de(Regions.instance)
 	# les modèles de la ville : leur vrai corps est déjà préparé
 	var modeles: Array[Dictionary] = []
@@ -295,12 +369,14 @@ func _poser_garees() -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.material_override = materiau_garees
+		mi.layers = Carrosserie.COUCHE_VOITURES
 		mi.visibility_range_end = 260.0
 		racine.add_child(mi)
 		if not await Regions.instance.tranche():
 			return
 	for c: Vector2i in carres:
 		var mi := Outils3D.multimesh(racine, CarrosseriesVille.roue(), carres[c], materiau_roues, [], 110.0)
+		mi.layers = Carrosserie.COUCHE_VOITURES
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		carres[c] = mi.multimesh
 	for v in posees:
@@ -342,6 +418,8 @@ func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, omb
 	for cle: Vector2i in carres:
 		var m := maillage if maillage else feuillages[posmod(cle.x + cle.y * 2, 3)]
 		var mmi := Outils3D.multimesh(racine, m, carres[cle][0], mat, carres[cle][1], portee)
+		if mat == materiau_halo or mat == materiau_seuil:
+			halo_de_nuit(mmi)
 		if not ombre:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if maillage_ombre:          # l'ombre a son propre semis, plus léger (Arbres.semer)
