@@ -225,8 +225,8 @@ static func centre(car: Carriere) -> Panneau:
 				refaire.call(), true)
 			demander.disabled = not mission_possible(car)
 			if FinDeJournee.proposee(car):
-				p.texte(o, "Vous pouvez aussi finir la journée : il sera aussitôt %s. Vos garages travaillent jusque-là comme d'habitude." % Immobilier.heure(FinDeJournee.SOIR) if not car.garages_possedes().is_empty() else "Vous pouvez aussi finir la journée : il sera aussitôt %s." % Immobilier.heure(FinDeJournee.SOIR))
-				p.bouton_pied("Finir la journée", func() -> void:
+				p.texte(o, FinDeJournee.annonce(car))
+				p.bouton_pied("Finir la journée" if FinDeJournee.jusqu_a(car) >= FinDeJournee.SOIR else "Laisser passer le temps", func() -> void:
 					p.fermer()
 					FinDeJournee.finir(car))
 		p.bouton_pied("Démissionner", func() -> void:

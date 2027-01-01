@@ -1960,6 +1960,30 @@ func _test_fin_de_journee() -> Array:
 			r.pas_a_deux = not dit.call()
 			Partie.a_deux = false
 			r.propose = dit.call()
+			# police engagée, au volant, candidat à recevoir : pas de bouton, ou le passage s'arrête à temps
+			var police := jeu.get_node("Police") as Police
+			police.affaire = AffairePolice.new(police, police.nouvelle(Vector2(0, 300), 0.0, "garee"), {"type": "vitesse", "exces": 12.0, "limite": 50, "vitesse": 62.0}, "vu")
+			r.pas_police = not dit.call()
+			police.affaire = null
+			jeu.mode = "volant"
+			r.pas_volant = not dit.call()
+			jeu.mode = "pieton"
+			var g := car.employes.G("garage1")
+			g.rdv.append({"id": "rt", "cv": "cvt0", "due": Partie.jour * 1440.0 + 600.0, "etat": "att"})
+			r.trop_tot = FinDeJournee.jusqu_a(car) == 555.0 and "à 10 h" in FinDeJournee.annonce(car)
+			g.rdv[-1].due = Partie.jour * 1440.0 + 900.0
+			await FinDeJournee.finir(car)
+			r.rendez_vous = Partie.minute == 855.0 and "Rendez-vous à 15 h" in MotsBE.lu(_p()) and g.rdv.size() == 1
+			Interface.fermer_tout()
+			g.rdv.clear()
+			# une livraison arrive en route ; l'enregistrement automatique attend le soir
+			jeu.atelier.stock.cmd.append({"lieu": "garage1", "items": {"essuie": 2}, "due": Partie.jour * 1440.0 + 1000.0, "cout": 0.0})
+			var essuie := jeu.atelier.stock.qte("garage1", "essuie")
+			var pendant := [0]
+			var guet := func() -> void:
+				if Interface.detournees is Array and Sauvegarde.enregistrer_en_fond():
+					pendant[0] += 1
+			get_tree().process_frame.connect(guet)
 			var p := MissionsBE.centre(car)
 			var t := Time.get_ticks_msec()
 			r.bouton = p.appuyer("Finir la journée")
@@ -1967,6 +1991,9 @@ func _test_fin_de_journee() -> Array:
 				await get_tree().process_frame
 				if Partie.minute >= FinDeJournee.SOIR and Interface.panneau_actif() and Interface.panneau_actif().titre.begins_with("Il est 19"):
 					break
+			get_tree().process_frame.disconnect(guet)
+			r.livraison = jeu.atelier.stock.qte("garage1", "essuie") >= essuie + 1
+			r.sauvegarde = pendant[0] == 0 and not Sauvegarde.differee()
 			r.soir = Partie.minute < FinDeJournee.SOIR + 1.0 and Partie.jour == 12 and not jeu.atelier.passe_vite and Interface.detournees == null
 			r.bilan = "voiture" in MotsBE.lu(_p()) and "Garage du Coin" in MotsBE.lu(_p())
 			r.nuit = Immobilier.fait_nuit() and not dit.call()
