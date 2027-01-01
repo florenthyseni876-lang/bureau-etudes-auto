@@ -1430,10 +1430,12 @@ func _minute() -> void:
 			Partie.emettre("atelier:client_parti", {"ordre": o, "raison": "attente"})
 			_faire_partir(o)
 	# js/41 onMinute : quand on travaille dans un autre garage, les voitures de l'ancien repartent avec leur client
-	# (sans emploi, on peut encore finir les voitures présentes ; il n'en arrive plus de nouvelles)
+	# (sans emploi, on peut encore finir les voitures présentes ; il n'en arrive plus de nouvelles). Un emploi hors des garages
+	# (préparateur, carrossier, ingénieur) est un autre emploi : sinon les clients de l'ancien attendaient pour rien et coûtaient de la réputation
 	var ze := zone_emploi()
+	var ailleurs := ze != "" or not str(employeur().get("id", "aucun")) in ["", "aucun"]
 	for o: Dictionary in ordres.duplicate():
-		if ze != "" and o.get("etat", "") != "depart" and str(o.zone) != ze and not o.has("staff") and not o.has("noir") and not o.has("depot"):
+		if ailleurs and o.get("etat", "") != "depart" and str(o.zone) != ze and not o.has("staff") and not o.has("noir") and not o.has("depot"):
 			_faire_partir(o)
 	file = file.filter(func(w: Dictionary) -> bool: return str(w.get("zone", ze)) == ze)      # ceux qui patientaient chez l'ancien employeur ne suivent pas le joueur
 	if ze == "":

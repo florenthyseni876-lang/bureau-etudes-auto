@@ -7,6 +7,7 @@ func tests() -> Array:
 		["Valeurs du web : devis, étapes, factures, paie, notes, coût et risque des pannes", _test_web],
 		["Embauche : niveaux et réputation demandés ; on reste patron de son garage", _test_embauche],
 		["Commande à Prépa Vallon : arrivée par la rue, étapes, pièces livrées, cartographie, facture", _test_commande],
+		["Préparateur : deux clients, la même pièce ; l'aide des premières commandes ; l'attente dite ; le soir ; l'ancien garage", _test_attente],
 		["Cour et postes : un trajet sans rien toucher dans tous les garages", _test_trajets],
 		["Atelier Éclat : peinture en cabine, client oublié", _test_eclat],
 		["Garage à soi équipé : banc et cabine en place, clients reçus même avec un emploi ailleurs", _test_garage],
@@ -221,6 +222,79 @@ func _test_commande() -> Array:
 	var fin: bool = r.facture > 200.0 and r.stars >= 1 and r.stars <= 5 and r.emp and is_equal_approx(Partie.argent - argent, r.pay) and r.pay > 0.0 and float(jeu.atelier.xp.preparation) - xp == r.xp and c.commandes.is_empty()
 	var bon: bool = garee and au_banc and n >= 6 and not saute and commandees and not attend.ok and attend.wait and livrees and ok and is_equal_approx(carto, 1.0) and vides and montee and fin and dehors
 	return [bon, "plus grand pas entre cour et poste %.0f cm ; " % (bond * 100.0) + "garée dans la cour %s, au poste %s ; %d étapes ; pièces commandées %s puis livrées %s ; « %s » ; cartographie parfaite %.0f %% ; facture %s, paie %s, %d étoiles, +%d xp ; repart %s" % [garee, au_banc, n, commandees, livrees, attend.msg, carto * 100.0, Partie.euros(r.facture), Partie.euros(r.pay), r.stars, r.xp, dehors]]
+
+
+func _test_attente() -> Array:
+	var t := _tuning()
+	var c := t.clients
+	var car: Carriere = t.carriere
+	var a := jeu.atelier
+	var st := a.stock
+	var r := {}
+	c.hasard = false
+	a.arrivees_automatiques = false
+	r.nom = ReglesAtelier.nom_competence("preparation") == "Préparation (tuning)" and ReglesAtelier.nom_competence("freinage") == "Freinage"
+	Partie.jour = 30
+	Partie.minute = 600.0
+	# des clients attendent au Garage du Coin quand il le quitte pour un métier sans garage : ils repartent, sans reproche
+	car.embaucher("meca")
+	a.faire_venir_client(true, {}, "garage1")
+	var rep := a.reputation
+	car.embaucher("prepa")
+	car.c.stats.tune = 0
+	a._minute()
+	r.ancien_garage = not a.ordres.any(func(o: Dictionary) -> bool: return str(o.zone) == "garage1" and o.etat != "depart") and a.reputation == rep
+	var g := Garage.de_zone("tune1")
+	jeu.pieton.placer(g.W(5.0, 8.0), 0.0)
+	var l := [c.creer({"zone": "tune1", "tpl": "stage1x", "model": "golfgti", "instantane": true})]
+	c.accepter(l[0])
+	l.append(c.creer({"zone": "tune1", "tpl": "stage1x", "model": "golfgti", "instantane": true}))
+	r.a_accepter = str(car.objectif_courant().titre) == "Rendez votre première voiture préparée"
+	c.accepter(l[1])
+	r.deux_pieces = ["tune:exh1", "tune:ecu1"].all(func(id: String) -> bool: return st.en_commande("tune1", id) == 2)
+	# devant la première : l'anneau guide les premières préparations, même après cent réparations
+	a.stats.rendues = 100
+	a.stats.faits = {"huile": 1}
+	var v := c.voiture_de(l[0])
+	jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.8, 0.0)
+	var etape := jeu.get_node("EtapeSuivante") as EtapeSuivante
+	await _images(60)
+	r.guide = etape.phrase != ""
+	t.etat.stats.done = EtapeSuivante.PREPARATIONS
+	await _images(40)
+	r.plus_apres = etape.phrase == ""
+	t.etat.stats.done = 0
+	# les deux anciens équipements sont déposés : plus rien à faire avant demain, l'écran le dit
+	for o: Dictionary in l:
+		while not (o.steps[int(o.step)] as Dictionary).has("piece"):
+			if not c.etape(o, int(o.step)).ok:
+				break
+	Partie.minute = 700.0
+	var but := car.objectif_courant()
+	r.attente = str(but.titre) == "Pièces livrées demain à 9 h" and "Rien à faire sur ces voitures" in str(but.aide)
+	r.fiche = "pièce livrée demain à 9 h" in c.texte_fiche()
+	r.postes_pris = ("votre temps est libre" in str(but.aide)) == (c.postes("tune1").size() == 2)
+	for i in 300:
+		if "pas encore livrée" in etape.phrase:
+			break
+		await _images(1)
+	r.pas_livree = "pas encore livrée" in etape.phrase
+	var dit := etape.phrase
+	var deja := c.etape(l[1], int(l[1].step))
+	r.une_seule_fois = not deja.ok and "déjà commandée" in str(deja.msg) and st.en_commande("tune1", "tune:exh1") == 2
+	# le soir : rien à préparer avant la livraison, on peut aller dormir ; une voiture à finir passe d'abord
+	Partie.minute = 1270.0
+	r.dormir = "allez dormir" in str(car.objectif_courant().titre)
+	Partie.jour = 31
+	Partie.minute = 545.0
+	st.livrer(a.t_abs())
+	r.livrees = c.livraison(l[0]) == -1 and st.qte("tune1", "tune:exh1") == 2 and not "Pièces livrées" in str(car.objectif_courant().titre)
+	Partie.minute = 1270.0
+	r.a_finir = not "allez dormir" in str(car.objectif_courant().titre)
+	for o: Dictionary in l:
+		c._partir(o)
+	Interface.fermer_tout()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; l'aide dit « %s » ; objectif d'attente « %s — %s »" % [r, dit, but.titre, but.aide]]
 
 
 ## Attend la fin de la manœuvre ; renvoie le plus grand déplacement d'une image à l'autre (m).

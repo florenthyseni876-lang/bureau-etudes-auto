@@ -83,7 +83,7 @@ static func facteur_type(kind: String) -> float:
 
 
 static func nom_competence(comp: String) -> String:
-	return str(Catalogues.donnees("travaux").get("noms_competences", {}).get(comp, comp))
+	return str(Catalogues.donnees("travaux").get("noms_competences", {}).get(comp, ReglesCarriere.nom_competence(comp)))      # la préparation (tuning) n'est que dans les métiers
 
 
 static func competences() -> Array:
