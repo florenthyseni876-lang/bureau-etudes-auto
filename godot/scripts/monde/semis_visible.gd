@@ -1,6 +1,7 @@
 class_name SemisVisible
 extends RefCounted
-## Réglage bas : d'un MultiMesh qui couvre toute la ville (arbres, mâts), ne garder que ce qui est devant la caméra et assez près.
+## D'un MultiMesh qui couvre toute la ville, ne garder que ce qui est devant la caméra et assez près : arbres et mâts en réglage bas,
+## petites pièces sans ombre (Mobilier.petite_piece) toujours.
 ## Le tri n'est refait que si la caméra a bougé ou tourné. Pas avec des ombres : celle d'un arbre hors champ peut se voir.
 
 const MARGE_ANGLE := 0.3         ## rad de plus que le champ de vision : on peut tourner un peu avant de refaire le tri

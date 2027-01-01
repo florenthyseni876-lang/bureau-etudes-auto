@@ -166,7 +166,10 @@ func regler_qualite(q: int) -> void:
 	for i in _par_ilot:
 		var cote := (i.boite as Rect2).size.length() * 0.5
 		for n: GeometryInstance3D in i.dessins:
+			# l'îlot se fond dans la pelouse au lieu d'apparaître d'un bloc au bout de la rue
 			n.visibility_range_end = PORTEE[clampi(q, 0, 3)] + cote
+			n.visibility_range_end_margin = 14.0
+			n.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if i.decor:
 			(i.decor.racine as Node3D).visible = q > 0
 

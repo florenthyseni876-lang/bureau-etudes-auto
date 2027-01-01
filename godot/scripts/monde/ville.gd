@@ -500,7 +500,16 @@ func _construire_zones() -> void:
 		var largeur := minf(float(q.w) - 3.0, 9.0)
 		var en := Enseigne.creer(enseignes, String(q.nom).to_upper(), "", Monde.couleur(q.enseigne), Monde.couleur(q.texte), largeur, largeur * 0.18)
 		_poser_sur_facade(en, q, float(q.H) - 1.25, 0.12)
-	Outils3D.fusionner(enseignes)
+	# par secteurs de 100 m : d'un seul bloc, leur portée se mesurait depuis le centre de la ville et elles s'effaçaient toutes ensemble
+	var secteurs := {}
+	for en: Node3D in enseignes.get_children():
+		var cle := Vector2i(floori(en.position.x / 100.0), floori(en.position.z / 100.0))
+		if not secteurs.has(cle):
+			secteurs[cle] = Node3D.new()
+			enseignes.add_child(secteurs[cle])
+		en.reparent(secteurs[cle], false)
+	for groupe: Node3D in secteurs.values():
+		Outils3D.fusionner(groupe)
 
 
 ## Hall vitré d'un lieu, derrière l'ouverture de sa façade.
