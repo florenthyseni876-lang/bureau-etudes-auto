@@ -356,6 +356,24 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		Interface.fermer_tout()
 		await _images(40)
 		return pris
+	if pas.contains("pas au milieu du pont"):      # il ne sait pas braquer pour redresser : on le remet dans l'axe, devant la porte
+		dire("DE TRAVERS sur le pont (cap %.2f) : remise dans l'axe par le script" % v.physique.ry)
+		await _lire("de travers")
+		v.placer(jeu.garage.approche_pont(0), jeu.garage.cap_pont())
+		jeu.monter(v)
+		await _images(20)
+		v.commande_externe = {"gaz": 0.35, "volant": 0.0}
+		var c: Vector3 = jeu.garage.ponts[0].global_position
+		for i in 1200:
+			if Vector2(v.position.x - c.x, v.position.z - c.z).length() < 1.2:
+				break
+			await get_tree().physics_frame
+		v.commande_externe = {"gaz": 0.0, "volant": 0.0, "frein": true}
+		await _images(60)
+		v.commande_externe = {}
+		await _action("voiture")
+		await _images(30)
+		return true
 	if pas.contains("prendre le volant") or monter:
 		jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.6, 0.0)
 		jeu.pieton.regarder(v.global_position + Vector3(0, 0.9, 0))
