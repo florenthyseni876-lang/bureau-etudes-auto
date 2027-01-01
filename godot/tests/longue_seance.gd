@@ -31,8 +31,6 @@ var _evenements: Array[String] = []
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Sauvegarde.fichier = F
-	ConstructeurBE.fichier = "user://longue_seance_constructeur.json"
-	_effacer()
 	_derouler.call_deferred()
 
 
@@ -77,10 +75,13 @@ func _derouler() -> void:
 	jeu = (load("res://scenes/jeu.tscn") as PackedScene).instantiate()
 	jeu.reprendre_sauvegarde = false
 	add_child(jeu)
+	# après le jeu : nommée la première, cette classe fait garder au moteur, à la fermeture, les scripts qui se citent en rond (20 objets)
+	ConstructeurBE.fichier = "user://longue_seance_constructeur.json"
+	_effacer()
 	await _images(5)
 	jeu.reprendre_sauvegarde = true          # l'enregistrement automatique travaille comme dans le vrai jeu
 	car = jeu.get_meta("carriere")
-	Partie.evenement.connect(func(nom: String, _d: Dictionary) -> void: _evenements.append(nom))
+	_ecouter(func(nom: String, _d: Dictionary) -> void: _evenements.append(nom))
 	for k: String in ReglesAtelier.competences() + ["preparation"]:
 		jeu.atelier.xp[k] = 2000.0
 	jeu.atelier.reputation = 60.0
@@ -106,12 +107,22 @@ func _derouler() -> void:
 		print("  images longues · %-26s pire %4.0f ms, %d au-dessus de 50 ms" % [a, pires[a][0], pires[a][1]])
 	print("LONGUE SÉANCE : %s" % ("rien à signaler" if fautes.is_empty() else "%d point(s)\n · %s" % [fautes.size(), "\n · ".join(fautes)]))
 	_effacer()
+	for c in _oreilles:                       # une fonction anonyme branchée sur un nœud permanent retient ce script, et ceux qu'il nomme, à la fermeture
+		Partie.evenement.disconnect(c)
+	_oreilles.clear()
 	Fermeture.quitter(get_tree(), 0 if fautes.is_empty() else 1)
 
 
 # ═══════════ Une journée ═══════════
 
 const PORT := "garage9"
+
+var _oreilles: Array[Callable] = []
+
+func _ecouter(quoi: Callable) -> void:
+	_oreilles.append(quoi)
+	Partie.evenement.connect(quoi)
+
 
 func _deux_garages() -> void:
 	Partie.argent = 40000.0
@@ -126,7 +137,7 @@ func _deux_garages() -> void:
 		car.patron.suivre_courantes(z, 1, 3)
 	car.embaucher("ventoux")
 	car.immo.maj_monde()
-	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
+	_ecouter(func(nom: String, d: Dictionary) -> void:
 		if nom in ["atelier:voiture_rendue", "atelier:voiture_equipe", "atelier:client_parti"]:
 			var k: String = nom.get_slice(":", 1) + " " + str(d.get("zone", (d.get("ordre", {}) as Dictionary).get("zone", "")))
 			_rendues[k] = int(_rendues.get(k, 0)) + 1)
