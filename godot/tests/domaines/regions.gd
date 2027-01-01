@@ -12,6 +12,7 @@ func tests() -> Array:
 		["Les Pins construits à l'approche : garage, concessions, zones", _test_pins],
 		["Parking des Pins : on y entre par les deux rues et on traverse chaque voie, haies garnies autour du joueur", _test_parking_pins],
 		["Terre-pleins du port : rien sur une chaussée, un trottoir, un bâtiment ni devant un quai de chargement", _test_terre_pleins],
+		["Cour de la longère et place de l'église : accès libre, rien de solide sur une rue ni contre un bâtiment", _test_places_valcombe],
 		["Quartier qui arrive : rien de montré avant d'être regroupé", _test_arrivee],
 		["Matières des régions éveillées d'avance, hors de vue", _test_eveil],
 		["Voies dégagées sur toutes les routes des régions", _test_voies],
@@ -259,6 +260,36 @@ func _test_terre_pleins() -> Array:
 				y += 1.0
 			x += 1.0
 	return [erreurs.is_empty(), "%d emprises%s" % [l.size(), "" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 8))]]
+
+
+func _test_places_valcombe() -> Array:
+	var reg := _regions()
+	await reg.preparer_autour(-1450.0, 410.0, true)
+	await _images(4)
+	var erreurs: Array[String] = []
+	for r in PlacesValcombe.solides():
+		if Monde.gene_un_acces("campagne", r):
+			erreurs.append("%s gêne un accès" % r)
+		for b in reg.batis:
+			if b.intersects(r):
+				erreurs.append("%s contre un bâtiment %s" % [r, b])
+		for p: Vector2 in [r.position, r.end, r.get_center()]:
+			if not reg.reseau.plus_proche(p.x, p.y, 0.3).is_empty():
+				erreurs.append("%s sur une rue" % r)
+	for b in reg.batis:
+		if b.intersects(PlacesValcombe.PLACE) or b.intersects(PlacesValcombe.COUR):
+			erreurs.append("sol sous un bâtiment %s" % b)
+	# une voiture entre dans la cour depuis la rue
+	var forme := BoxShape3D.new()
+	forme.size = Vector3(2.2, 1.0, 2.2)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = forme
+	q.collision_mask = Outils3D.COUCHE_MURS
+	for i in 24:
+		q.transform = Transform3D(Basis(), Vector3(-1480.0, 0.9, 428.0 - i))
+		if not jeu.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			erreurs.append("cour bloquée à z = %.0f" % (428.0 - i))
+	return [erreurs.is_empty(), "%d obstacles%s" % [PlacesValcombe.solides().size(), "" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 8))]]
 
 
 func _test_voies() -> Array:
