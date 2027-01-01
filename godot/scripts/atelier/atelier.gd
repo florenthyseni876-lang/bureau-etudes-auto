@@ -1292,8 +1292,13 @@ func _faire_partir(o: Dictionary) -> void:
 	cl.arrive.connect(_client_repart.bind(o), CONNECT_ONE_SHOT)
 
 
+var passe_vite := false           ## la journée file (FinDeJournee) : une voiture finie, loin du joueur, libère son pont tout de suite
+
 func _client_repart(o: Dictionary) -> void:
 	var s: Dictionary = _scene.get(o.id, {})
+	if passe_vite and garage_ici() != str(o.zone):
+		_fin_client(o)
+		return
 	if s.get("client"):
 		(s.client as Personnage).queue_free()
 		s.client = null
