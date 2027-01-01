@@ -55,6 +55,7 @@ func tests() -> Array:
 		["Client au début d'une partie : sa voiture passe devant dans le préchauffage, il arrive sans figer l'image", _test_client_prechauffage],
 		["Voiture attendue par le joueur : calculée avant toutes celles déjà en file, même demandées avant elle", _test_modele_presse],
 		["Phares du joueur : la route garde toute la lumière, les voitures n'en reçoivent qu'une douce, sur toutes leurs pièces", _test_phares_et_voitures],
+		["Roues : le pneu porte la dimension de la fiche (66 modèles), on voit le dedans de la jante et le moyeu ; moins de 9 000 triangles", _test_roues_de_pres],
 		["Pleins phares : touche libre, la nuit seulement, éteints au jour et en descendant ; la voiture de devant reste lisible", _test_pleins_phares],
 	]
 
@@ -914,3 +915,46 @@ func _test_pleins_phares() -> Array:
 	Partie.minute = minute
 	jeu.descendre()
 	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
+
+
+## La dimension dessinée sur le flanc est lue par pneu.gdshader dans la couleur des sommets ; une face à l'envers serait invisible.
+func _test_roues_de_pres() -> Array:
+	var fautes: Array[String] = []
+	var pire := 0
+	var vues := {}
+	for v: Dictionary in Catalogues.voitures():
+		for avant: bool in [true, false]:
+			var texte := str(v.get("tyre", "205/55 R16") if avant else v.get("tyreR", v.get("tyre", "205/55 R16")))
+			var style := RouesVoiture.style_jante(v)
+			var r := RouesVoiture.roue(FormeCaisse.pneu(texte), style, 5)
+			var c: Color = (r.pneu as GeoVoiture).c[0]
+			var ecrit := "%d/%d R%d" % [c.r8 + 100, c.g8, roundi(c.b8 / 10.0)]
+			if ecrit != texte.replace("ZR", "R") or c.a > 0.75:
+				fautes.append("%s : %s au lieu de %s" % [v.id, ecrit, texte])
+			pire = maxi(pire, (r.pneu as GeoVoiture).nb_triangles() + (r.jante as GeoVoiture).nb_triangles())
+			if vues.has(style):
+				continue
+			# de face, à l'axe puis dans la jante vers le dehors : la première face rencontrée regarde bien l'œil
+			var g: GeoVoiture = r.jante
+			var faces := PackedVector3Array()
+			for k in g.i:
+				faces.append(g.p[k])
+			var tm := TriangleMesh.new()
+			tm.create_from_faces(faces)
+			var R: float = FormeCaisse.pneu(texte).rimR
+			var moyeu := tm.intersect_ray(Vector3(1, 0.004, 0.003), Vector3.LEFT)
+			var dedans := 0
+			for k in 24:
+				var d := Vector3(0, cos(k * 0.2618), sin(k * 0.2618))
+				var t := tm.intersect_ray(Vector3(-float(r.rw) * 0.3, 0, 0) + d * R * 0.8, d)
+				# create_from_faces compte les faces dans le sens du moteur : la normale de GeoVoiture est l'opposée
+				if not t.is_empty() and _normale(g, t.face_index).dot(d) < 0.0:
+					dedans += 1
+			vues[style] = [not moyeu.is_empty() and _normale(g, moyeu.face_index).x > 0.0, dedans]
+			if not vues[style][0] or dedans < 22:
+				fautes.append("jante %s : moyeu %s, dedans %d sur 24" % [style, vues[style][0], dedans])
+	return [fautes.is_empty() and pire < 9000, "66 modèles, %d dessins de jante, %d triangles au plus par roue ; %s" % [vues.size(), pire, "aucune faute" if fautes.is_empty() else " | ".join(fautes.slice(0, 10))]]
+
+
+func _normale(g: GeoVoiture, f: int) -> Vector3:
+	return (g.n[g.i[f * 3]] + g.n[g.i[f * 3 + 1]] + g.n[g.i[f * 3 + 2]]).normalized()
