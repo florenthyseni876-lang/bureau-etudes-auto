@@ -8,6 +8,9 @@ extends "res://tests/bilan_patron.gd"
 ## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `magasin` : hypothèse, le patron va chercher les pièces au lieu d'attendre l'express ; `loin` : achète aussi un troisième et un quatrième garage, en cumul compris ; `un_garage` : n'en achète pas d'autre ; `seul`, `un` : patron sans salarié, avec un seul ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
 ## `fonde` : va jusqu'à sa marque. L'employé diplômé entre au Centre technique et y fait sa mission chaque jour (la voiture de base la plus proche,
 ## puis les conseils du jeu) ; dès que les conditions sont réunies, chacun fonde, et la partie s'arrête.
+## Hypothèses (rien de tout cela n'est dans le jeu) : `delai`, le temps promis court depuis la prise en charge ; `etoile`, une bonne note compte double
+## pour les étoiles du garage ; `prix`, le patron monte son taux horaire de 10 % après une semaine où des clients sont repartis, le baisse sinon ;
+## `soigneux`, un petit défaut sur dix voitures au lieu d'une sur quatre.
 ## de l'expérience). Une ligne JOUR par jour : ce qui est nouveau, l'objectif affiché, l'argent, ce qu'il pourrait acheter, les pertes.
 
 var parcours := "employe"
@@ -198,14 +201,22 @@ func _evenement(nom: String, d: Dictionary) -> void:
 			neuf.append("DIPLÔME " + str(d.id))
 		"atelier:voiture_rendue":
 			rendues += 1
+			_etoile(d)
 			if d.get("depot", false):
 				depots_faits += 1
 			notes[int(d.note)] = int(notes.get(int(d.note), 0)) + 1
 			_une_fois("travail", str(d.symptome) if d.get("symptome") != null else ", ".join((d.travaux as Array).map(func(i: Variant) -> String: return str(i))))
 		"atelier:voiture_equipe":
 			equipe_rendues += 1
+			_etoile(d)
 		"atelier:client_parti":
 			_perdu("client parti (%s)" % d.raison)
+
+
+func _etoile(d: Dictionary) -> void:
+	var pa := (jeu.get_meta("carriere") as Carriere).patron
+	if "etoile" in OS.get_cmdline_user_args() and int(d.get("note", 0)) >= 4 and pa.mine(str(d.get("zone", ""))):
+		pa._aj_rep(str(d.zone), 0.2)
 
 
 func _une_fois(genre: String, quoi: String) -> void:
@@ -402,6 +413,10 @@ func _gerer(car: Carriere, z: String) -> void:
 	var eq := car.employes
 	var pa := car.patron
 	pa.suivre_courantes(z, 1, 3)
+	if "prix" in OS.get_cmdline_user_args() and Partie.jour % 7 == 2:
+		var partis := int(pertes.get("trop d'attente à l'accueil", 0))
+		pa.fixer_prix(z, pa.taux(z) * (1.1 if partis - _partis_avant >= 3 else 0.95), null)
+		_partis_avant = partis
 	if float(s.compte) < 150.0 and Partie.argent > 700.0:
 		car.apporter(z, 500.0)
 		_perdu("compte renfloué de 500 €")
@@ -445,6 +460,8 @@ func _gerer(car: Carriere, z: String) -> void:
 				car.apporter(g_, ceilf(Immobilier.par_jour(Immobilier.bien(g_)) * 7.0) + 1500.0)      # ce que le jeu conseille : une semaine, et de quoi recruter
 				neuf.append("ACHAT %s à crédit" % g_)
 
+
+var _partis_avant := 0
 
 func _valeur(cv: Dictionary) -> float:
 	var t := 0.0
@@ -502,11 +519,13 @@ func _travailler(depots: bool) -> float:
 				else:
 					_perdu("bloqué : " + r.left(70))
 				continue
+			if "delai" in OS.get_cmdline_user_args() and not o.has("depot"):
+				o.promis = float(o.promis) + maxf(0.0, a.t_ouvert() - float(o.ot0))
 			var bareme := 0.0
 			for id: String in o.done:
 				bareme += float(Catalogues.piece(id).mo)
 			Partie.minute = m0
-			if hasard.randf() < 0.25:
+			if hasard.randf() < (0.1 if "soigneux" in OS.get_cmdline_user_args() else 0.25):
 				o.nm = float(o.get("nm", 0.0)) + 1.0
 			if a.t_ouvert() > float(o.promis) + 30.0 and not depots:
 				retards += 1

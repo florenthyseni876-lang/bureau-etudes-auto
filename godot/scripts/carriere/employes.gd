@@ -652,7 +652,7 @@ func _clients(zid: String) -> void:
 	var garage: GarageAtelier = _a().garages.get(zid)
 	if garage == null:
 		return
-	if joueur_gene(zid):
+	if joueur_gene(zid) or _a().pont_se_libere(zid):
 		return                               # `next` ne bouge pas : le client passe dès que la place est libre, même après une sauvegarde
 	var lim := limite(zid)
 	var rec := l.any(func(e: Dictionary) -> bool: return ReglesEmployes.poste(str(e.poste)).get("accueil", false) and e.etat != "absent")
