@@ -13,6 +13,7 @@ func tests() -> Array:
 		["Accueil : bavard sans bonjour, troisième joueur, essais de code en série", _test_accueil],
 		["Panneau « Jouer à deux » : ouvrir, code, annuler, saisies incomplètes", _test_panneau],
 		["À deux : la nuit ne passe que si les deux dorment", _test_sommeil],
+		["À deux : l'invité voit l'usine de la marque de l'hôte, ou le terrain nu ; la sienne revient quand il rentre", _test_siege],
 		["Steam (imité) : inviter, rejoindre, refuser, se quitter ; version inattendue de Steam", _test_steam],
 	]
 
@@ -540,3 +541,43 @@ func _test_steam() -> Array:
 				sig.disconnect(c.callable)
 	TransportSteam.impose = null
 	return [r.values().all(func(x: bool) -> bool: return x), "%s · écarts vus : %s" % [r, ecarts.size()]]
+
+
+func _test_siege() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	add_child(b)
+	var car := jeu.get_meta("carriere") as Carriere
+	var chez_lui := func(nom: String) -> Dictionary:
+		var d := {}
+		var patience := Partenaire.patience(8.0)
+		while patience.call():
+			d = await b.dire("siege")
+			if d.vue == nom:
+				break
+		return d
+	r.lance = await b.lancer()
+	# l'invité a sa marque : en visite chez un hôte qui n'en a pas, le terrain est nu
+	r.la_sienne = (await b.dire("siege", ["Ateliers Tom"])).vue == "Ateliers Tom"
+	r.unis = await _a_deux(b)
+	var d: Dictionary = await chez_lui.call("")
+	r.nu = d.vue == "" and d.chantier and "à vendre" in d.nom and car.immo.usine == null
+	# l'hôte fonde la sienne pendant la visite
+	Partie.argent = 90000.0
+	jeu.atelier.reputation = 85.0
+	car.c.emp = "ing"
+	car.c.grade = 1
+	r.fondee = car.fonder_marque("Automobiles Vallon")
+	d = await chez_lui.call("Automobiles Vallon")
+	r.vue = d.vue == "Automobiles Vallon" and not d.chantier and d.nom == "Siège d'Automobiles Vallon"
+	await b.dire("quitter_a_deux")
+	d = await b.dire("siege")
+	r.revenue = d.vue == "Ateliers Tom" and "Ateliers Tom" in d.nom
+	# déjà fondée avant qu'il revienne : annoncée à l'arrivée ; faillite : elle disparaît chez lui aussi
+	await _jusqua(func() -> bool: return not _s().a_deux())
+	r.encore = await _a_deux(b)
+	r.arrivee = (await chez_lui.call("Automobiles Vallon")).vue == "Automobiles Vallon"
+	car.clore_marque()
+	r.faillite = (await chez_lui.call("")).chantier
+	b.queue_free()
+	return _bilan(r)

@@ -250,7 +250,7 @@ essais de la voiture `EcranEssais.ouvrir(car)` (js/11, 17, 25, 26) sur le modèl
 et la piste en 3D `PisteBE` (cinq décors, quatre vues), son en direct `SonEssaiBE`,
 fatigue, casse et pannes provoquées communes au banc et à la piste : `EntrepriseBE.usure`,
 roues à part pour les faire tourner : `Voiture3dBE.creer(conception, true)`,
-modèles en vente exposés au quai de l'usine siège ; dessins `DessinVoitureBE` (profil 2D) et `GrapheBE` (courbes, barres). Accès : bureau d'études ou porte de l'usine siège, terrain industriel.
+modèles en vente exposés au quai de l'usine siège ; dessins `DessinVoitureBE` (profil 2D) et `GrapheBE` (courbes, barres). Accès : bureau d'études ou porte de l'usine siège, terrain industriel. Marque fondée sur le terrain : `SiegeMarque` (scripts/entreprise/siege_marque.gd) y pose l'usine à son nom, tenue à jour par `Immobilier._terrain` ; message `siege` à deux.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
 avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,
