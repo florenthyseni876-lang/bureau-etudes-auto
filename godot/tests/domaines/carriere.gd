@@ -16,6 +16,7 @@ var _refs_patron := {}
 
 func tests() -> Array:
 	return [
+		["Équipe sous les yeux du joueur : le pont redescend après une pièce du dessous ; pas de voiture sur un pont que la précédente n'a pas quitté", _test_pont_equipe],
 		["Ingénieur au Centre technique : son objectif est sa promotion, pas une place de mécanicien", _test_but_ingenieur],
 		["Postes, rémunération comparée et paie par voiture = web", _test_postes],
 		["Prêts : plafonds, totaux et mensualités = web", _test_prets],
@@ -1870,6 +1871,10 @@ func _test_equipe_suite() -> Array:
 	if prevu:
 		Partie.jour = int(gar[0].due)
 		Partie.minute = 9.0 * 60.0
+		for i in 60 * 20:                    # les deux voitures finies quittent leur pont
+			if not a.pont_se_libere(z):
+				break
+			await _images(1)
 		await _images(200)
 		car.gestion.retours()
 		revenu = gar[0].etat == "encours"
@@ -3562,3 +3567,43 @@ func _test_but_ingenieur() -> Array:
 	Partie.argent = 2000.0
 	var l := car.objectifs().map(func(x: Dictionary) -> String: return x.titre)
 	return [l[0] == "Devenir ingénieur confirmé" and not l.any(func(t: String) -> bool: return "embauché" in t), str(l)]
+
+
+func _test_pont_equipe() -> Array:
+	var r := {}
+	var a := jeu.atelier
+	var car := jeu.get_meta("carriere") as Carriere
+	car.c.coin = true
+	Partie.temps_fige = true
+	Partie.minute = 600.0
+	var g: GarageAtelier = a.garages["garage1"]
+	jeu.descendre()
+	jeu.pieton.placer(g.comptoir.global_position + Vector3(1.2, 0, 0), 0.0)
+	var equipe := {"niveaux": func(_c: String) -> int: return 5, "niv_max": 5, "pont": 0}
+	var o := a.client_equipe("garage1", {"tpl": "vidange"}, equipe)
+	var p := a.pont_equipe(o)
+	var v := a.voiture_de(o)
+	await _images(5)
+	# les mêmes effets que l'équipe (Employes._effet), joueur présent : rien d'instantané
+	car.employes._effet(o, {"k": "lift", "on": 1})
+	for i in 60 * 9:
+		await get_tree().physics_frame
+	r.leve = p.est_leve() and p.voiture == v
+	car.employes._effet(o, {"k": "part", "id": "huile"})
+	car.employes._effet(o, {"k": "lift", "on": 0})
+	for i in 60 * 9:
+		await get_tree().physics_frame
+	r.redescend = p.hauteur <= 0.001
+	# rendue : tant qu'elle n'a pas quitté le pont, personne d'autre ne s'y pose
+	a.rendre_equipe(o, "")
+	var tot := 99.0
+	var libere := -1
+	for i in 60 * 40:
+		await get_tree().physics_frame
+		if 0 in a.ponts_libres("garage1"):
+			tot = (v.global_position * Vector3(1, 0, 1)).distance_to(p.global_position) if is_instance_valid(v) else 99.0
+			libere = i
+			break
+	r.place = libere >= 0 and tot > 4.6
+	Partie.temps_fige = false
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; pont libre après %.1f s, la voiture à %.1f m" % [r, libere / 60.0, tot]]

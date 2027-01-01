@@ -650,7 +650,17 @@ func client_noir(noir: Dictionary, options: Dictionary) -> Dictionary:
 	return ordre
 
 
+## Plus un pont libre, mais une voiture finie est en train d'en quitter un : le suivant patiente quelques secondes.
+func pont_se_libere(zone: String) -> bool:
+	return garages.has(zone) and ponts_libres(zone).is_empty() and ordres.any(func(o: Dictionary) -> bool:
+		var v := voiture_de(o) if o.get("etat", "") == "depart" and str(o.zone) == zone else null
+		return v != null and (garages[zone] as GarageAtelier).ponts.any(func(p: PontElevateur) -> bool:
+			return (v.global_position * Vector3(1, 0, 1)).distance_to(p.global_position * Vector3(1, 0, 1)) < LONGUEUR_PONT))
+
+
 # ═══════════ Voitures de l'équipe d'un garage à soi (js/60 spawnFor, js/41 doneStaff) ═══════════
+
+const LONGUEUR_PONT := 4.8      ## m : deux voitures l'une derrière l'autre
 
 ## Ponts sans voiture d'un garage (indices).
 func ponts_libres(zone: String) -> Array:
@@ -662,10 +672,12 @@ func ponts_libres(zone: String) -> Array:
 		var p := g.ponts[i]
 		var prise := false
 		for o: Dictionary in ordres:
-			if o.get("etat", "") == "depart" or str(o.zone) != zone:
+			if str(o.zone) != zone:
 				continue
 			var v := voiture_de(o)
-			if v and (p.voiture == v or (v.global_position * Vector3(1, 0, 1)).distance_to(p.global_position * Vector3(1, 0, 1)) < 2.6):
+			# celle qui repart garde sa place tant qu'elle n'a pas dégagé : une autre, posée dessus, la poussait
+			var pres := LONGUEUR_PONT if o.get("etat", "") == "depart" else 2.6
+			if v and (p.voiture == v or (v.global_position * Vector3(1, 0, 1)).distance_to(p.global_position * Vector3(1, 0, 1)) < pres):
 				prise = true
 		if not prise and p.voiture_en_place() == null:
 			l.append(i)
@@ -1323,6 +1335,8 @@ func _raison_baisser(p: PontElevateur) -> String:
 		var v := voiture_de(o)
 		if v == null or p.voiture != v:
 			continue
+		if o.has("staff"):
+			return ""                    # l'équipe suit son plan : ses pièces marquées déposées (`rem`) sont déjà remplacées
 		if int(o.st.av) == 1 or int(o.st.ar) == 1:
 			return "Remontez d'abord les roues."
 		for id: String in o.rem:
