@@ -857,7 +857,8 @@ func _test_scenario_43() -> Array:
 	# 2. ordinateur : l'employeur paie, livraison demain à 9 h
 	var argent0 := Partie.argent
 	p = PanneauxAtelier.ordinateur(a, z, {"embrayage": 1}, "next")
-	var commande := p.appuyer("Commander")
+	var sans_choix := not p.boutons().any(func(b: Button) -> bool: return b.text == "Express")      # jamais un bouton qui ne servira pas
+	var commande := p.appuyer("Commander") and sans_choix
 	Interface.fermer_tout()
 	var cmds := a.stock.commandes(z)
 	var emp_ok: bool = commande and cmds.size() == 1 and int(cmds[0].items.embrayage) == 1 and float(cmds[0].cout) == 0.0 \
@@ -869,7 +870,10 @@ func _test_scenario_43() -> Array:
 	a.fournisseur_employeur = func() -> Dictionary: return _emploi("patron")
 	Partie.argent = 5000.0
 	var r := a.commander(z, {"huile": 2}, "express")
-	var patron_ok: bool = r.ok and r.ord.mode == "express" and float(r.ord.cout) > 18.0 and _egal(5000.0 - Partie.argent, float(r.ord.cout))
+	p = PanneauxAtelier.ordinateur(a, z, {"embrayage": 1}, "next")
+	var choix := p.boutons().any(func(b: Button) -> bool: return b.text == "Express" and not b.disabled)
+	Interface.fermer_tout()
+	var patron_ok: bool = choix and r.ok and r.ord.mode == "express" and float(r.ord.cout) > 18.0 and _egal(5000.0 - Partie.argent, float(r.ord.cout))
 	# 4. ce qu'on achète au magasin se range au stock
 	var fa := a.stock.qte(z, "filtre_air")
 	a.inventaire.ajouter({"k": "neuve", "id": "filtre_air", "src": "achat", "paye": 18.0})
