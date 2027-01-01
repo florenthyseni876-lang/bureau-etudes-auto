@@ -49,7 +49,10 @@ var aiguille_regime: Node3D
 var feux_stop: MeshInstance3D        ## la caisse (ses feux arrière ont un matériau propre à la voiture)
 var feux_avant: MeshInstance3D
 var capot: Node3D
-var phares: Array[SpotLight3D] = []
+const COUCHE_VOITURES := 2       ## couche d'affichage de tout ce qui est voiture : les phares du joueur la traitent à part
+const TOUTES_COUCHES := 0xFFFFF
+const ECLAIRAGE_VOITURES := 0.95
+var phares: Array[SpotLight3D] = []      ## les deux projecteurs, puis la lumière réservée aux voitures
 var interieur: Node3D
 var suspendu: Node3D
 var caisse: MeshInstance3D
@@ -95,6 +98,10 @@ func _enter_tree() -> void:
 	accorder_portee()
 
 
+## Au-delà (m), une voiture fait moins de 6 pixels et une roue moins de 2 : plus dessinées. Vues de l'autoroute, les six voitures garées du
+## centre-ville coûtaient 60 appels de rendu.
+const FIN_VOITURE := 450.0
+const FIN_ROUES := 250.0
 ## Jusqu'où va le corps simple ; au-delà, un corps plus léger encore (TresLoin).
 static func _portee_simple(portee: float) -> float:
 	return minf(PORTEE_SIMPLE, portee * 2.0)
@@ -166,12 +173,25 @@ func construire_modele(p_modele_id: String, p_couleur: Color, p_fiche: Dictionar
 		var t2 := Time.get_ticks_usec()
 		etapes[e[0]] = (t2 - t) / 1000.0
 		t = t2
+	sur_la_couche(self)
 	detail_construction = etapes
 	temps_construction_ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 
-func _instance(parent: Node3D, mesh: Mesh, nom: String, fin: float = 0.0, debut: float = 0.0) -> MeshInstance3D:
+## Maillage d'une voiture, sur la couche d'éclairage des voitures (voir les projecteurs).
+static func maille() -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
+	mi.layers = COUCHE_VOITURES
+	return mi
+
+
+static func sur_la_couche(n: Node) -> void:
+	for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+		g.layers = COUCHE_VOITURES
+
+
+func _instance(parent: Node3D, mesh: Mesh, nom: String, fin: float = 0.0, debut: float = 0.0) -> MeshInstance3D:
+	var mi := maille()
 	mi.name = nom
 	mi.mesh = mesh
 	mi.visibility_range_end = fin
@@ -197,11 +217,11 @@ func _caisse(corps: Node3D) -> void:
 	caisse.set_instance_shader_parameter(&"portee", _portee)      # les vitres s'assombrissent avant de passer au corps simple
 	var loin := _instance(corps, modele.lointain, "Lointain", _portee_simple(portee_detail), portee_detail)
 	loin.set_surface_override_material(0, mat_caisse)
-	var tres_loin := _instance(corps, modele.tres_loin, "TresLoin", 0.0, _portee_simple(portee_detail))
+	var tres_loin := _instance(corps, modele.tres_loin, "TresLoin", FIN_VOITURE, _portee_simple(portee_detail))
 	tres_loin.set_surface_override_material(0, mat_caisse)
 	# projecteurs (allumés la nuit) aux deux optiques
 	var p: Vector3 = modele.phare
-	for sg: float in [1.0, -1.0]:
+	for sg: float in [1.0, -1.0, 0.0]:
 		var sp := SpotLight3D.new()
 		sp.position = Vector3(sg * absf(p.x), p.y, p.z + 0.05)
 		sp.rotation_degrees = Vector3(-3.0, 180, 0)   # le projecteur éclaire vers son −Z : on le retourne vers l'avant
@@ -211,6 +231,13 @@ func _caisse(corps: Node3D) -> void:
 		sp.spot_angle = 30.0
 		sp.spot_angle_attenuation = 0.7
 		sp.light_energy = 22.0
+		# de quoi lire la route à 60 m brûlerait en blanc la voiture qui précède : les voitures ont leur propre lumière, douce et presque
+		# constante avec la distance, qui laisse voir leur couleur et leurs feux
+		sp.light_cull_mask = TOUTES_COUCHES & ~COUCHE_VOITURES
+		if sg == 0.0:
+			sp.light_cull_mask = COUCHE_VOITURES
+			sp.spot_attenuation = 0.2
+			sp.light_energy = ECLAIRAGE_VOITURES
 		sp.light_color = Color(1.0, 0.96, 0.86)
 		sp.shadow_enabled = false
 		sp.visible = false
@@ -697,7 +724,7 @@ func _roues() -> void:
 		cote.rotation.y = 0.0 if gauche else PI   # la face de la jante regarde vers l'extérieur
 		tourne.add_child(cote)
 		_instance(cote, r.roue, "Roue", portee_detail)
-		var loin := _instance(cote, r.loin, "RoueLointaine", 0.0, portee_detail)
+		var loin := _instance(cote, r.loin, "RoueLointaine", FIN_ROUES, portee_detail)
 		loin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var frein := Node3D.new()
 		frein.name = "Frein"

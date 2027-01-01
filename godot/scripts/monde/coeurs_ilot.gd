@@ -8,15 +8,18 @@ extends Node3D
 ## tout cela ne compte dans la rue d'à côté. Voitures garées : celles des régions (DecorRegion, GareesRegions), posées quand on approche.
 ## Les emprises sont réservées avant le mobilier : ni arbre ni herbe folle dessus.
 
-const PORTEE: Array[float] = [110.0, 170.0, 210.0, 260.0]        ## m du bord de l'îlot, par qualité
+## m du bord de l'îlot, par qualité. Courte : d'une rue plus loin, les façades le cachent et il se paierait pour rien.
+const PORTEE: Array[float] = [50.0, 65.0, 80.0, 130.0]
 const SENTIER := Color(0.2, 0.15, 0.085, 0.45)
 const TERRE := Color(0.105, 0.066, 0.04, 0.0)
 const SABLE := Color(0.43, 0.35, 0.235, 0.0)
 const ENROBE := Color(0.12, 0.12, 0.125, 1.0)
 const BLANC := Color(0.62, 0.62, 0.59, 0.0)
-const APPROCHE := 150.0          ## m
+const APPROCHE := 45.0           ## m
+const PORTEE_GAREES := 130.0     ## m
 const LARGEUR_PLACE := 2.5
 const LONGUEUR_PLACE := 5.0
+const PORTILLON := 0.65          ## demi-largeur : on entre à pied dans la cour de l'école, jamais en voiture
 
 ## Rectangles : [x, z, largeur, profondeur]. `parkings` : [rectangle, places prises au nord, au sud (rangs), entrée au nord (x de, à)] ; `allees` et `sentiers` :
 ## lignes brisées.
@@ -37,9 +40,45 @@ const ILOTS: Array[Dictionary] = [
 		"arbres": [[52.5, 34.5], [57.0, 36.5], [54.0, 45.5], [66.0, 34.0], [69.5, 41.0], [116.5, 57.0], [101.5, 90.0], [105.0, 85.5], [107.0, 97.0], [116.5, 88.0], [120.5, 84.5], [71.0, 97.0], [73.5, 100.5], [83.0, 81.0]],
 		"haies": [[Vector2(61.0, 43.6), Vector2(82.5, 43.6)], [Vector2(90.5, 43.6), Vector2(112.0, 43.6)], [Vector2(61.0, 62.0), Vector2(77.0, 62.0)], [Vector2(81.5, 62.0), Vector2(112.0, 62.0)]],
 	},
+	{
+		"nom": "Ecole",          # derrière le Garage du Coin : cour du centre de formation et terrain de sport
+		"allees": [[Vector2(-93.0, 10.6), Vector2(-93.0, 85.0)], [Vector2(-93.0, 85.0), Vector2(-30.0, 85.0)], [Vector2(-30.0, 85.0), Vector2(-30.0, 54.0)], [Vector2(-30.0, 54.0), Vector2(-10.6, 54.0)], [Vector2(-70.0, 85.0), Vector2(-70.0, 91.0)]],
+		"sentiers": [[Vector2(-93.0, 38.0), Vector2(-88.0, 42.0), Vector2(-76.0, 43.5), Vector2(-62.0, 47.0), Vector2(-54.0, 56.0), Vector2(-46.0, 70.0), Vector2(-36.0, 79.0), Vector2(-30.0, 82.0)], [Vector2(-93.0, 85.0), Vector2(-101.0, 93.0), Vector2(-107.0, 104.0), Vector2(-112.0, 127.0)]],
+		"pieces": [["stade", [-88.0, 50.0, 34.0, 28.0]], ["cour", [-87.0, 91.0, 34.0, 20.5]], ["preau", [-84.0, 104.0, 14.0, 5.0]], ["velos", [-61.0, 93.0, 7.0, 2.0]], ["gradins", [-80.0, 79.5, 16.0, 2.4]]],
+		"basket": [[-119.0, 52.0, 15.0, 14.0]],
+		"gens": [["recreation", -80.0, 97.0, 0.4], ["recreation", -79.0, 97.7, -2.6], ["recreation", -72.5, 94.5, 1.2], ["recreation", -66.0, 97.5, 3.0], ["recreation", -64.8, 98.0, -1.3], ["recreation", -60.0, 103.5, -0.6], ["recreation", -76.0, 103.0, 2.2], ["recreation", -68.5, 103.2, -2.0]],
+		"bancs": [[-95.2, 48.0, 1.5708], [-95.2, 72.0, 1.5708], [-32.2, 66.0, 1.5708], [-48.0, 87.0, 3.1416], [-104.0, 87.0, 3.1416]],
+		"arbres": [[-100.0, 42.0], [-103.5, 45.5], [-99.0, 57.0], [-112.0, 76.0], [-116.0, 80.0], [-109.0, 81.0], [-43.0, 60.0], [-40.0, 64.5], [-26.0, 74.0], [-43.0, 95.0], [-39.5, 100.0], [-104.0, 111.0], [-99.0, 115.0]],
+		"haies": [[Vector2(-88.0, 89.0), Vector2(-71.5, 89.0)], [Vector2(-68.5, 89.0), Vector2(-52.0, 89.0)]],
+	},
+	{
+		"nom": "Artisans",       # derrière l'Atelier Ventoux
+		"enrobe": [[-105.0, -56.0, 6.5, 46.0], [-120.0, -84.0, 62.0, 28.0]],
+		"pieces": [["travail", [-120.0, -84.0, 62.0, 28.0]], ["hangar", [-119.0, -98.0, 17.0, 11.0], Color("8d9aa3"), 3], ["hangar", [-99.0, -97.0, 14.0, 10.0], Color("b59a78"), 2], ["hangar", [-82.0, -99.0, 20.0, 12.0], Color("7f8f7a"), 3],
+			["cases", [-57.0, -83.0, 5.0, 16.0]], ["palettes", [-117.0, -61.0, 9.0, 4.0]], ["conteneur", [-76.0, -61.0, 6.2, 2.5], Color("2f5f86")], ["conteneur", [-69.0, -61.0, 6.2, 2.5], Color("9a4a2c")], ["futs", [-92.0, -60.0, 5.0, 2.4]]],
+		"gens": [["artisan", -103.4, -84.0, 3.1], ["artisan", -93.2, -78.0, -1.3], ["artisan", -72.0, -76.6, 2.9], ["artisan", -71.1, -75.9, -2.5], ["artisan", -88.6, -79.6, 1.3], ["artisan", -112.6, -84.6, 0.2], ["artisan", -66.4, -84.6, -2.9], ["artisan", -74.0, -60.4, 0.4]],
+		"garees": [[-111.0, -80.5, 0.02], [-107.8, -80.4, 3.13], [-94.5, -79.8, 0.0], [-72.0, -80.2, 3.16], [-68.6, -80.4, 0.03], [-83.0, -62.5, 1.58]],
+		"bennes": [[-100.5, -83.0]],
+		"sentiers": [[Vector2(-58.0, -58.0), Vector2(-52.0, -54.0), Vector2(-48.0, -44.0), Vector2(-49.0, -34.0), Vector2(-45.0, -24.0)]],
+		"arbres": [[-123.5, -50.0], [-119.0, -46.0], [-114.0, -50.5], [-52.0, -47.0], [-55.0, -40.0], [-31.0, -50.0], [-35.0, -55.0], [-28.0, -44.0], [-100.0, -107.0], [-93.0, -112.0], [-86.0, -108.0], [-118.0, -109.0]],
+		"haies": [[Vector2(-121.5, -84.0), Vector2(-121.5, -56.5)], [Vector2(-96.5, -54.5), Vector2(-60.0, -54.5)]],
+	},
+	{
+		"nom": "Jardin",         # derrière Maison Aurèle
+		"allees": [[Vector2(90.0, -10.6), Vector2(90.0, -84.0)], [Vector2(22.0, -84.0), Vector2(66.0, -84.0)], [Vector2(82.0, -84.0), Vector2(122.0, -84.0)], [Vector2(74.0, -92.0), Vector2(74.0, -124.0)], [Vector2(74.0, -76.0), Vector2(74.0, -50.0)], [Vector2(74.0, -50.0), Vector2(90.0, -50.0)],
+			[Vector2(82.0, -84.0), Vector2(79.7, -78.3), Vector2(74.0, -76.0), Vector2(68.3, -78.3), Vector2(66.0, -84.0), Vector2(68.3, -89.7), Vector2(74.0, -92.0), Vector2(79.7, -89.7), Vector2(82.0, -84.0)]],
+		"sentiers": [[Vector2(48.0, -83.0), Vector2(44.0, -74.0), Vector2(35.0, -66.0), Vector2(27.0, -58.0), Vector2(21.0, -51.0)], [Vector2(100.0, -85.0), Vector2(104.0, -95.0), Vector2(112.0, -103.0), Vector2(120.0, -114.0), Vector2(125.0, -126.0)]],
+		"pieces": [["bassin", [70.0, -88.0, 8.0, 8.0]], ["kiosque", [46.0, -110.0, 8.0, 8.0]], ["jeux", [96.0, -74.0, 20.0, 14.0]],
+			["parterre", [60.0, -79.5, 5.0, 3.0]], ["parterre", [60.0, -91.5, 5.0, 3.0]], ["parterre", [83.5, -91.5, 5.0, 3.0]], ["parterre", [78.0, -100.0, 3.0, 6.0]], ["parterre", [67.0, -100.0, 3.0, 6.0]]],
+		"gens": [["promenade", 91.2, -60.0, 2.9], ["promenade", 92.0, -60.8, -0.9], ["promenade", 74.6, -98.0, 0.3], ["promenade", 79.5, -73.8, -2.2], ["promenade", 97.5, -60.4, 0.2], ["promenade", 47.5, -84.6, 1.4], ["promenade", 48.3, -84.0, -2.3], ["promenade", 112.5, -61.2, 3.0], ["promenade", 84.6, -98.5, -1.0]],
+		"bancs": [[63.0, -86.2, 0.0], [85.5, -81.8, 3.1416], [71.8, -70.0, 1.5708], [76.2, -110.0, -1.5708], [94.0, -67.0, 1.5708], [40.0, -86.2, 0.0]],
+		"arbres": [[34.0, -100.0], [30.0, -95.0], [37.0, -95.5], [58.0, -118.0], [62.5, -114.0], [88.0, -112.0], [92.0, -106.0], [96.5, -112.5], [112.0, -92.0], [118.0, -95.0], [52.0, -64.0], [57.0, -59.0], [50.0, -57.0]],
+		"haies": [[Vector2(95.0, -75.5), Vector2(117.0, -75.5)], [Vector2(76.0, -58.0), Vector2(87.5, -58.0)], [Vector2(24.0, -81.5), Vector2(46.0, -81.5)], [Vector2(52.0, -81.5), Vector2(58.0, -81.5)]],
+	},
 ]
 
 var ville: Ville
+var places: Array[Dictionary] = []      ## où s'asseoir, travailler ou s'arrêter (Trottoir) : Mobilier les ajoute à celles de la rue
 var _qualite := 2
 var _plantes: Array = []              ## de l'îlot en cours : [genre, position, angle ou taille, teinte]
 var _matiere_plantes: ShaderMaterial
@@ -57,6 +96,8 @@ static func emprises() -> Array[Rect2]:
 				l.append(_rect(r))
 		for p: Array in o.get("parkings", []):
 			l.append(_rect(p[0]))
+		for p: Array in o.get("pieces", []):
+			l.append(_rect(p[1]))
 		for a: Array in o.get("allees", []):
 			for i in a.size() - 1:
 				l.append(Rect2(a[i], Vector2.ZERO).expand(a[i + 1]).grow(0.9))
@@ -94,11 +135,11 @@ func construire() -> void:
 
 func regler_qualite(q: int) -> void:
 	_qualite = q
-	_matiere_plantes.set_shader_parameter("portee", PORTEE[clampi(q, 0, 3)] * 0.6)
+	_matiere_plantes.set_shader_parameter("portee", PORTEE[clampi(q, 0, 3)])
 	for i in _par_ilot:
 		var cote := (i.boite as Rect2).size.length() * 0.5
 		for n: GeometryInstance3D in i.dessins:
-			n.visibility_range_end = PORTEE[clampi(q, 0, 3)] * (0.6 if n is MultiMeshInstance3D else 1.0) + cote
+			n.visibility_range_end = PORTEE[clampi(q, 0, 3)] + cote
 		if i.decor:
 			(i.decor.racine as Node3D).visible = q > 0
 
@@ -117,8 +158,17 @@ func _process(_delta: float) -> void:
 			i.decor = d
 			for g: Array in i.garees:
 				d.voiture_garee(g[0], g[1], g[2])
-			d.poser_garees_seules()
+			_garer(d, racine)
 			return
+
+
+func _garer(d: DecorRegion, racine: Node3D) -> void:
+	await d.poser_garees_seules()
+	if not is_instance_valid(racine):
+		return
+	for n in racine.get_children():
+		if n is GeometryInstance3D:
+			(n as GeometryInstance3D).visibility_range_end = minf((n as GeometryInstance3D).visibility_range_end, PORTEE_GAREES)
 
 
 func _ilot(o: Dictionary) -> void:
@@ -145,16 +195,22 @@ func _ilot(o: Dictionary) -> void:
 		_basket(sols, fixe, _rect(r))
 	for r: Array in o.get("boules", []):
 		_boules(sols, fixe, _rect(r))
+	for p: Array in o.get("pieces", []):
+		_piece(sols, fixe, String(p[0]), _rect(p[1]), p.slice(2))
+	for g: Array in o.get("garees", []):
+		_garees.append(g)
 	for e: Array in o.get("etendoirs", []):
 		_etendoir(fixe, Vector2(e[0], e[1]))
 	for b: Array in o.get("bennes", []):
 		_bennes(sols, fixe, Vector2(b[0], b[1]))
 	for h: Array in o.get("haies", []):
 		_haie(h[0], h[1])
-	var rien: Array[Dictionary] = []          # bancs de décor : personne ne vient s'y asseoir
-	var t := Trottoir.new(fixe, rien, func(p: Vector3, taille: Vector3, ry: float) -> void: Outils3D.mur(_murs, taille, p, ry), func(_x: float, _z: float, _r: float) -> bool: return true, 0.0)
+	# bancs et endroits où s'arrêter : les gens de la rue y viennent (Habitues), toujours aussi nombreux en tout
+	var t := Trottoir.new(fixe, places, func(p: Vector3, taille: Vector3, ry: float) -> void: Outils3D.mur(_murs, taille, p, ry), func(_x: float, _z: float, _r: float) -> bool: return true, 0.0)
 	for b: Array in o.get("bancs", []):
 		t.banc(Vector2(b[0], b[1]), b[2], false)
+	for g: Array in o.get("gens", []):
+		t.ajouter_place(Vector3(g[1], 0.0, g[2]), g[3], g[0], 0.0)
 	Outils3D.fusionner(fixe)
 	var boite := Rect2()
 	for r in emprises_de(o):
@@ -178,6 +234,8 @@ static func emprises_de(o: Dictionary) -> Array[Rect2]:
 			l.append(_rect(r))
 	for p: Array in o.get("parkings", []):
 		l.append(_rect(p[0]))
+	for p: Array in o.get("pieces", []):
+		l.append(_rect(p[1]))
 	return l
 
 
@@ -289,9 +347,12 @@ func _basket(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
 	var z := j.position.y - 0.3
 	_boite(fixe, cx, 0.0, z, 0.14, 3.3, 0.14, gris, 0.5)
 	_boite(fixe, cx, 3.2, z + 0.45, 0.1, 0.1, 0.9, gris, 0.5)
-	_boite(fixe, cx, 2.9, z + 0.92, 1.8, 1.05, 0.04, Color(0.9, 0.9, 0.88), 0.4)
-	for q: Array in [[0.0, 3.05, 0.62, 0.05], [0.0, 3.47, 0.62, 0.05], [-0.29, 3.05, 0.05, 0.46], [0.29, 3.05, 0.05, 0.46]]:
-		_boite(fixe, cx + q[0], q[1], z + 0.945, q[2], q[3], 0.02, Color("c23a1c"), 0.5)
+	# panneau blanc cerné de rouge, poteau gainé : il se détache de loin sur les façades claires comme sur le ciel
+	_boite(fixe, cx, 2.78, z + 0.915, 2.04, 1.29, 0.03, Color("a82a18"), 0.5)
+	_boite(fixe, cx, 2.9, z + 0.92, 1.8, 1.05, 0.05, Color(0.95, 0.95, 0.93), 0.4)
+	_boite(fixe, cx, 0.0, z, 0.3, 1.9, 0.3, Color("1f4a86"), 0.8)
+	for q: Array in [[0.0, 3.05, 0.66, 0.08], [0.0, 3.46, 0.66, 0.08], [-0.29, 3.05, 0.08, 0.46], [0.29, 3.05, 0.08, 0.46]]:
+		_boite(fixe, cx + q[0], q[1], z + 0.95, q[2], q[3], 0.02, Color("c23a1c"), 0.5)
 	for i in 10:
 		var a := TAU * i / 10.0
 		var t := Outils3D.boite(fixe, Vector3(0.15, 0.03, 0.03), Vector3(cx + cos(a) * 0.23, 3.05, z + 1.2 + sin(a) * 0.23), Outils3D.materiau(Color("d9531e"), 0.5))
@@ -314,16 +375,16 @@ func _boules(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
 
 ## Étendoir : deux potences, trois fils, du linge.
 func _etendoir(fixe: Node3D, p: Vector2) -> void:
-	var gris := Color(0.55, 0.57, 0.6)
+	var gris := Color(0.16, 0.24, 0.2)          # poteaux vert sombre : lisibles devant l'herbe et les murs
 	for x: float in [0.0, 3.4]:
-		_boite(fixe, p.x + x, 0.0, p.y, 0.07, 1.85, 0.07, gris, 0.5)
-		_boite(fixe, p.x + x, 1.82, p.y, 0.06, 0.06, 1.2, gris, 0.5)
+		_boite(fixe, p.x + x, 0.0, p.y, 0.1, 1.85, 0.1, gris, 0.5)
+		_boite(fixe, p.x + x, 1.82, p.y, 0.08, 0.08, 1.2, gris, 0.5)
 		Outils3D.poteau(_murs, 0.06, 1.8, Vector3(p.x + x, 0.9, p.y))
-	var teintes: Array[Color] = [Color("e9e6dd"), Color("7fa6c9"), Color("c9695a"), Color("e4c569"), Color("8fae8b"), Color("cfd6dc")]
+	var teintes: Array[Color] = [Color("f6f4ee"), Color("2f6fb0"), Color("c23b30"), Color("f0b92e"), Color("f6f4ee"), Color("274a7a")]
 	var h := absi(hash(p))
 	for fil in 3:
 		var z := p.y + (fil - 1) * 0.5
-		_boite(fixe, p.x + 1.7, 1.86, z, 3.4, 0.012, 0.012, gris)
+		_boite(fixe, p.x + 1.7, 1.86, z, 3.4, 0.02, 0.02, gris)
 		var x := 0.35 + (h >> fil) % 5 * 0.12
 		while x < 2.7 and (h + fil) % 4 != 0:
 			h = absi(hash(h + fil))
@@ -350,6 +411,481 @@ func _haie(a: Vector2, b: Vector2) -> void:
 	var ton := Arbres.TEINTES[Arbres.Essence.BUISSON][1] as Color
 	for i in nb:
 		_plantes.append([0, a + (b - a).normalized() * (i + 0.5) * 1.5, atan2(-(b - a).y, (b - a).x), ton * (0.95 + 0.03 * (i % 4))])
+
+
+# ═══════════ Pièces des autres îlots ═══════════
+
+func _piece(sols: RouteMaillage, fixe: Node3D, nom: String, r: Rect2, o: Array) -> void:
+	match nom:
+		"stade":
+			_stade(sols, fixe, r)
+		"cour":
+			_cour(sols, fixe, r)
+		"preau":
+			_preau(fixe, r)
+		"velos":
+			_velos(fixe, r)
+		"gradins":
+			_gradins(fixe, r)
+		"hangar":
+			_hangar(sols, fixe, r, o[0], o[1])
+		"cases":
+			_cases(sols, fixe, r)
+		"palettes":
+			_palettes(fixe, r)
+		"conteneur":
+			_conteneur(fixe, r, o[0])
+		"futs":
+			_futs(fixe, r)
+		"bassin":
+			_bassin(fixe, r)
+		"kiosque":
+			_kiosque(sols, fixe, r)
+		"travail":
+			_cour_artisans(sols, fixe, r)
+		"jeux":
+			_jeux(sols, fixe, r)
+		"parterre":
+			_parterre(sols, fixe, r)
+
+
+func _trait(sols: RouteMaillage, r: Rect2, c: Color = BLANC, y: float = 0.028) -> void:
+	sols.dalle(r, y, c)
+
+
+## Contour d'un rectangle en lignes de `e` mètres.
+func _cadre(sols: RouteMaillage, r: Rect2, e: float, c: Color, y: float) -> void:
+	for q: Rect2 in [Rect2(r.position, Vector2(r.size.x, e)), Rect2(r.position.x, r.end.y - e, r.size.x, e), Rect2(r.position, Vector2(e, r.size.y)), Rect2(r.end.x - e, r.position.y, e, r.size.y)]:
+		_trait(sols, q, c, y)
+
+
+func _arc(sols: RouteMaillage, c: Vector2, rayon: float, a0: float, a1: float, nb: int, e: float, col: Color, y: float) -> void:
+	for i in nb:
+		var u := Vector2.from_angle(lerpf(a0, a1, float(i) / nb))
+		var v := Vector2.from_angle(lerpf(a0, a1, float(i + 1) / nb))
+		var p: Array[Vector3] = []
+		for q: Vector2 in [u * (rayon - e * 0.5), u * (rayon + e * 0.5), v * (rayon + e * 0.5), v * (rayon - e * 0.5)]:
+			p.append(Vector3(c.x + q.x, y, c.y + q.y))
+		sols._quad(p[0], p[1], p[2], p[3], col)
+
+
+## Petit terrain de football : lignes à la chaux sur l'herbe, deux buts.
+func _stade(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
+	var chaux := Color(0.5, 0.53, 0.46, 0.0)
+	_cadre(sols, r, 0.1, chaux, 0.015)
+	var c := r.get_center()
+	_trait(sols, Rect2(c.x - 0.05, r.position.y, 0.1, r.size.y), chaux, 0.015)
+	_arc(sols, c, 4.0, 0.0, TAU, 24, 0.1, chaux, 0.015)
+	for sd: float in [-1.0, 1.0]:
+		var x := c.x + sd * r.size.x * 0.5
+		_cadre(sols, Rect2(minf(x, x - sd * 6.0), c.y - 6.5, 6.0, 13.0), 0.1, chaux, 0.016)
+		var blanc := Color(0.88, 0.88, 0.86)
+		for z: float in [-2.5, 2.5]:
+			_boite(fixe, x, 0.0, c.y + z, 0.1, 2.0, 0.1, blanc, 0.5)
+			_boite(fixe, x + sd * 1.0, 0.0, c.y + z, 0.06, 1.2, 0.06, blanc, 0.5)
+			Outils3D.poteau(_murs, 0.06, 2.0, Vector3(x, 1.0, c.y + z))
+		_boite(fixe, x, 2.0, c.y, 0.1, 0.1, 5.1, blanc, 0.5)
+		_boite(fixe, x + sd * 1.0, 1.2, c.y, 0.05, 0.05, 5.1, blanc, 0.5)
+		# filet : quelques fils
+		for i in 9:
+			_boite(fixe, x + sd * 1.0, 0.0, c.y - 2.4 + i * 0.6, 0.012, 1.2, 0.012, Color(0.75, 0.76, 0.76))
+		for y: float in [0.3, 0.6, 0.9]:
+			_boite(fixe, x + sd * 1.0, y, c.y, 0.012, 0.012, 5.0, Color(0.75, 0.76, 0.76))
+
+
+## Cour d'école : enrobé, marelle, cercles et couloirs peints, grille verte ouverte au nord.
+func _cour(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
+	sols.dalle(r, 0.018, ENROBE)
+	var jaune := Color(0.62, 0.45, 0.06, 0.0)
+	var bleu := Color(0.07, 0.2, 0.42, 0.0)
+	var m := Vector2(r.position.x + 22.0, r.position.y + 4.0)
+	for i in 8:
+		var double := i in [3, 6]
+		for d: float in ([-0.35, 0.35] if double else [0.0]):
+			_cadre(sols, Rect2(m.x + d - 0.35, m.y + i * 0.72, 0.7, 0.7), 0.06, jaune if i % 2 else BLANC, 0.028)
+	_arc(sols, Vector2(r.position.x + 7.0, r.position.y + 6.0), 2.6, 0.0, TAU, 24, 0.1, bleu, 0.028)
+	_arc(sols, Vector2(r.position.x + 7.0, r.position.y + 6.0), 1.2, 0.0, TAU, 16, 0.1, jaune, 0.028)
+	for i in 4:
+		_trait(sols, Rect2(r.position.x + 13.0, r.position.y + 2.5 + i * 1.2, 7.0, 0.07))
+	var vert := Color("3f6b4a")
+	for cote: Array in [[r.position, Vector2(r.get_center().x - PORTILLON, r.position.y)], [Vector2(r.get_center().x + PORTILLON, r.position.y), Vector2(r.end.x, r.position.y)],
+			[r.position, Vector2(r.position.x, r.end.y - 0.5)], [Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y - 0.5)]]:
+		_grille(fixe, cote[0], cote[1], vert)
+
+
+## Grille à barreaux, 1,3 m.
+func _grille(fixe: Node3D, a: Vector2, b: Vector2, c: Color) -> void:
+	var l := a.distance_to(b)
+	var en_x := absf(b.x - a.x) > absf(b.y - a.y)
+	var m := (a + b) * 0.5
+	for y: float in [0.15, 1.2]:
+		_boite(fixe, m.x, y, m.y, l if en_x else 0.04, 0.05, 0.04 if en_x else l, c, 0.5)
+	var nb := maxi(1, ceili(l / 0.42))
+	for i in nb + 1:
+		var p := a.lerp(b, float(i) / nb)
+		var gros := i % 6 == 0
+		_boite(fixe, p.x, 0.0, p.y, 0.08 if gros else 0.025, 1.35 if gros else 1.22, 0.08 if gros else 0.025, c, 0.5)
+	Outils3D.mur(_murs, Vector3(l if en_x else 0.1, 1.3, 0.1 if en_x else l), Vector3(m.x, 0.65, m.y))
+
+
+func _preau(fixe: Node3D, r: Rect2) -> void:
+	var acier := Color("5c6a72")
+	for i in 4:
+		for z: float in [r.position.y + 0.3, r.end.y - 0.3]:
+			var x := lerpf(r.position.x + 0.4, r.end.x - 0.4, i / 3.0)
+			_boite(fixe, x, 0.0, z, 0.14, 2.9, 0.14, acier, 0.5)
+			Outils3D.poteau(_murs, 0.09, 2.9, Vector3(x, 1.45, z))
+	_boite(fixe, r.get_center().x, 2.9, r.get_center().y, r.size.x + 0.6, 0.18, r.size.y + 0.8, Color("a14a36"), 0.7)
+	_boite(fixe, r.get_center().x, 0.42, r.end.y - 0.5, r.size.x - 2.0, 0.07, 0.38, Color("8a6a45"))
+	for i in 5:
+		_boite(fixe, lerpf(r.position.x + 1.4, r.end.x - 1.4, i / 4.0), 0.0, r.end.y - 0.5, 0.08, 0.42, 0.32, acier, 0.5)
+
+
+## Arceaux et vélos rangés.
+func _velos(fixe: Node3D, r: Rect2) -> void:
+	var gris := Color(0.5, 0.52, 0.54)
+	for i in 6:
+		var x := r.position.x + 0.5 + i * 1.15
+		for z: float in [0.5, 1.3]:
+			_boite(fixe, x, 0.0, r.position.y + z, 0.05, 0.8, 0.05, gris, 0.4)
+		_boite(fixe, x, 0.78, r.position.y + 0.9, 0.05, 0.05, 0.85, gris, 0.4)
+		if i in [0, 2, 3, 5]:
+			var c: Color = [Color("2f6fb0"), Color("b03a2e"), Color("3a3d40"), Color("d9a62b")][i % 4]
+			for z: float in [0.42, 1.46]:
+				var roue := Outils3D.cylindre(fixe, 0.33, 0.035, Vector3(x + 0.22, 0.33, r.position.y + z), Outils3D.materiau(Color(0.09, 0.09, 0.1), 0.8), 12)
+				roue.rotation.z = PI * 0.5
+			_boite(fixe, x + 0.22, 0.55, r.position.y + 0.94, 0.04, 0.05, 0.8, c, 0.4)
+			_boite(fixe, x + 0.22, 0.4, r.position.y + 1.1, 0.04, 0.5, 0.04, c, 0.4)
+			_boite(fixe, x + 0.22, 0.88, r.position.y + 1.1, 0.1, 0.05, 0.24, Color(0.1, 0.1, 0.1))
+			_boite(fixe, x + 0.22, 0.95, r.position.y + 0.5, 0.45, 0.03, 0.03, Color(0.15, 0.15, 0.15))
+
+
+func _gradins(fixe: Node3D, r: Rect2) -> void:
+	for i in 3:
+		_boite(fixe, r.get_center().x, 0.36 + i * 0.36, r.position.y + 0.4 + i * 0.8, r.size.x, 0.08, 0.5, Color("8a6a45"))
+		for k in 6:
+			_boite(fixe, lerpf(r.position.x + 0.3, r.end.x - 0.3, k / 5.0), 0.0, r.position.y + 0.4 + i * 0.8, 0.1, 0.36 + i * 0.36, 0.4, Color(0.42, 0.44, 0.46), 0.5)
+	Outils3D.mur(_murs, Vector3(r.size.x, 1.1, r.size.y), Vector3(r.get_center().x, 0.55, r.get_center().y))
+
+
+## Petit atelier : murs vieillis, toit débordant, portes sectionnelles vers le sud, dalle devant.
+func _hangar(sols: RouteMaillage, fixe: Node3D, r: Rect2, teinte: Color, portes: int) -> void:
+	var c := r.get_center()
+	var haut := 4.6
+	Outils3D.boite(fixe, Vector3(r.size.x, haut, r.size.y), Vector3(c.x, haut * 0.5, c.y), Outils3D.mur_exterieur(teinte, haut, 0.7, 0.1))
+	_boite(fixe, c.x, haut, c.y, r.size.x + 0.5, 0.22, r.size.y + 0.6, Color("4a4d50"))
+	_boite(fixe, c.x, 0.0, c.y, r.size.x + 0.08, 0.35, r.size.y + 0.08, Color("77756f"))
+	Outils3D.mur(_murs, Vector3(r.size.x, haut, r.size.y), Vector3(c.x, haut * 0.5, c.y))
+	sols.dalle(Rect2(r.position.x, r.end.y, r.size.x, 3.2), 0.024, Color(0.33, 0.32, 0.3, 0.0))
+	for i in portes:
+		var x := r.position.x + r.size.x * (i + 0.5) / portes
+		var peinte := i == portes - 1
+		if peinte:
+			_boite(fixe, x, 0.05, r.end.y + 0.03, 1.0, 2.1, 0.06, Color("6b3b2a"))
+			_boite(fixe, x, 2.5, r.end.y + 0.5, 1.6, 0.08, 1.0, Color("4a4d50"))
+			continue
+		_boite(fixe, x, 0.05, r.end.y + 0.03, 3.4, 3.3, 0.06, Color("c9cccb"), 0.5)
+		for k in 6:
+			_boite(fixe, x, 0.55 + k * 0.55, r.end.y + 0.06, 3.4, 0.03, 0.03, Color("8f9493"), 0.5)
+		_boite(fixe, x, 3.4, r.end.y + 0.04, 3.7, 0.18, 0.1, Color("4a4d50"))
+	for i in 3:
+		_boite(fixe, r.end.x + 0.02, 2.8, lerpf(r.position.y + 2.0, r.end.y - 2.0, i / 2.0), 0.05, 0.8, 1.3, Color(0.16, 0.2, 0.26), 0.2)
+
+
+## Cases à matériaux : murets de béton, sable, gravier, terre.
+func _cases(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
+	sols.dalle(r, 0.02, Color(0.33, 0.32, 0.3, 0.0))
+	var beton := Color("a9a69e")
+	_boite(fixe, r.end.x, 0.0, r.get_center().y, 0.25, 1.6, r.size.y, beton)
+	Outils3D.mur(_murs, Vector3(0.3, 1.6, r.size.y), Vector3(r.end.x, 0.8, r.get_center().y))
+	for i in 4:
+		var z := r.position.y + i * r.size.y / 3.0
+		_boite(fixe, r.get_center().x, 0.0, z, r.size.x, 1.6, 0.25, beton)
+		Outils3D.mur(_murs, Vector3(r.size.x, 1.6, 0.25), Vector3(r.get_center().x, 0.8, z))
+		if i == 3:
+			break
+		var tas := CylinderMesh.new()
+		tas.top_radius = 0.25
+		tas.bottom_radius = 2.2
+		tas.height = 1.4
+		tas.radial_segments = 9
+		tas.rings = 1
+		var mi := MeshInstance3D.new()
+		mi.mesh = tas
+		mi.material_override = Outils3D.materiau([Color("cdb68a"), Color("8c8a86"), Color("6b4f38")][i], 0.95)
+		mi.position = Vector3(r.end.x - 2.3, 0.7, z + r.size.y / 6.0)
+		fixe.add_child(mi)
+
+
+func _palettes(fixe: Node3D, r: Rect2) -> void:
+	for i in 6:
+		var h := absi(hash(Vector2(r.position.x, i)))
+		var p := Vector2(r.position.x + 0.8 + (i % 3) * 2.6 + (h % 10) * 0.03, r.position.y + 0.8 + (i / 3) * 2.0)
+		var nb := 2 + h % 6
+		for k in nb:
+			_boite(fixe, p.x, k * 0.15, p.y, 1.2, 0.1, 1.0, Color("a98455") if k % 2 else Color("96744a"))
+		if h % 3 == 0:
+			_boite(fixe, p.x, nb * 0.15, p.y, 1.1, 0.8, 0.9, [Color("b9bcbe"), Color("a8593b"), Color("c7b58b")][h / 3 % 3])
+	Outils3D.mur(_murs, Vector3(r.size.x, 1.0, r.size.y), Vector3(r.get_center().x, 0.5, r.get_center().y))
+
+
+## Conteneur de chantier : cornières, tôle à ondes, portes à barres au bout est.
+func _conteneur(fixe: Node3D, r: Rect2, teinte: Color) -> void:
+	var c := r.get_center()
+	var fonce := teinte.darkened(0.28)
+	_boite(fixe, c.x, 0.12, c.y, r.size.x - 0.16, 2.32, r.size.y - 0.16, teinte.darkened(0.12), 0.6)
+	for x: float in [r.position.x + 0.08, r.end.x - 0.08]:
+		for z: float in [r.position.y + 0.08, r.end.y - 0.08]:
+			_boite(fixe, x, 0.0, z, 0.18, 2.55, 0.18, fonce, 0.6)
+	for y: float in [0.06, 2.38]:
+		for z: float in [r.position.y + 0.06, r.end.y - 0.06]:
+			_boite(fixe, c.x, y, z, r.size.x, 0.15, 0.14, fonce, 0.6)
+		for x: float in [r.position.x + 0.06, r.end.x - 0.06]:
+			_boite(fixe, x, y, c.y, 0.14, 0.15, r.size.y, fonce, 0.6)
+	var n := floori((r.size.x - 0.6) / 0.3)
+	for i in n:
+		for z: float in [r.position.y + 0.07, r.end.y - 0.07]:
+			_boite(fixe, r.position.x + 0.45 + i * 0.3, 0.22, z, 0.16, 2.12, 0.08, teinte.lightened(0.04 * (i % 2)), 0.6)
+	# deux vantaux, leurs barres et leurs poignées ; une coulure de rouille sous les gonds
+	for s: float in [-1.0, 1.0]:
+		_boite(fixe, r.end.x - 0.05, 0.22, c.y + s * 0.53, 0.06, 2.12, 1.0, teinte, 0.6)
+		for d: float in [0.22, 0.72]:
+			_boite(fixe, r.end.x + 0.01, 0.16, c.y + s * d, 0.05, 2.24, 0.05, Color("b9bdbf"), 0.4)
+			_boite(fixe, r.end.x + 0.03, 1.05, c.y + s * (d + 0.1), 0.04, 0.05, 0.3, Color("b9bdbf"), 0.4)
+		for y: float in [0.5, 1.2, 1.9]:
+			_boite(fixe, r.end.x - 0.01, y, c.y + s * 1.04, 0.05, 0.16, 0.08, Color("6f4028"), 0.9)
+	Outils3D.mur(_murs, Vector3(r.size.x, 2.5, r.size.y), Vector3(c.x, 1.25, c.y))
+
+
+## Cour de travail : joints, places tracées, zones hachurées devant les portes, taches, et le matériel de tous les jours.
+func _cour_artisans(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var joint := Color(0.055, 0.055, 0.058, 0.0)
+	var x := r.position.x + 7.75
+	while x < r.end.x - 2.0:
+		_trait(sols, Rect2(x, r.position.y, 0.05, r.size.y), joint, 0.021)
+		x += 7.75
+	for z: float in [r.position.y + 9.3, r.position.y + 18.6]:
+		_trait(sols, Rect2(r.position.x, z, r.size.x, 0.05), joint, 0.021)
+	# reprises d'enrobé et taches d'huile, sous les voitures et devant les portes
+	for q: Array in [[-112.0, -72.0, 5.5, 3.2], [-86.0, -68.5, 7.0, 2.4], [-70.0, -77.0, 3.4, 4.4]]:
+		_trait(sols, Rect2(q[0], q[1], q[2], q[3]), Color(0.085, 0.085, 0.09, RouteMaillage.SANS_VOIES), 0.022)
+	for q: Array in [[-111.0, -78.5, 0.7], [-107.5, -76.6, 0.45], [-94.6, -77.0, 0.8], [-71.4, -77.9, 0.65], [-83.6, -64.0, 0.5], [-99.0, -70.0, 1.0], [-90.5, -73.5, 0.55], [-64.0, -66.0, 0.6]]:
+		_tache(sols, Vector2(q[0], q[1]), q[2], rng)
+	# places des voitures en réparation (les `garees` de l'îlot sont dessus)
+	for groupe: Array in [[-112.6, 3, -83.0], [-96.0, 2, -82.4], [-73.4, 3, -82.8]]:
+		for i in int(groupe[1]) + 1:
+			_trait(sols, Rect2(float(groupe[0]) + i * 3.0, groupe[2], 0.1, 5.0))
+	# zones de manœuvre hachurées de jaune devant les conteneurs, flèche vers la sortie
+	var jaune := Color(0.5, 0.37, 0.05, 0.0)
+	_cadre(sols, Rect2(-77.0, -65.2, 15.5, 3.6), 0.12, jaune, 0.027)
+	for i in 9:
+		var p := -76.6 + i * 1.7
+		sols._quad(Vector3(p, 0.027, -61.8), Vector3(p + 1.5, 0.027, -65.0), Vector3(p + 1.75, 0.027, -65.0), Vector3(p + 0.25, 0.027, -61.8), jaune)
+	_trait(sols, Rect2(-101.85, -60.0, 0.2, 4.0))
+	sols._quad(Vector3(-102.35, 0.028, -60.0), Vector3(-101.75, 0.028, -61.8), Vector3(-101.75, 0.028, -61.8), Vector3(-101.15, 0.028, -60.0), BLANC)
+	_chariot(fixe, Vector2(-87.0, -78.5))
+	_etabli(fixe, Vector2(-103.4, -85.0))
+	_echafaudage(fixe, Vector2(-65.6, -86.2))
+	# bouteilles de gaz en cage, tuyaux sur tréteaux
+	for i in 6:
+		Outils3D.cylindre(fixe, 0.12, 1.45, Vector3(-80.5 + (i % 3) * 0.3, 0.73, -86.4 + (i / 3) * 0.3), Outils3D.materiau([Color("3a5f8a"), Color("8a8f92"), Color("7c2f26")][i % 3], 0.5, 0.2), 8)
+	_grille(fixe, Vector2(-80.9, -85.8), Vector2(-79.5, -85.8), Color("c8a020"))
+	for i in 5:
+		var t := Outils3D.cylindre(fixe, 0.06, 6.0, Vector3(-114.0, 0.78 + (i / 3) * 0.13, -65.0 + (i % 3) * 0.14), Outils3D.materiau(Color("a5683c"), 0.5, 0.4), 7)
+		t.rotation.z = PI * 0.5
+	for dx: float in [-2.0, 2.0]:
+		_boite(fixe, -114.0 + dx, 0.62, -64.85, 0.1, 0.1, 0.9, Color("6b6f72"))
+		for dz: float in [-0.35, 0.35]:
+			_boite(fixe, -114.0 + dx, 0.0, -64.85 + dz, 0.07, 0.64, 0.07, Color("6b6f72"))
+	Outils3D.mur(_murs, Vector3(6.0, 0.9, 0.9), Vector3(-114.0, 0.45, -64.85))
+
+
+## Tache d'huile : un contour irrégulier, plus sombre que l'enrobé.
+func _tache(sols: RouteMaillage, c: Vector2, rayon: float, rng: RandomNumberGenerator) -> void:
+	var formes: Array[float] = []
+	for i in 16:
+		formes.append(rng.randf_range(0.85, 1.1))
+	for couche: Array in [[1.0, 0.0245, 0.095], [0.78, 0.0255, 0.076], [0.5, 0.0265, 0.055]]:
+		var g: float = couche[2]
+		var bords: Array[Vector3] = []
+		for i in 16:
+			var d := Vector2.from_angle(TAU * i / 16.0) * rayon * float(couche[0]) * formes[i]
+			bords.append(Vector3(c.x + d.x, couche[1], c.y + d.y * 0.75))
+		for i in 8:
+			sols._quad(Vector3(c.x, couche[1], c.y), bords[i * 2], bords[i * 2 + 1], bords[(i * 2 + 2) % 16], Color(g, g, g, 0.0))
+
+
+## Chariot élévateur, une palette sur les fourches.
+func _chariot(fixe: Node3D, p: Vector2) -> void:
+	var jaune := Color("d8a11c")
+	var noir := Color("232527")
+	_boite(fixe, p.x, 0.35, p.y, 1.15, 0.75, 1.9, jaune, 0.5)
+	_boite(fixe, p.x, 0.5, p.y + 0.95, 1.1, 0.75, 0.4, noir, 0.6)
+	_boite(fixe, p.x, 1.1, p.y + 0.35, 0.55, 0.12, 0.5, noir)
+	_boite(fixe, p.x, 1.2, p.y + 0.62, 0.5, 0.5, 0.1, noir)
+	for dx: float in [-0.5, 0.5]:
+		for dz: float in [-0.5, 0.75]:
+			_boite(fixe, p.x + dx, 1.0, p.y + dz, 0.06, 1.15, 0.06, noir, 0.5)
+		for dz: float in [-0.65, 0.7]:
+			var r := Outils3D.cylindre(fixe, 0.3, 0.22, Vector3(p.x + dx, 0.3, p.y + dz), Outils3D.materiau(noir, 0.9), 12)
+			r.rotation.z = PI * 0.5
+		_boite(fixe, p.x + dx * 0.6, 0.1, p.y - 1.1, 0.1, 2.4, 0.12, Color("4a4d50"), 0.5)
+		_boite(fixe, p.x + dx * 0.55, 0.2, p.y - 1.7, 0.12, 0.05, 1.2, Color("4a4d50"), 0.5)
+	_boite(fixe, p.x, 2.12, p.y + 0.12, 1.1, 0.06, 1.35, noir)
+	_boite(fixe, p.x, 0.25, p.y - 1.75, 1.2, 0.14, 1.0, Color("a98455"))
+	_boite(fixe, p.x, 0.4, p.y - 1.75, 1.05, 0.75, 0.9, Color("b59a72"))
+	Outils3D.mur(_murs, Vector3(1.3, 2.0, 3.6), Vector3(p.x, 1.0, p.y - 0.5))
+
+
+func _etabli(fixe: Node3D, p: Vector2) -> void:
+	_boite(fixe, p.x, 0.82, p.y, 2.2, 0.08, 0.75, Color("9a7648"))
+	for dx: float in [-1.0, 1.0]:
+		for dz: float in [-0.3, 0.3]:
+			_boite(fixe, p.x + dx, 0.0, p.y + dz, 0.08, 0.82, 0.08, Color("6b6f72"))
+	_boite(fixe, p.x, 0.2, p.y, 2.0, 0.05, 0.6, Color("7d6140"))
+	_boite(fixe, p.x - 0.6, 0.9, p.y, 0.55, 0.28, 0.32, Color("b5372a"), 0.5)
+	_boite(fixe, p.x + 0.7, 0.9, p.y + 0.2, 0.16, 0.24, 0.2, Color("3f5f86"), 0.5)
+	_boite(fixe, p.x + 0.1, 0.9, p.y - 0.1, 0.5, 0.05, 0.08, Color("9aa0a4"), 0.4)
+	Outils3D.mur(_murs, Vector3(2.2, 1.0, 0.8), Vector3(p.x, 0.5, p.y))
+
+
+## Deux étages d'échafaudage contre une façade à repeindre.
+func _echafaudage(fixe: Node3D, p: Vector2) -> void:
+	var tube := Color("a9adb0")
+	for dx: float in [-1.5, 1.5]:
+		for dz: float in [-0.45, 0.45]:
+			_boite(fixe, p.x + dx, 0.0, p.y + dz, 0.06, 4.0, 0.06, tube, 0.4)
+	for y: float in [1.9, 3.8]:
+		for dz: float in [-0.45, 0.45]:
+			_boite(fixe, p.x, y - 0.1, p.y + dz, 3.0, 0.05, 0.05, tube, 0.4)
+		if y < 3.0:
+			_boite(fixe, p.x, y, p.y, 3.1, 0.06, 0.95, Color("a98455"))
+	var croix := _croix(fixe, p)
+	croix.rotation.z = 0.56
+	Outils3D.mur(_murs, Vector3(3.2, 4.0, 1.0), Vector3(p.x, 2.0, p.y))
+
+
+func _croix(fixe: Node3D, p: Vector2) -> MeshInstance3D:
+	return Outils3D.boite(fixe, Vector3(3.5, 0.05, 0.05), Vector3(p.x, 0.95, p.y + 0.48), Outils3D.materiau(Color("a9adb0"), 0.4))
+
+
+func _futs(fixe: Node3D, r: Rect2) -> void:
+	for i in 9:
+		var c: Color = [Color("2f5f86"), Color("7c2f26"), Color("4b5a3c")][i % 3]
+		var p := Vector3(r.position.x + 0.5 + (i % 5) * 0.75, 0.45, r.position.y + 0.5 + (i / 5) * 0.75)
+		Outils3D.cylindre(fixe, 0.3, 0.9, p, Outils3D.materiau(c, 0.5, 0.3), 10)
+	Outils3D.mur(_murs, Vector3(3.8, 0.9, 1.6), Vector3(r.position.x + 2.0, 0.45, r.position.y + 0.9))
+
+
+## Bassin rond du jardin : margelle de pierre, eau, vasque.
+func _bassin(fixe: Node3D, r: Rect2) -> void:
+	var c := r.get_center()
+	var pierre := Outils3D.materiau(Color("b9b1a0"), 0.85)
+	var ray := r.size.x * 0.5 - 0.4
+	for i in 20:
+		var a := TAU * i / 20.0
+		var b := Outils3D.boite(fixe, Vector3(TAU * ray / 20.0 + 0.1, 0.45, 0.4), Vector3(c.x + cos(a) * ray, 0.225, c.y + sin(a) * ray), pierre)
+		b.rotation.y = -a + PI * 0.5
+	Outils3D.cylindre(fixe, ray, 0.3, Vector3(c.x, 0.15, c.y), Outils3D.materiau(Color(0.13, 0.27, 0.31), 0.06, 0.25), 24)
+	Outils3D.cylindre(fixe, 0.28, 1.3, Vector3(c.x, 0.65, c.y), pierre, 10)
+	Outils3D.cylindre(fixe, 1.0, 0.16, Vector3(c.x, 1.3, c.y), pierre, 16)
+	Outils3D.poteau(_murs, ray + 0.2, 0.9, Vector3(c.x, 0.45, c.y))
+
+
+## Kiosque à musique : socle, huit poteaux, toit pointu.
+func _kiosque(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
+	var c := r.get_center()
+	var ray := r.size.x * 0.5
+	_arc(sols, c, ray * 0.6 + 1.6, 0.0, TAU, 20, 3.4, Color(0.36, 0.31, 0.22, 0.0), 0.016)
+	Outils3D.cylindre(fixe, ray - 0.5, 0.5, Vector3(c.x, 0.25, c.y), Outils3D.materiau(Color("b9b1a0"), 0.85), 8)
+	var fonte := Outils3D.materiau(Color("2f5a4a"), 0.5, 0.3)
+	for i in 8:
+		var a := TAU * (i + 0.5) / 8.0
+		var p := Vector3(c.x + cos(a) * (ray - 0.9), 0.0, c.y + sin(a) * (ray - 0.9))
+		Outils3D.cylindre(fixe, 0.07, 2.7, p + Vector3(0, 1.85, 0), fonte, 8)
+		if i != 1:
+			var l := 2.0 * (ray - 0.9) * sin(PI / 8.0)
+			var am := TAU * (i + 1.0) / 8.0
+			var g := Outils3D.boite(fixe, Vector3(l, 0.06, 0.05), Vector3(c.x + cos(am) * (ray - 0.9) * cos(PI / 8.0), 1.35, c.y + sin(am) * (ray - 0.9) * cos(PI / 8.0)), fonte)
+			g.rotation.y = -am + PI * 0.5
+	var toit := CylinderMesh.new()
+	toit.top_radius = 0.15
+	toit.bottom_radius = ray + 0.2
+	toit.height = 1.7
+	toit.radial_segments = 8
+	toit.rings = 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = toit
+	mi.material_override = Outils3D.materiau(Color("4d6f63"), 0.6, 0.2)
+	mi.position = Vector3(c.x, 4.05, c.y)
+	fixe.add_child(mi)
+	Outils3D.poteau(_murs, ray - 0.5, 0.5, Vector3(c.x, 0.25, c.y))
+
+
+## Aire de jeux : sol souple, toboggan, balançoires, bac à sable, jeu à ressort.
+func _jeux(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
+	sols.dalle(r, 0.018, Color(0.3, 0.12, 0.07, 0.0))
+	_cadre(sols, r, 0.25, Color(0.4, 0.4, 0.38, 0.0), 0.024)
+	var bois := Color("9a6f3f")
+	var rouge := Color("c43c2c")
+	var x := r.position.x + 4.0
+	var z := r.position.y + 4.0
+	# toboggan
+	for dx: float in [-0.6, 0.6]:
+		for dz: float in [-0.6, 0.6]:
+			_boite(fixe, x + dx, 0.0, z + dz, 0.12, 2.6 if dz < 0.0 else 2.6, 0.12, bois)
+	_boite(fixe, x, 1.5, z, 1.4, 0.1, 1.4, bois)
+	_boite(fixe, x, 2.6, z, 1.7, 0.1, 1.7, Color("3f7fb5"))
+	var pente := Outils3D.boite(fixe, Vector3(0.7, 0.06, 3.3), Vector3(x, 0.85, z + 2.15), Outils3D.materiau(Color("e0b93a"), 0.35))
+	pente.rotation.x = 0.47
+	for i in 5:
+		_boite(fixe, x, 0.25 + i * 0.28, z - 0.75, 0.9, 0.06, 0.08, bois)
+	Outils3D.mur(_murs, Vector3(1.4, 2.0, 4.6), Vector3(x, 1.0, z + 1.4))
+	# balançoires
+	var bx := r.position.x + 12.0
+	for dx: float in [-2.2, 2.2]:
+		for dz: float in [-0.9, 0.9]:
+			var p := Outils3D.boite(fixe, Vector3(0.1, 2.6, 0.1), Vector3(bx + dx, 1.25, z + dz * 0.5), Outils3D.materiau(rouge, 0.5))
+			p.rotation.x = -dz * 0.36
+		Outils3D.poteau(_murs, 0.4, 2.0, Vector3(bx + dx, 1.0, z))
+	_boite(fixe, bx, 2.42, z, 4.6, 0.1, 0.1, rouge, 0.5)
+	for dx: float in [-1.0, 1.0]:
+		for d: float in [-0.22, 0.22]:
+			_boite(fixe, bx + dx + d, 0.55, z, 0.02, 1.9, 0.02, Color(0.6, 0.62, 0.64), 0.4)
+		_boite(fixe, bx + dx, 0.52, z, 0.5, 0.05, 0.22, Color(0.12, 0.12, 0.13))
+	# bac à sable
+	var b := Rect2(r.position.x + 10.0, r.end.y - 5.0, 4.0, 4.0)
+	sols.dalle(b, 0.03, SABLE)
+	for q: Array in [[b.get_center().x, b.position.y, 4.3, 0.3], [b.get_center().x, b.end.y, 4.3, 0.3], [b.position.x, b.get_center().y, 0.3, 4.3], [b.end.x, b.get_center().y, 0.3, 4.3]]:
+		_boite(fixe, q[0], 0.0, q[1], q[2], 0.28, q[3], bois)
+	_boite(fixe, b.position.x + 1.2, 0.03, b.position.y + 1.4, 0.25, 0.22, 0.25, rouge)
+	# jeu à ressort
+	var j := Vector2(r.end.x - 2.5, r.end.y - 3.0)
+	Outils3D.cylindre(fixe, 0.14, 0.4, Vector3(j.x, 0.2, j.y), Outils3D.materiau(Color(0.2, 0.2, 0.22), 0.4, 0.5), 8)
+	_boite(fixe, j.x, 0.4, j.y, 0.3, 0.45, 1.0, Color("4f9a57"))
+	_boite(fixe, j.x, 0.8, j.y - 0.45, 0.26, 0.4, 0.3, Color("4f9a57"))
+
+
+## Massif de fleurs bordé de pierre.
+func _parterre(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
+	sols.dalle(r, 0.03, TERRE)
+	for q: Array in [[r.get_center().x, r.position.y, r.size.x + 0.2, 0.14], [r.get_center().x, r.end.y, r.size.x + 0.2, 0.14], [r.position.x, r.get_center().y, 0.14, r.size.y], [r.end.x, r.get_center().y, 0.14, r.size.y]]:
+		_boite(fixe, q[0], 0.0, q[1], q[2], 0.14, q[3], Color("b9b1a0"))
+	var h := absi(hash(r.position))
+	var tons := [AbordsRoute.FLEURS[h % AbordsRoute.FLEURS.size()], AbordsRoute.FLEURS[(h + 2) % AbordsRoute.FLEURS.size()]]
+	var i := 0
+	var x := r.position.x + 0.4
+	while x < r.end.x - 0.2:
+		var z := r.position.y + 0.4
+		while z < r.end.y - 0.2:
+			var c: Color = tons[0 if absf(x - r.get_center().x) < r.size.x * 0.25 and absf(z - r.get_center().y) < r.size.y * 0.25 else 1]
+			c.a = 0.0
+			_plantes.append([2, Vector2(x + (i % 3) * 0.05, z), 0.42, c])
+			i += 1
+			z += 0.55
+		x += 0.55
 
 
 ## Haies et potagers de l'îlot : un semis par genre.

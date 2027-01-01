@@ -42,6 +42,7 @@ func etape(dt: float, j: Dictionary) -> void:
 		if affaire.vu and barrages.size() < barrages_voulus() and j.au_volant and absf(j.v) > 6.0 and _poser_barrage(j):
 			_t_barrage = 12.0
 	for u in affaire.engagees:
+		u.t_piste = maxf(0.0, u.t_piste - dt)
 		match u.role:
 			"recherche":
 				_chercher(u, dt)

@@ -39,6 +39,16 @@ static func mur_exterieur(couleur: Color, haut: float, rugosite: float = 0.8, me
 	return _cache_materiaux[cle]
 
 
+## Meubles d'une salle vitrée : au-delà de `portee` mètres, on ne distingue plus rien derrière la vitre. À appeler avant fusionner(), qui
+## les réunit alors à part ; `deja` : enfants de `racine` à laisser (la coque).
+static func limiter_la_portee(racine: Node3D, deja: int, portee: float) -> void:
+	for i in range(deja, racine.get_child_count()):
+		var n := racine.get_child(i)
+		for g: Node in [n] + n.find_children("*", "GeometryInstance3D", true, false):
+			if g is GeometryInstance3D and is_zero_approx((g as GeometryInstance3D).visibility_range_end):
+				(g as GeometryInstance3D).visibility_range_end = portee
+
+
 ## Boîte visible (sans collision), centrée en `pos`. Maillage partagé entre les boîtes de même taille : ne pas le modifier.
 static func boite(parent: Node, taille: Vector3, pos: Vector3, mat: Material, nom: String = "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

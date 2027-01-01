@@ -67,6 +67,8 @@ func terminer(parent: Node3D, distance: float = 0.0) -> int:
 		var mi := MeshInstance3D.new()
 		mi.mesh = m
 		mi.material_override = paire[1]
+		if st != st_route:      # glissières et murets : debout tout près de la voiture, les phares les brûlaient en blanc ; ils prennent leur lumière douce
+			mi.layers = Carrosserie.COUCHE_VOITURES
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if paire[2] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if distance > 0.0:
 			mi.visibility_range_end = distance

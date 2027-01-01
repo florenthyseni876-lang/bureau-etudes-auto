@@ -405,12 +405,20 @@ nuit) et l'ombre du soleil pour les 4 (Haute) ou 8 (Ultra) plus proches, portée
 vrais modèles pour une liste de voitures ; `GareesRegions` (nœud `Garees` de `Regions`) s'en sert pour les voitures garées des régions, avec
 ses propres `NOMBRES` : la caisse remplacée reste dans son lot fixe, invisible sauf pour l'ombre (INSTANCE_CUSTOM.a = `CACHEE`).
 `TraficRegions` fait de même (`NOMBRES`, `ombres`) ; ses camions ont leur propre dessinateur (`lourds`, `NOMBRES_LOURDS`)
-et leurs formes dans `CorpsLourds` (deux finesses, trois remorques) ; leur ombre du soleil vient de boîtes (`OmbresVille`). Les routes des régions sont à plat : tout y
+et leurs formes dans `CorpsLourds` (deux finesses, deux faces de cabine, quatre remorques ; `DecorRegion.camion_gare` pour ceux
+qui sont garés) ; leur ombre du soleil vient de boîtes (`OmbresVille`). Les routes des régions sont à plat : tout y
 roule à `Y_ROUTE`, un essai le vérifie dans le relief.
 
 La nuit, tout le bloc optique d'un vrai modèle s'éclaire (rôles `BLOC_AVANT`, `BLOC_ARRIERE` : sombres le jour) et `LotsVrais` ajoute un halo
 par feu (un appel, `HALOS`). `CarrosseriesVille.ECLATS` et voiture_ville.gdshader portent les mêmes forces : changer les deux ensemble. L'essai
 « La nuit : phares… » compare chaque corps des 66 modèles à la caisse simple.
+
+Couche d'éclairage : tout ce qui est voiture (joueur, clients, police, ville, régions, camions) est affiché sur `Carrosserie.COUCHE_VOITURES` ;
+créer ses maillages par `Carrosserie.maille()`. Les deux phares d'une voiture éclairent tout le reste ; une troisième lumière, douce, n'éclaire
+que cette couche : la voiture qui précède garde sa couleur. Les glissières et murets des routes (`RouteMaillage`) y sont aussi. Une lampe ordinaire (masque par défaut) éclaire les deux.
+
+Rien d'invisible n'est dessiné : `DecorRegion.halo_de_nuit(g)` pour toute lueur au sol (cachée le jour) ; une voiture s'arrête à `FIN_VOITURE`, ses roues
+à `FIN_ROUES`.
 
 ### Voitures de police
 `UnitePolice` a un modèle visible (`MODELES`, `POSTES` selon l'état) et une conduite (`MECANIQUES`, même rang). Près du joueur :

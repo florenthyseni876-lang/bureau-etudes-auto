@@ -1,0 +1,352 @@
+class_name TerrePleinsPort
+extends RefCounted
+## Ce qui occupe les terre-pleins du port, entre les entrepôts, les cuves et les rues : réserve de conteneurs vides, remorques en
+## attente, parc à tubes et à tourets, vrac en cases, petit chantier naval, tuyauteries des cuves, bandes plantées de l'avenue.
+## Posé par RegionPort. Les conteneurs rejoignent le semis de la région ; le reste est fondu par carré et disparaît vite au loin.
+
+const PORTEE := 190.0          ## m : au-delà, plus rien que des points
+## Emprises [x, z, largeur, profondeur] : libres de bâtiment et de chaussée (tests/domaines/regions.gd).
+const CONTENEURS: Array[Rect2] = [Rect2(1652, 548, 51, 26), Rect2(1652, 590, 51, 22), Rect2(1566, 86, 51, 18)]
+const REMORQUES: Array[Rect2] = [Rect2(1660, 634, 50, 15), Rect2(1664, 92, 62, 15)]
+const TUBES: Array[Rect2] = [Rect2(1776, 226, 30, 15), Rect2(1660, 332, 26, 20)]
+const TOURETS: Array[Rect2] = [Rect2(1776, 200, 16, 16), Rect2(1694, 334, 20, 16)]
+const VRAC: Array[Rect2] = [Rect2(1776, 110, 30, 13), Rect2(1570, 690, 40, 13)]
+const CHANTIER := Rect2(1775, 656, 40, 92)
+const CUVES: Array[Rect2] = [Rect2(1818, 163, 66, 24), Rect2(1818, 688, 150, 64)]
+## Bandes plantées le long de l'Avenue des Docks : [x, z de, à] ; interrompues aux sorties de camions.
+const BANDES: Array[Vector3] = [Vector3(1751.3, 168, 198), Vector3(1751.3, 232, 274), Vector3(1751.3, 306, 352), Vector3(1751.3, 578, 626), Vector3(1751.3, 664, 708),
+	Vector3(1768.7, 128, 190), Vector3(1768.7, 204, 246), Vector3(1768.7, 656, 750)]
+const ACIER := Color(0.42, 0.44, 0.46)
+const BETON := Color("aaa79f")
+
+
+static func emprises() -> Array[Rect2]:
+	var l: Array[Rect2] = [CHANTIER]
+	for t: Array in [CONTENEURS, REMORQUES, TUBES, TOURETS, VRAC]:
+		for r: Rect2 in t:
+			l.append(r)
+	for b in BANDES:
+		l.append(Rect2(b.x - 1.0, b.y, 2.0, b.z - b.y))
+	return l
+
+
+static func construire(m: RouteMaillage, racine: Node3D, conteneurs: Array, regions: Regions) -> DecorRegion:
+	var dec := DecorRegion.new(racine, 7011)
+	dec.portee_fixe = PORTEE
+	dec.portee_arbres = 260.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7011
+	for r in CONTENEURS:
+		_conteneurs(m, dec, rng, r, conteneurs)
+	for r in REMORQUES:
+		_remorques(m, dec, rng, r, conteneurs)
+	if not await regions.tranche():
+		return dec
+	for r in TUBES:
+		_tubes(dec, rng, r)
+	for r in TOURETS:
+		_tourets(dec, rng, r)
+	for r in VRAC:
+		_vrac(dec, r)
+	if not await regions.tranche():
+		return dec
+	for i in 5:
+		_bateau(dec, CHANTIER.position + Vector2(9.0 + (i % 2) * 19.0, 11.0 + (i / 2) * 22.0 + (i % 2) * 5.0), i)
+		if not await regions.tranche():
+			return dec
+	_hangar(dec, Rect2(CHANTIER.position.x + 4.0, CHANTIER.end.y - 15.0, 34.0, 13.0))
+	_cuves(dec)
+	if not await regions.tranche():
+		return dec
+	for b in BANDES:
+		_bande(m, dec, rng, b)
+	return dec
+
+
+static func _boite(dec: DecorRegion, taille: Vector3, pos: Vector3, c: Color, rugosite: float = 0.8) -> MeshInstance3D:
+	return Outils3D.boite(dec.fixe, taille, pos, Outils3D.materiau(c, rugosite))
+
+
+static func _trait(m: RouteMaillage, r: Rect2, c := Color(0.72, 0.58, 0.1, 0.0)) -> void:
+	m._quad(Vector3(r.position.x, 0.03, r.position.y), Vector3(r.end.x, 0.03, r.position.y), Vector3(r.end.x, 0.03, r.end.y), Vector3(r.position.x, 0.03, r.end.y), c)
+
+
+static func _tour(m: RouteMaillage, r: Rect2) -> void:
+	for q: Rect2 in [Rect2(r.position, Vector2(r.size.x, 0.15)), Rect2(r.position.x, r.end.y - 0.15, r.size.x, 0.15), Rect2(r.position, Vector2(0.15, r.size.y)), Rect2(r.end.x - 0.15, r.position.y, 0.15, r.size.y)]:
+		_trait(m, q)
+
+
+## Conteneurs vides : des piles inégales sur un carreau peint.
+static func _conteneurs(m: RouteMaillage, dec: DecorRegion, rng: RandomNumberGenerator, r: Rect2, conteneurs: Array) -> void:
+	_tour(m, r)
+	var haut := 0
+	for i in floori(r.size.x / 12.5):
+		for j in floori((r.size.y - 1.0) / 2.6):
+			var nb := clampi(roundi(3.4 - absf(i - 1.4) * 0.9 + rng.randf_range(-1.2, 0.8)), 0, 4)
+			haut = maxi(haut, nb)
+			var p := Vector3(r.position.x + 6.6 + i * 12.5, 0, r.position.y + 1.8 + j * 2.6)
+			for k in nb:
+				conteneurs.append([Transform3D(Basis(), p + Vector3(rng.randf_range(-0.12, 0.12), 1.3 + k * 2.6, 0)), RegionPort._teinte(rng)])
+			if nb > 0:
+				dec.collision(p + Vector3(0, nb * 1.3, 0), Vector3(12.2, nb * 2.6, 2.5))
+
+
+## Remorques dételées, côte à côte, sur leurs béquilles.
+static func _remorques(m: RouteMaillage, dec: DecorRegion, rng: RandomNumberGenerator, r: Rect2, conteneurs: Array) -> void:
+	var nb := floori(r.size.x / 4.2)
+	for i in nb + 1:
+		_trait(m, Rect2(r.position.x + i * 4.2, r.position.y, 0.14, r.size.y), Color(0.66, 0.66, 0.62, 0.0))
+	var pneu := Outils3D.materiau(Color(0.09, 0.09, 0.1), 0.9)
+	for i in nb:
+		if rng.randf() < 0.28:
+			continue
+		var x := r.position.x + (i + 0.5) * 4.2
+		var z := r.position.y + 7.2 + rng.randf_range(-0.4, 0.4)
+		_boite(dec, Vector3(1.0, 0.3, 13.4), Vector3(x, 1.0, z), Color(0.16, 0.17, 0.19))
+		for s: float in [-1.0, 1.0]:
+			_boite(dec, Vector3(0.14, 1.0, 0.14), Vector3(x + s * 0.8, 0.5, z - 4.2), Color(0.3, 0.31, 0.33))
+			for rz: float in [3.6, 4.9]:
+				var roue := Outils3D.cylindre(dec.fixe, 0.5, 0.35, Vector3(x + s * 1.02, 0.5, z + rz), pneu, 12)
+				roue.rotation.z = PI * 0.5
+		if rng.randf() < 0.75:
+			conteneurs.append([Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, 2.45, z)), RegionPort._teinte(rng)])
+		dec.collision(Vector3(x, 1.5, z), Vector3(2.5, 3.0, 13.4))
+
+
+## Tubes d'acier en pyramide sur des cales, retenus par des poteaux.
+static func _tubes(dec: DecorRegion, rng: RandomNumberGenerator, r: Rect2) -> void:
+	var teintes: Array[Color] = [Color("6f7c86"), Color("8a4a30"), Color("2f5f4a")]
+	var long := minf(r.size.x - 2.0, 12.0)
+	var z := r.position.y + 2.6
+	var i := 0
+	while z < r.end.y - 2.0:
+		var rayon: float = [0.42, 0.3, 0.55][i % 3]
+		var bas: int = [5, 6, 4][i % 3]
+		var mat := Outils3D.materiau(teintes[(i + roundi(r.position.x)) % 3], 0.5, 0.3)
+		for cote in floori(r.size.x / (long + 1.0)):
+			var x := r.position.x + 1.0 + long * 0.5 + cote * (long + 1.0)
+			for rang in (bas if rng.randf() < 0.6 else bas - 2):
+				for k in bas - rang:
+					var t := Outils3D.cylindre(dec.fixe, rayon, long, Vector3(x, 0.15 + rayon + rang * rayon * 1.74, z + (k - (bas - rang - 1) * 0.5) * rayon * 2.0), mat, 10)
+					t.rotation.z = PI * 0.5
+			for s: float in [-0.35, 0.35]:
+				_boite(dec, Vector3(0.25, 0.15, bas * rayon * 2.0 + 0.6), Vector3(x + s * long, 0.075, z), Color("8a6a44"))
+				for c: float in [-1.0, 1.0]:
+					_boite(dec, Vector3(0.12, 1.5, 0.12), Vector3(x + s * long, 0.75, z + c * (bas * rayon + 0.12)), Color("c8a020"))
+			dec.collision(Vector3(x, 0.9, z), Vector3(long, 1.8, bas * rayon * 2.0))
+		z += 5.4
+		i += 1
+
+
+## Tourets de câble, debout ou couchés.
+static func _tourets(dec: DecorRegion, rng: RandomNumberGenerator, r: Rect2) -> void:
+	var bois := Outils3D.materiau(Color("a07c4e"), 0.9)
+	for i in floori(r.size.x / 3.4):
+		for j in floori(r.size.y / 3.6):
+			if rng.randf() < 0.25:
+				continue
+			var p := Vector3(r.position.x + 1.7 + i * 3.4, 0, r.position.y + 1.8 + j * 3.6)
+			var ray := rng.randf_range(0.8, 1.25)
+			var cable := Outils3D.materiau([Color(0.1, 0.1, 0.11), Color("b5521f"), Color("24486e")][rng.randi() % 3], 0.6)
+			var couche := rng.randf() < 0.3
+			for d: Array in [[-0.55, ray, 0.1, bois], [0.55, ray, 0.1, bois], [0.0, ray * 0.72, 1.0, cable]]:
+				var c := Outils3D.cylindre(dec.fixe, d[1], d[2], p + (Vector3(0, 0.6 + float(d[0]), 0) if couche else Vector3(d[0], ray, 0)), d[3], 14)
+				if not couche:
+					c.rotation.z = PI * 0.5
+			dec.collision(p + Vector3(0, 0.9, 0), Vector3(ray * 2.0 if couche else 1.3, 1.8, ray * 2.0))
+
+
+## Vrac en cases de blocs de béton, ouvertes au sud.
+static func _vrac(dec: DecorRegion, r: Rect2) -> void:
+	var nb := floori(r.size.x / 10.0)
+	var teintes: Array[Color] = [Color("c9b184"), Color("8b8984"), Color("3a3835"), Color("9c5f3c")]
+	for i in nb + 1:
+		var x := r.position.x + i * 10.0
+		for k in 2:
+			_boite(dec, Vector3(0.8, 0.96, r.size.y - 2.0), Vector3(x, 0.48 + k, r.position.y + r.size.y * 0.5 - 1.0), BETON.darkened(0.05 * ((i + k) % 3)))
+		dec.collision(Vector3(x, 1.0, r.position.y + r.size.y * 0.5 - 1.0), Vector3(0.8, 2.0, r.size.y - 2.0))
+	for k in 2:
+		_boite(dec, Vector3(nb * 10.0, 0.96, 0.8), Vector3(r.position.x + nb * 5.0, 0.48 + k, r.position.y + 0.4), BETON.darkened(0.08 * k))
+	dec.collision(Vector3(r.position.x + nb * 5.0, 1.0, r.position.y + 0.4), Vector3(nb * 10.0, 2.0, 0.8))
+	for i in nb:
+		var c := teintes[(i + roundi(r.position.y)) % 4]
+		for t: Array in [[0.0, 4.6, 2.5], [-2.0, 3.0, 1.6], [2.3, 3.2, 1.5]]:
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.35
+			cone.bottom_radius = t[1]
+			cone.height = t[2]
+			cone.radial_segments = 11
+			cone.rings = 1
+			var mi := MeshInstance3D.new()
+			mi.mesh = cone
+			mi.material_override = Outils3D.materiau(c, 0.97)
+			mi.position = Vector3(r.position.x + 5.0 + i * 10.0 + float(t[0]) * 0.8, float(t[2]) * 0.5 - 0.05, r.position.y + 5.2 + absf(t[0]) * 0.5)
+			dec.fixe.add_child(mi)
+		dec.collision(Vector3(r.position.x + 5.0 + i * 10.0, 0.9, r.position.y + 5.0), Vector3(7.0, 1.8, 6.0))
+
+
+# ═══════════ Chantier naval ═══════════
+
+## Petit bateau de pêche ou voilier au sec, sur son ber, l'étrave au nord.
+static func _bateau(dec: DecorRegion, p: Vector2, i: int) -> void:
+	var long: float = [11.0, 9.0, 12.5, 8.5, 10.0][i]
+	var large := long * 0.3
+	var haut := long * 0.2
+	var bas := 1.0
+	var coque: Color = [Color("e9e6dc"), Color("24527a"), Color("8f2c22"), Color("e9e6dc"), Color("2e6a4c")][i]
+	var oeuvres: Color = [Color("8f2c22"), Color("7a2a22"), Color("2b2f33"), Color("24527a"), Color("7a2a22")][i]
+	var base := Vector3(p.x, bas, p.y)
+	dec.fixe.add_child(_coque(base, long, large, haut, 0.0, 0.5, oeuvres))
+	dec.fixe.add_child(_coque(base, long, large, haut, 0.5, 1.0, coque))
+	dec.fixe.add_child(_pont(base, long, large, haut, Color("b08a5a")))
+	# ber : deux traverses, six béquilles
+	for z: float in [-0.25, 0.28]:
+		_boite(dec, Vector3(large * 0.9, 0.3, 0.35), Vector3(p.x, bas - 0.1, p.y + z * long), Color("7a5c3a"))
+		_boite(dec, Vector3(0.9, bas - 0.2, 0.5), Vector3(p.x, (bas - 0.2) * 0.5, p.y + z * long), BETON)
+		for s: float in [-1.0, 1.0]:
+			var b := _boite(dec, Vector3(0.12, haut * 0.62 + bas, 0.12), Vector3(p.x + s * large * 0.47, (haut * 0.55 + bas) * 0.5, p.y + z * long), Color("c8a020"))
+			b.rotation.z = s * 0.16
+	var y := bas + haut
+	if i % 2 == 1:          # voilier : rouf bas, mât, bôme
+		_boite(dec, Vector3(large * 0.5, 0.5, long * 0.32), Vector3(p.x, y + 0.15, p.y), Color("e4e1d6"))
+		Outils3D.cylindre(dec.fixe, 0.07, long * 1.05, Vector3(p.x, y + long * 0.52, p.y - long * 0.08), Outils3D.materiau(Color(0.7, 0.72, 0.74), 0.4, 0.5), 7)
+		_boite(dec, Vector3(0.1, 0.14, long * 0.4), Vector3(p.x, y + 1.3, p.y + long * 0.13), Color("d9d4c4"))
+	else:                   # pêche : timonerie à l'arrière, portique
+		_boite(dec, Vector3(large * 0.55, 1.9, long * 0.2), Vector3(p.x, y + 0.75, p.y + long * 0.16), Color("ece9e0"))
+		_boite(dec, Vector3(large * 0.57, 0.6, long * 0.205), Vector3(p.x, y + 1.15, p.y + long * 0.16), Color(0.1, 0.14, 0.18), 0.2)
+		_boite(dec, Vector3(large * 0.65, 0.1, long * 0.25), Vector3(p.x, y + 1.75, p.y + long * 0.16), coque.darkened(0.2))
+		for s: float in [-1.0, 1.0]:
+			_boite(dec, Vector3(0.1, 2.4, 0.1), Vector3(p.x + s * large * 0.3, y + 1.0, p.y + long * 0.36), ACIER)
+		_boite(dec, Vector3(large * 0.66, 0.1, 0.1), Vector3(p.x, y + 2.2, p.y + long * 0.36), ACIER)
+	dec.collision(Vector3(p.x, 1.6, p.y), Vector3(large, 3.2, long))
+
+
+## Demi-largeur (parts de la largeur) de la coque à la hauteur v (0 quille … 1 plat-bord) et à l'abscisse u (0 étrave … 1 tableau).
+static func _galbe(u: float, v: float) -> float:
+	var avant := pow(sin(minf(u / 0.62, 1.0) * PI * 0.5), 0.8)
+	var arriere := 1.0 - 0.28 * pow(maxf(0.0, (u - 0.62) / 0.38), 2.0)
+	return 0.5 * avant * arriere * pow(v, lerpf(1.25, 0.42, minf(1.0, u * 1.5)))
+
+
+static func _membrure(base: Vector3, long: float, large: float, haut: float, u: float, v: float) -> Vector3:
+	# l'étrave s'élance, la tonture relève l'avant
+	return base + Vector3(_galbe(u, v) * large, v * haut * (1.0 + 0.22 * pow(1.0 - u, 2.0)), (u - 0.5) * long - (1.0 - u) * v * long * 0.06)
+
+
+static func _coque(base: Vector3, long: float, large: float, haut: float, v0: float, v1: float, c: Color) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SECTIONS := 9
+	for s: float in [-1.0, 1.0]:
+		for i in SECTIONS:
+			for j in 3:
+				var q := PackedVector3Array()
+				for k: Vector2 in [Vector2(i, j), Vector2(i + 1, j), Vector2(i + 1, j + 1), Vector2(i, j + 1)]:
+					var a := _membrure(base, long, large, haut, k.x / SECTIONS, lerpf(v0, v1, k.y / 3.0))
+					a.x = base.x + (a.x - base.x) * s
+					q.append(a)
+				_face(st, q, Vector3(s, -0.2, 0))
+	# tableau arrière
+	for j in 3:
+		var q := PackedVector3Array()
+		for k: Vector2 in [Vector2(-1, j), Vector2(1, j), Vector2(1, j + 1), Vector2(-1, j + 1)]:
+			var a := _membrure(base, long, large, haut, 1.0, lerpf(v0, v1, k.y / 3.0))
+			a.x = base.x + (a.x - base.x) * k.x
+			q.append(a)
+		_face(st, q, Vector3(0, 0, 1))
+	return _maille(st, c, 0.45)
+
+
+static func _pont(base: Vector3, long: float, large: float, haut: float, c: Color) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 9:
+		var q := PackedVector3Array()
+		for k: Vector2 in [Vector2(i, -1), Vector2(i + 1, -1), Vector2(i + 1, 1), Vector2(i, 1)]:
+			var a := _membrure(base, long, large, haut, k.x / 9.0, 0.93)
+			a.x = base.x + (a.x - base.x) * k.y
+			q.append(a)
+		_face(st, q, Vector3.UP)
+	return _maille(st, c, 0.8)
+
+
+static func _maille(st: SurfaceTool, c: Color, rugosite: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = Outils3D.materiau(c, rugosite)
+	return mi
+
+
+## Quadrilatère plat tourné vers `dehors`.
+static func _face(st: SurfaceTool, q: PackedVector3Array, dehors: Vector3) -> void:
+	var n := (q[2] - q[0]).cross(q[3] - q[1])
+	if n.length_squared() < 1e-9:
+		return
+	n = n.normalized()
+	var ordre: Array[int] = [0, 2, 1, 0, 3, 2]
+	if n.dot(dehors) < 0.0:
+		ordre = [0, 1, 2, 0, 2, 3]
+		n = -n
+	for i in ordre:
+		st.set_normal(n)
+		st.set_uv(Vector2.ZERO)
+		st.add_vertex(q[i])
+
+
+## Atelier du chantier : tôle, deux grandes portes vers les bateaux.
+static func _hangar(dec: DecorRegion, r: Rect2) -> void:
+	var c := r.get_center()
+	var h := 6.5
+	Outils3D.boite(dec.fixe, Vector3(r.size.x, h, r.size.y), Vector3(c.x, h * 0.5, c.y), Outils3D.mur_exterieur(Color("7f95a3"), h, 0.7, 0.1))
+	_boite(dec, Vector3(r.size.x + 0.6, 0.25, r.size.y + 0.6), Vector3(c.x, h + 0.1, c.y), Color("4a4d50"))
+	for s: float in [-0.25, 0.25]:
+		_boite(dec, Vector3(9.0, 5.0, 0.08), Vector3(c.x + s * r.size.x, 2.5, r.position.y - 0.03), Color("c9cccb"), 0.5)
+		for k in 5:
+			_boite(dec, Vector3(9.0, 0.05, 0.05), Vector3(c.x + s * r.size.x, 0.8 + k * 0.85, r.position.y - 0.08), Color("8f9493"), 0.5)
+	dec.collision(Vector3(c.x, h * 0.5, c.y), Vector3(r.size.x, h, r.size.y))
+
+
+# ═══════════ Cuves et avenue ═══════════
+
+## Muret de rétention autour de chaque groupe de cuves, et la nappe de tuyaux qui les relie.
+static func _cuves(dec: DecorRegion) -> void:
+	for r in CUVES:
+		for cote: Array in [[Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y)], [Vector2(r.position.x, r.end.y), r.end], [r.position, Vector2(r.position.x, r.end.y)], [Vector2(r.end.x, r.position.y), r.end]]:
+			var a: Vector2 = cote[0]
+			var b: Vector2 = cote[1]
+			var l := a.distance_to(b)
+			var en_x := absf(b.x - a.x) > 0.1
+			var m := (a + b) * 0.5
+			dec.uni(Vector3(m.x, 0.45, m.y), Vector3(l + 0.3, 0.9, 0.3) if en_x else Vector3(0.3, 0.9, l + 0.3), BETON)
+			dec.uni(Vector3(m.x, 0.93, m.y), Vector3(l + 0.36, 0.07, 0.36) if en_x else Vector3(0.36, 0.07, l + 0.36), Color("c8a020"))
+			dec.collision(Vector3(m.x, 0.5, m.y), Vector3(l, 1.0, 0.3) if en_x else Vector3(0.3, 1.0, l))
+	for nappe: Array in [[1820.0, 1882.0, 186.0, 2.4], [1820.0, 1966.0, 719.5, 2.4]]:
+		var l: float = nappe[1] - nappe[0]
+		for k in 4:
+			var t := Outils3D.cylindre(dec.fixe, [0.22, 0.16, 0.22, 0.13][k], l, Vector3(nappe[0] + l * 0.5, nappe[3] + 0.25, nappe[2] - 0.75 + k * 0.5), Outils3D.materiau([Color(0.72, 0.73, 0.74), Color("c8a020"), Color(0.72, 0.73, 0.74), Color("a8402c")][k], 0.45, 0.3), 9)
+			t.rotation.z = PI * 0.5
+		var x: float = nappe[0]
+		while x <= nappe[1]:
+			for s: float in [-1.0, 1.0]:
+				_boite(dec, Vector3(0.16, nappe[3], 0.16), Vector3(x, nappe[3] * 0.5, nappe[2] + s), ACIER)
+			_boite(dec, Vector3(0.18, 0.18, 2.3), Vector3(x, nappe[3], nappe[2]), ACIER)
+			x += 8.0
+
+
+## Bande plantée au bord du trottoir : bordure, herbe, haie basse, et un arbre tous les seize mètres.
+static func _bande(m: RouteMaillage, dec: DecorRegion, rng: RandomNumberGenerator, b: Vector3) -> void:
+	var r := Rect2(b.x - 1.0, b.y, 2.0, b.z - b.y)
+	m._quad(Vector3(r.position.x, 0.1, r.position.y), Vector3(r.end.x, 0.1, r.position.y), Vector3(r.end.x, 0.1, r.end.y), Vector3(r.position.x, 0.1, r.end.y), RouteMaillage.HERBE)
+	for c: Array in [[r.position, Vector2(r.end.x, r.position.y)], [Vector2(r.position.x, r.end.y), r.end], [r.position, Vector2(r.position.x, r.end.y)], [Vector2(r.end.x, r.position.y), r.end]]:
+		m.poutre(c[0], c[1], 0.0, 0.15, 0.18, Color(0.7, 0.69, 0.66))
+	var pieds: Array[float] = []
+	var z := b.y + 5.0
+	while z < b.z - 3.0:
+		pieds.append(z)
+		dec.arbre(b.x, z, rng.randf_range(0.7, 0.9), false, true, Arbres.Essence.PLATANE)
+		z += 16.0
+	var de := b.y + 0.6
+	for p: float in pieds + [b.z + 0.4]:
+		if p - 1.0 - de > 1.0:
+			dec.haie(Vector2(b.x, de), Vector2(b.x, p - 1.0), 0.75, 0.9, 0.1)
+		de = p + 1.0

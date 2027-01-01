@@ -135,10 +135,16 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 			m.cour_de_garage(q, regions.reseau, Cachant.volumes_de(racine), dec.pieds())
 		elif q.region == "campagne" and q.type == "station":
 			m.piste_de_station(q, regions.reseau, Cachant.volumes_de(racine), dec.pieds())
+	var places := PlacesValcombe.construire(m, racine)
+	if not await regions.tranche():
+		return
 	m.terminer(racine, Regions.VUE)
 	if not await regions.tranche():
 		return
 	await dec.terminer()
+	if Regions.ferme():
+		return
+	await places.terminer()
 
 
 ## Damier de champs (js/45r3) : jamais sur une route, un lieu ou le village ; une haie sur un côté.

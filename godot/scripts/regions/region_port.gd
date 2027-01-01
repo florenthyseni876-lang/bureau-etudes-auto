@@ -106,10 +106,15 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	_cargo(dec, rng, conteneurs)
 	if not await regions.tranche():
 		return
+	var k_camion := 0
 	for p: Vector2 in [Vector2(1735, 150), Vector2(1735, 215), Vector2(1735, 290), Vector2(1735, 560), Vector2(1735, 645)]:
-		_camion(dec, rng, p, conteneurs)
+		_camion(dec, rng, p, conteneurs, k_camion)
+		k_camion += 1
 		if not await regions.tranche():
 			return
+	var plus := await TerrePleinsPort.construire(m, racine, conteneurs, regions)
+	if Regions.ferme():
+		return
 	var boite := BoxMesh.new()
 	boite.size = Vector3(12.1, 2.55, 2.42)
 	var mat := ShaderMaterial.new()
@@ -155,6 +160,9 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	if not await regions.tranche():
 		return
 	await dec.terminer()
+	if Regions.ferme():
+		return
+	await plus.terminer()
 
 
 ## Volume uni ; la matière des bâtiments attend des couleurs linéaires, celles d'ici sont en sRGB (comme le web).
@@ -386,23 +394,15 @@ static func _cargo(dec: DecorRegion, rng: RandomNumberGenerator, conteneurs: Arr
 
 
 ## Semi-remorque garée, l'avant vers l'est (js/45r1).
-static func _camion(dec: DecorRegion, rng: RandomNumberGenerator, p: Vector2, conteneurs: Array) -> void:
-	var bat := dec.batiments
+static func _camion(dec: DecorRegion, rng: RandomNumberGenerator, p: Vector2, conteneurs: Array, k: int) -> void:
 	var cabine := Monde.couleur([0xf0f0ea, 0x2a5a9a, 0xc02a2a][rng.randi() % 3])
-	_uni(bat, Vector3(p.x + 5.7, 1.95, p.y), Vector3(2.2, 2.7, 2.5), cabine)
-	_uni(bat, Vector3(p.x + 6.82, 2.35, p.y), Vector3(0.06, 1.0, 2.2), Color(0.08, 0.11, 0.14))
-	_uni(bat, Vector3(p.x + 6.85, 0.75, p.y), Vector3(0.12, 0.5, 2.5), Color(0.2, 0.2, 0.22))
-	for s: float in [-1.0, 1.0]:
-		_uni(bat, Vector3(p.x + 6.0, 2.35, p.y + s * 1.26), Vector3(1.0, 0.8, 0.04), Color(0.08, 0.11, 0.14))
-		_uni(bat, Vector3(p.x + 6.92, 0.85, p.y + s * 0.95), Vector3(0.05, 0.22, 0.35), Color(0.95, 0.95, 0.9))
-	_uni(bat, Vector3(p.x - 1.0, 1.0, p.y), Vector3(13.6, 0.3, 1.0), Color(0.15, 0.15, 0.17))
-	conteneurs.append([Transform3D(Basis(Vector3.UP, PI), Vector3(p.x - 1.8, 2.45, p.y)), _teinte(rng)])
-	var pneu := Outils3D.materiau(Color(0.09, 0.09, 0.1), 0.9)
-	for lx: float in [5.9, 3.4, -5.5, -6.8]:
-		for s: float in [-1.0, 1.0]:
-			var r := Outils3D.cylindre(dec.fixe, 0.5, 0.35, Vector3(p.x + lx, 0.5, p.y + s * 1.05), pneu, 14)
-			r.rotation.x = PI * 0.5
-	dec.collision(Vector3(p.x - 0.45, 1.5, p.y), Vector3(14.8, 3, 2.7))
+	var teinte := _teinte(rng)
+	# un sur deux porte un conteneur ; les autres, tour à tour frigorifique, citerne ou bâché
+	var genre: String = "remorque_plateau" if k % 2 == 0 else CorpsLourds.REMORQUES[(k / 2 + 1) % 3]
+	var tracteur := Vector3(p.x + 3.9, 0.03, p.y)
+	dec.camion_gare(tracteur, PI * 0.5, genre, cabine, {"remorque_frigo": Color("e4e6e6"), "remorque_citerne": Color("b9bcc0")}.get(genre, teinte))
+	if genre == "remorque_plateau":
+		conteneurs.append([Transform3D(Basis(Vector3.UP, PI), Vector3(tracteur.x - PoidsLourds.QUEUE + PoidsLourds.L_REMORQUE * 0.5, 2.46, p.y)), teinte])
 
 
 static var _wagons: Array = []
