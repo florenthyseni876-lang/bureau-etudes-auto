@@ -137,13 +137,15 @@ static func compte_garage(car: Carriere, zone: String) -> Panneau:
 				Societe.fixer_salaire(s, 3000.0)
 				_rafraichir(p, rouvrir)]], ORANGE)
 		var payable := float(d.payable)
+		var prudent := PremiersPasPatron.sans_risque(car, zone)
+		var verser := func(x: float) -> void:
+			var avant := Partie.argent
+			var r := Societe.dividendes(s, x)
+			Interface.notifier(r if r != "" else "Dividendes versés : %s, dont %s pour vous une fois les 30 %% retenus." % [_e(x), _e(Partie.argent - avant)], "attention" if r != "" else "bien")
+			_rafraichir(p, rouvrir)
 		p.carte(o, "Dividendes", "Votre part du bénéfice de l'année comptable, une fois l'impôt payé. L'État en retient encore 30 %.",
 			[["Bénéfice de l'année comptable", _e(float(d.benefice))], ["Impôt à payer dessus", _e(float(d.is))], ["Déjà versé (brut)", _e(float(d.deja))], ["Ce que vous pouvez vous verser", _e(float(d.dist))]],
-			[["Verser %s (brut)" % _e(floorf(payable)), func() -> void:
-				var avant := Partie.argent
-				var r := Societe.dividendes(s, floorf(payable))
-				Interface.notifier(r if r != "" else "Dividendes versés : %s, dont %s pour vous une fois les 30 %% retenus." % [_e(floorf(payable)), _e(Partie.argent - avant)], "attention" if r != "" else "bien")
-				_rafraichir(p, rouvrir), payable >= 1.0]])
+			([["Verser %s, garder une semaine de dépenses" % _e(prudent), verser.bind(prudent)]] if prudent >= 10.0 and prudent < floorf(payable) else []) + [["Verser %s (brut)" % _e(floorf(payable)), verser.bind(floorf(payable)), payable >= 1.0]])
 	p.carte(o, "Apporter de mon argent au compte", "Pour payer les premières pièces ou une grosse dépense : cet argent ne compte pas dans les recettes du garage.", [],
 		[["Apporter 500 €", func() -> void:
 			car.apporter(zone, 500.0)

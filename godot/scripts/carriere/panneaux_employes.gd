@@ -269,7 +269,7 @@ static func entretiens(car: Carriere, zone: String) -> Panneau:
 ## L'entretien en cours : réplique du candidat, question, choix (js/60 ivRender).
 static func entretien(car: Carriere, iv: Entretien) -> Panneau:
 	var c := iv.cv
-	var p := PanneauEntretien.creer_pour(iv, "Entretien · " + str(c.nom), "%s · %d ans · %s · échange %d / 8" % [ReglesEmployes.poste(str(c.poste)).nom, int(c.age), ReglesEmployes.accord(c, Entretien.humeur_texte(iv.humeur)), mini(iv.etape + 1, 8)])
+	var p := PanneauEntretien.creer_pour(iv, "Entretien · " + str(c.nom), "%s · %d ans · %s · %s" % [ReglesEmployes.poste(str(c.poste)).nom, int(c.age), ReglesEmployes.accord(c, Entretien.humeur_texte(iv.humeur)), "à vous de décider" if iv.nom_etape() == "conclusion" else "échange %d / %d" % [iv.etape + 1, iv.ordre.size() - 1]])
 	p.ferme.connect(func() -> void:
 		if not p.has_meta("rouvre"):
 			iv.interrompre())
@@ -286,7 +286,9 @@ static func entretien(car: Carriere, iv: Entretien) -> Panneau:
 		PanneauxPatron._carte_boutons(p, o, "Votre décision ?", "", [],
 			[["« Je vous embauche%s. »" % ((" à %s brut/mois" % _e(iv.offre)) if iv.offre > 0.0 else ""), fin.bind("hire")],
 			["« Je vous rappelle. » (mettre de côté)", fin.bind("keep")],
-			["« Merci, mais non. »", fin.bind("no")]], ORANGE)
+			["« Merci, mais non. »", fin.bind("no")]] + ([["Continuer l'entretien (parcours, mise en situation, motivation)", func() -> void:
+				iv.continuer()
+				_rouvrir(p, func() -> void: entretien(car, iv))]] if iv.peut_continuer() else []), ORANGE)
 		p.terminer()
 		for b in p.boutons():            # à la manette, un appui de trop ne décide ni n'interrompt
 			if b.text.begins_with("« Je vous rappelle"):

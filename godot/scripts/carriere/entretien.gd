@@ -1,16 +1,19 @@
 class_name Entretien
 extends RefCounted
-## Entretien d'embauche d'un candidat (portage de js/60 interview, stages, ivClick, ivEnd) : huit échanges (accueil,
-## parcours, deux questions techniques, mise en situation, motivation, salaire, conclusion). Les réponses dépendent de la
+## Entretien d'embauche d'un candidat (portage de js/60 interview, stages, ivClick, ivEnd). Le web enchaîne sept échanges avant la décision ;
+## ici l'essentiel d'abord (accueil, deux questions techniques, salaire), puis le joueur décide ou continue (parcours, mise en situation,
+## motivation). Mêmes questions, mêmes réponses, même règle d'embauche : seul l'ordre change. Les réponses dépendent de la
 ## personnalité cachée du candidat et de ses vraies compétences ; ses réactions donnent des indices (notes). L'humeur
 ## (0 à 100) monte ou baisse à chaque réponse ; le salaire se négocie (contre-proposition, second tour).
 
-const ORDRE := ["accueil", "parcours", "tech0", "tech1", "situation", "motivation", "salaire", "conclusion"]
+const ESSENTIEL := ["accueil", "tech0", "tech1", "salaire"]
+const SUITE := ["parcours", "situation", "motivation"]
 
 var eq: Employes
 var zid := ""
 var cv: Dictionary
 var rdv: Dictionary
+var ordre: Array = ESSENTIEL + ["conclusion"]
 var etape := 0
 var humeur := 50.0
 var notes: Array = []
@@ -48,7 +51,18 @@ func _r() -> float:
 
 
 func nom_etape() -> String:
-	return ORDRE[mini(etape, ORDRE.size() - 1)]
+	return ordre[mini(etape, ordre.size() - 1)]
+
+
+## Il reste des questions que l'on n'a pas encore posées.
+func peut_continuer() -> bool:
+	return not fini and nom_etape() == "conclusion" and ordre.size() == ESSENTIEL.size() + 1
+
+
+func continuer() -> void:
+	if peut_continuer():
+		ordre = ESSENTIEL + SUITE + ["conclusion"]
+		_preparer()
 
 
 static func humeur_texte(m: float) -> String:
