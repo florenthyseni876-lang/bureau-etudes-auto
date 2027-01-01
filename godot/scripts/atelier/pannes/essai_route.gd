@@ -19,7 +19,7 @@ var atelier: Atelier
 ## `vitesse_ami` sa vitesse (m/s) ; pas de panneau ici, le bilan lui est envoyé.
 var conducteur: Callable
 var vitesse_ami := 0.0
-## Essai en cours : {o, v, t, seen, peak, pt, run, fast, m, lry, lines} ; vide sinon.
+## Essai en cours : {o, v, t, seen, peak, pt, run, fast, m, lry, ou, lines} ; vide sinon.
 var ess := {}
 var _refus := ""          ## id de l'ordre dont on a déjà signalé qu'il n'était pas remonté
 
@@ -57,7 +57,7 @@ func hors_du_garage(o: Dictionary, v: Voiture) -> bool:
 
 
 func commencer(o: Dictionary, v: Voiture) -> void:
-	ess = {"o": o, "v": v, "t": 0.0, "seen": {}, "peak": 0.0, "pt": 0.0, "run": 0.0, "fast": 0.0, "m": 0.0, "lry": v.physique.ry, "lines": []}
+	ess = {"o": o, "v": v, "t": 0.0, "seen": {}, "peak": 0.0, "pt": 0.0, "run": 0.0, "fast": 0.0, "m": 0.0, "lry": v.physique.ry, "ou": v.position, "lines": []}
 	Interface.notifier("Essai sur route : écoutez la voiture. Accélérez, freinez franchement, prenez un virage, roulez assez longtemps pour que le moteur chauffe.", "info")
 	indice("demarrage")
 	indice("ralenti")
@@ -87,7 +87,9 @@ func _pas(dt: float) -> void:
 	var v: Voiture = ess.v
 	ess.t = float(ess.t) + dt
 	var s := absf(vitesse_ami) if conducteur.is_valid() else absf(v.vitesse_kmh()) / 3.6
-	ess.m = float(ess.m) + s * dt
+	# l'ami : le chemin que sa voiture a vraiment fait ici (si son ordinateur rame, sa vitesse annoncée compterait trop)
+	ess.m = float(ess.m) + (v.position.distance_to(ess.ou) if conducteur.is_valid() else s * dt)
+	ess.ou = v.position
 	var t := float(ess.t)
 	if s > 3.0 and t < 25.0:
 		indice("froid")

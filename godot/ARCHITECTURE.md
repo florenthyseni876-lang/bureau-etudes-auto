@@ -107,7 +107,7 @@ Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
 - Responsable d'une voiture : `ordre.resp`, `Atelier.prendre_en_charge / a_ami / mes_ordres / etiquette`.
 - `SommeilADeux` : passer une nuit = `PanneauxImmo.coucher(car, faire)`, jamais `Immobilier.dormir` directement depuis un panneau.
 - Voiture de l'hôte (`Atelier.a_moi`) : l'invité peut aider, avec les pièces et les outils de l'hôte ; chez lui l'ordre porte
-  `noir.ext = "ami"`. La rendre est refusé : aucun paiement possible. Essai sur route de l'invité : second `EssaiRoute` chez l'hôte.
+  `noir.ext = "ami"`. La rendre est refusé : aucun paiement possible. Essai sur route de l'invité : second `EssaiRoute` chez l'hôte ; il croit une position si elle est atteignable depuis la DERNIÈRE crue (temps écoulé, pas une image) et compte le chemin vraiment fait.
 - Faire agir un point : `jeu.interactions.agir(i)` / `agir_continu` / `relacher`, jamais `i.action.call()` directement.
 - Messages courts : touche T (`message`) ou fenêtre « Jouer à deux » ; `PartieADeux.dire(texte)`.
 - Tests : `Partenaire` (tests/cadre) lance un vrai deuxième jeu et le pilote ; les ordres sont les méthodes de `second_joueur.gd`.

@@ -19,6 +19,7 @@ func tests() -> Array:
 		["À deux : la paie de l'invité, jamais perdue ni doublée par une coupure", _test_paie],
 		["À deux : aider l'hôte sur sa propre voiture, sans jamais rien payer", _test_aide],
 		["À deux : essai sur route par l'invité, suivi par l'hôte", _test_essai],
+		["À deux : essai sur route par l'invité dont l'ordinateur rame (0,3 s par image)", _test_essai.bind(300)],
 	]
 
 
@@ -655,7 +656,7 @@ func _test_aide() -> Array:
 	return _bilan(r)
 
 
-func _test_essai() -> Array:
+func _test_essai(a_coups := 0) -> Array:
 	var r := {}
 	var b := Partenaire.new()
 	var a := jeu.atelier
@@ -667,18 +668,23 @@ func _test_essai() -> Array:
 	a.accepter(o)
 	var km := float(o.km)
 	var bilans := []
+	var ou := []                                # où est la voiture chez l'hôte quand l'essai finit : au bout de la route, pas restée au départ
 	var note := func(nom: String, d: Dictionary) -> void:
 		if nom == "pannes:essai":
 			bilans.append(d)
+			ou.append(a.voiture_de(o).position)
 	Partie.evenement.connect(note)
 	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.ordres[o.id].etat == "travail")
 	await _pied(b, _a_cote(o))
 	r.part = await b.dire("essayer", [o.id, -20.0, 1.9, PI * 0.5, 300.0])
 	r.en_cours = await _jusqua(func() -> bool: return not _s().atelier.essai.ess.is_empty(), 20.0)
-	r.fini = await _jusqua(func() -> bool: return bilans.size() == 1, 40.0)
+	if a_coups > 0:                             # son ordinateur rame en roulant : l'hôte ne doit pas tout refuser ensuite
+		await b.dire("ralentir", [a_coups])
+	r.fini = await _jusqua(func() -> bool: return bilans.size() == 1, 40.0 if a_coups == 0 else 90.0)
 	Partie.evenement.disconnect(note)
 	var metres: float = bilans[0].metres if not bilans.is_empty() else 0.0
 	r.metres = metres > 200.0 and metres < 420.0
+	r.suivie = not ou.is_empty() and ou[0].distance_to(Vector3(292.0, 0.0, 1.9)) < 20.0
 	r.compte = int(o.get("essai", 0)) == 1 and float(o.comp.get("diagnostic", 0.0)) >= 5.0 and float(o.km) >= km
 	r.pas_de_fenetre = not Interface.bloque_le_jeu()
 	r.libre = await _jusqua(func() -> bool: return not a.voiture_de(o).verrouillee, 8.0)
