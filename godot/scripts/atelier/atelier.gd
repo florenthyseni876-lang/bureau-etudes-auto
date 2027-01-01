@@ -30,7 +30,7 @@ var _marche := -1.0                    ## instant jusqu'où les annonces d'occas
 var inventaire := InventaireAtelier.new()
 var xp := {}                          ## compétence → points d'expérience (js/41 MW.S.xp)
 var reputation := 0.0                 ## 0 à 100 (js/41 MW.S.rep)
-var stats := {"rendues": 0, "note": 0, "gain": 0.0}
+var stats := {"rendues": 0, "note": 0, "gain": 0.0, "faits": {}}      ## « faits » : travaux rendus au moins une fois ; absent d'une partie d'avant (lire)
 var hist: Array = []                  ## 15 dernières voitures rendues
 var mal_placees := {}              ## ordre → descentes de suite sans être bien placé sur le pont (PlacementPont)
 var ordres: Array = []                ## ordres en cours (dictionnaires JSON, voir ReglesAtelier)
@@ -1549,6 +1549,9 @@ func _visuels(o: Dictionary, delta: float) -> void:
 	c.regler_levee(int(o.st.lifted) == 1)
 	if (c._baie_detaillee == null or not c._baie_detaillee.attendue) and pont_de(v) != null:
 		c.preparer_mecanique()
+	# la journée file : une voiture partie pendant le calcul de sa mécanique figerait l'image jusqu'à ce qu'il finisse ; il attend la reprise
+	if c._baie_detaillee != null:
+		c._baie_detaillee.set_process(not passe_vite)
 	for i in 4:
 		c.roues[i].visible = int(o.st.av if i < 2 else o.st.ar) == 0
 
