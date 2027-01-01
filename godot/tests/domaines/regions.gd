@@ -260,7 +260,28 @@ func _test_terre_pleins() -> Array:
 					erreurs.append("%s sur la rue en (%.0f, %.0f)" % [r, x, y])
 				y += 1.0
 			x += 1.0
-	return [erreurs.is_empty(), "%d emprises%s" % [l.size(), "" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 8))]]
+	# les semi-remorques garées : rien d'autre dans leur gabarit, à trente centimètres près
+	var forme := BoxShape3D.new()
+	var long := PoidsLourds.QUEUE + 3.0
+	forme.size = Vector3(3.0, 2.4, long + 0.6)
+	var requete := PhysicsShapeQueryParameters3D.new()
+	requete.shape = forme
+	requete.collision_mask = Outils3D.COUCHE_MURS
+	var camions := 0
+	for v: Dictionary in (Regions.instance.get_node("Garees") as GareesRegions).voitures:
+		if not v.get("lourd", false) or v.modele.id != "tracteur":
+			continue
+		camions += 1
+		var milieu := Vector3(v.x, 1.5, v.z) + Basis(Vector3.UP, v.ry) * Vector3(0, 0, 3.0 - long * 0.5)
+		requete.transform = Transform3D(Basis(Vector3.UP, v.ry), milieu)
+		for h: Dictionary in jeu.get_world_3d().direct_space_state.intersect_shape(requete, 16):
+			var c: CollisionObject3D = h.collider
+			var f := c.shape_owner_get_owner(c.shape_find_owner(h.shape)) as Node3D
+			if f.global_position.distance_to(milieu) > 0.5:
+				erreurs.append("camion en (%.0f, %.0f) touché par %s" % [v.x, v.z, f.global_position])
+	if camions != 5:
+		erreurs.append("%d semi-remorques" % camions)
+	return [erreurs.is_empty(), "%d emprises, %d semi-remorques%s" % [l.size(), camions, "" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 8))]]
 
 
 func _test_places_valcombe() -> Array:

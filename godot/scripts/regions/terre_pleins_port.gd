@@ -11,6 +11,10 @@ const REMORQUES: Array[Rect2] = [Rect2(1660, 634, 50, 15), Rect2(1664, 92, 62, 1
 const TUBES: Array[Rect2] = [Rect2(1776, 226, 30, 15), Rect2(1660, 332, 26, 20)]
 const TOURETS: Array[Rect2] = [Rect2(1776, 200, 16, 16), Rect2(1694, 334, 20, 16)]
 const VRAC: Array[Rect2] = [Rect2(1776, 110, 30, 13), Rect2(1570, 690, 40, 13)]
+const CAISSES: Array[Rect2] = [Rect2(1794, 200, 22, 15), Rect2(1809, 109, 17, 14), Rect2(1615, 690, 22, 13)]
+## Engins [x, z, cap, genre] : 0 chariot à conteneurs, 1 chargeuse, 2 chariot élévateur.
+const ENGINS: Array[Array] = [[1713.0, 607.0, -PI * 0.5, 0], [1800.5, 129.5, 2.6, 1], [1588.0, 709.0, 3.5, 1], [1811.0, 222.0, -1.9, 2], [1690.0, 342.0, 1.2, 2], [1796.0, 703.5, 0.5, 2]]
+const TAILLE_ENGINS: Array[Vector2] = [Vector2(4.4, 11.0), Vector2(2.9, 7.6), Vector2(1.5, 4.0)]
 const CHANTIER := Rect2(1775, 656, 40, 92)
 const CUVES: Array[Rect2] = [Rect2(1818, 163, 66, 24), Rect2(1818, 688, 150, 64)]
 ## Bandes plantées le long de l'Avenue des Docks : [x, z de, à] ; interrompues aux sorties de camions.
@@ -22,9 +26,12 @@ const BETON := Color("aaa79f")
 
 static func emprises() -> Array[Rect2]:
 	var l: Array[Rect2] = [CHANTIER]
-	for t: Array in [CONTENEURS, REMORQUES, TUBES, TOURETS, VRAC]:
+	for t: Array in [CONTENEURS, REMORQUES, TUBES, TOURETS, VRAC, CAISSES]:
 		for r: Rect2 in t:
 			l.append(r)
+	for e in ENGINS:
+		if e[3] != 2 or e[1] < 690.0:          # le petit chariot du chantier naval est chez lui
+			l.append(Rect2(e[0], e[1], 0, 0).grow(TAILLE_ENGINS[e[3]].x * 0.5))
 	for b in BANDES:
 		l.append(Rect2(b.x - 1.0, b.y, 2.0, b.z - b.y))
 	return l
@@ -48,6 +55,11 @@ static func construire(m: RouteMaillage, racine: Node3D, conteneurs: Array, regi
 		_tourets(dec, rng, r)
 	for r in VRAC:
 		_vrac(dec, r)
+	for r in CAISSES:
+		_caisses(m, dec, rng, r)
+	for e in ENGINS:
+		_engin(dec, Vector2(e[0], e[1]), e[2], e[3])
+	_marquages(m)
 	if not await regions.tranche():
 		return dec
 	for i in 5:
@@ -154,6 +166,137 @@ static func _tourets(dec: DecorRegion, rng: RandomNumberGenerator, r: Rect2) -> 
 				if not couche:
 					c.rotation.z = PI * 0.5
 			dec.collision(p + Vector3(0, 0.9, 0), Vector3(ray * 2.0 if couche else 1.3, 1.8, ray * 2.0))
+
+
+## Caisses de bois, palettes filmées et grands sacs, en rangs inégaux dans un carreau peint.
+static func _caisses(m: RouteMaillage, dec: DecorRegion, rng: RandomNumberGenerator, r: Rect2) -> void:
+	_tour(m, r)
+	var x := r.position.x + 1.6
+	while x < r.end.x - 1.2:
+		var z := r.position.y + 1.6
+		while z < r.end.y - 1.2:
+			if rng.randf() < 0.24:
+				z += 2.7
+				continue
+			var p := Vector3(x + rng.randf_range(-0.15, 0.15), 0, z)
+			var nb := rng.randi_range(1, 3)
+			match rng.randi() % 3:
+				0:          # caisses clouées, deux traverses
+					for k in nb:
+						var y := 0.55 + k * 1.1
+						_boite(dec, Vector3(1.8, 1.0, 1.5), p + Vector3(0, y, 0), Color("b08a56").darkened(0.06 * k), 0.9)
+						for s: float in [-0.6, 0.6]:
+							_boite(dec, Vector3(0.14, 1.04, 1.56), p + Vector3(s, y, 0), Color("8f6c3f"), 0.9)
+				1:          # palettes filmées
+					for k in nb:
+						var y := k * 1.25
+						_boite(dec, Vector3(1.2, 0.14, 1.0), p + Vector3(0, y + 0.07, 0), Color("96744a"))
+						_boite(dec, Vector3(1.15, 1.05, 0.95), p + Vector3(0, y + 0.67, 0), [Color("c9ced1"), Color("3f6f9a"), Color("d8d2c2")][rng.randi() % 3], 0.35)
+				_:          # grands sacs, affaissés
+					for k in mini(nb, 2):
+						var sac := Outils3D.cylindre(dec.fixe, 0.62, 1.0, p + Vector3(0, 0.5 + k * 1.0, 0), Outils3D.materiau(Color("e2dfd4"), 0.9), 8)
+						(sac.mesh as CylinderMesh).top_radius = 0.56
+			z += 2.7
+		x += 2.9
+	dec.collision(Vector3(r.get_center().x, 0.8, r.get_center().y), Vector3(r.size.x - 1.0, 1.6, r.size.y - 1.0))
+
+
+static func _engin(dec: DecorRegion, p: Vector2, cap: float, genre: int) -> void:
+	var n := Node3D.new()
+	n.position = Vector3(p.x, 0, p.y)
+	n.rotation.y = cap
+	dec.fixe.add_child(n)
+	var b := func(l: float, h: float, e: float, x: float, y: float, z: float, c: Color, rugosite: float = 0.55) -> MeshInstance3D:
+		return Outils3D.boite(n, Vector3(l, h, e), Vector3(x, y, z), Outils3D.materiau(c, rugosite))
+	var roue := func(x: float, z: float, ray: float, large: float) -> void:
+		for c: Array in [[ray, large, Color(0.07, 0.07, 0.075)], [ray * 0.5, large + 0.04, Color("c9a227")]]:
+			Outils3D.cylindre(n, c[0], c[1], Vector3(x, ray, z), Outils3D.materiau(c[2], 0.85), 14).rotation.z = PI * 0.5
+	var noir := Color(0.1, 0.105, 0.11)
+	var vitre := Color(0.1, 0.15, 0.19)
+	var t := TAILLE_ENGINS[genre]
+	match genre:
+		0:          # chariot à conteneurs : châssis, contrepoids, cabine, bras télescopique et son cadre
+			var teinte := Color("c8501e")
+			b.call(3.0, 1.1, 7.0, 0, 1.35, -0.6, teinte)
+			b.call(3.2, 1.5, 1.6, 0, 1.75, -4.3, noir)
+			for s: float in [-1.0, 1.0]:
+				roue.call(s * 1.75, 2.1, 0.85, 0.75)
+				roue.call(s * 1.55, -3.1, 0.75, 0.6)
+				b.call(0.18, 0.5, 2.6, s * 1.75, 1.95, 2.1, teinte.darkened(0.15))
+			b.call(1.5, 1.6, 1.7, 0, 2.9, -1.0, vitre, 0.2)
+			b.call(1.6, 0.12, 1.8, 0, 3.75, -1.0, teinte)
+			var bras: MeshInstance3D = b.call(0.8, 0.9, 7.6, 1.0, 4.1, 0.6, teinte.lightened(0.05))
+			bras.rotation.x = -0.42
+			var pointe: MeshInstance3D = b.call(0.55, 0.62, 2.6, 1.0, 6.2, 5.1, noir)
+			pointe.rotation.x = -0.42
+			b.call(0.3, 1.6, 0.3, 1.0, 5.9, 5.9, noir)
+			b.call(6.0, 0.35, 0.5, 0, 5.1, 5.9, Color("d8b020"))
+			for s: float in [-1.0, 1.0]:
+				b.call(0.35, 0.4, 2.3, s * 2.9, 5.0, 5.9, Color("d8b020"))
+		1:          # chargeuse : deux demi-châssis, cabine, bras et godet au sol
+			var jaune := Color("d8a11c")
+			b.call(1.7, 1.1, 2.6, 0, 1.55, -1.9, jaune)
+			b.call(1.5, 0.9, 1.7, 0, 1.2, 0.9, jaune.darkened(0.1))
+			b.call(1.1, 1.0, 1.5, 0, 1.45, -0.15, jaune.darkened(0.25))          # l'articulation, et la cabine posée dessus
+			b.call(1.5, 0.5, 1.5, 0, 2.1, -0.35, jaune)
+			b.call(1.4, 1.1, 1.4, 0, 2.85, -0.35, vitre, 0.2)
+			b.call(1.55, 0.1, 1.6, 0, 3.45, -0.35, jaune)
+			for s: float in [-1.0, 1.0]:
+				roue.call(s * 1.05, 1.1, 0.72, 0.55)
+				roue.call(s * 1.05, -1.8, 0.72, 0.55)
+				var b2: MeshInstance3D = b.call(0.2, 0.34, 2.4, s * 0.55, 1.25, 2.1, jaune)
+				b2.rotation.x = 0.36
+			b.call(2.7, 0.12, 1.1, 0, 0.14, 3.5, noir)
+			var dos: MeshInstance3D = b.call(2.7, 1.15, 0.12, 0, 0.66, 2.98, noir)
+			dos.rotation.x = -0.25
+			for s: float in [-1.0, 1.0]:
+				b.call(0.08, 0.8, 1.0, s * 1.32, 0.5, 3.4, noir)
+		_:          # chariot élévateur
+			var bleu := Color("2f6f9a")
+			b.call(1.15, 0.75, 1.9, 0, 0.75, -0.3, bleu)
+			b.call(1.1, 0.85, 0.45, 0, 0.95, -1.35, noir)
+			b.call(0.55, 0.5, 0.12, 0, 1.4, -0.75, noir)
+			b.call(1.1, 0.06, 1.3, 0, 2.15, -0.35, noir)
+			for s: float in [-1.0, 1.0]:
+				b.call(0.06, 1.1, 0.06, s * 0.5, 1.6, 0.25, noir)
+				b.call(0.06, 1.1, 0.06, s * 0.5, 1.6, -0.95, noir)
+				b.call(0.1, 2.5, 0.12, s * 0.33, 1.35, 0.85, Color("4a4d50"))
+				b.call(0.12, 0.05, 1.15, s * 0.28, 0.25, 1.45, Color("4a4d50"))
+				roue.call(s * 0.52, 0.45, 0.32, 0.24)
+				roue.call(s * 0.52, -0.95, 0.28, 0.22)
+			b.call(1.2, 0.14, 1.0, 0, 0.36, 1.5, Color("96744a"))
+			b.call(1.1, 0.8, 0.9, 0, 0.84, 1.5, Color("b08a56"), 0.9)
+	dec.collision(Vector3(p.x, 1.2, p.y), Vector3(t.x * 0.85, 2.4, t.y * 0.85), cap)
+
+
+## Peintures de la dalle : voies de circulation pointillées et fléchées entre les zones, passages piétons, hachures interdites.
+static func _marquages(m: RouteMaillage) -> void:
+	var blanc := Color(0.6, 0.6, 0.57, 0.0)
+	# [x, z de, à] le long de z ; [z, x de, à] le long de x
+	for v: Array in [[1712.0, 536.0, 630.0], [1719.5, 536.0, 630.0], [1809.0, 130.0, 196.0], [1815.0, 130.0, 160.0], [1689.0, 322.0, 372.0]]:
+		var z: float = v[1]
+		while z < float(v[2]) - 1.5:
+			_trait(m, Rect2(float(v[0]) - 0.07, z, 0.14, 2.0), blanc)
+			z += 4.0
+	for v: Array in [[581.5, 1652.0, 1725.0], [616.5, 1652.0, 1710.0], [218.5, 1776.0, 1816.0], [126.5, 1776.0, 1826.0], [706.5, 1570.0, 1640.0]]:
+		var x: float = v[1]
+		while x < float(v[2]) - 1.5:
+			_trait(m, Rect2(x, float(v[0]) - 0.07, 2.0, 0.14), blanc)
+			x += 4.0
+	for f: Array in [[1715.7, 548.0, 1.0], [1715.7, 588.0, 1.0], [1715.7, 622.0, -1.0], [1812.0, 150.0, 1.0], [1812.0, 180.0, 1.0]]:
+		var s: float = f[2]
+		_trait(m, Rect2(float(f[0]) - 0.1, minf(f[1], float(f[1]) + s * 2.4), 0.2, 2.4), blanc)
+		var bout := Vector3(f[0], 0.03, float(f[1]) + s * 3.9)
+		var g := Vector3(float(f[0]) - 0.6 * s, 0.03, float(f[1]) + s * 2.4)
+		var d := Vector3(float(f[0]) + 0.6 * s, 0.03, float(f[1]) + s * 2.4)
+		m._quad(d, bout, bout, g, blanc)
+	# hachures jaunes : rien ne se pose devant les engins ni entre les tubes et les tourets
+	for r: Rect2 in [Rect2(1704, 596, 7, 14), Rect2(1794, 217, 20, 3.5), Rect2(1776, 217, 14, 3.5)]:
+		_tour(m, r)
+		var p := r.position.x
+		while p < r.end.x - 1.9:
+			m._quad(Vector3(p, 0.03, r.end.y), Vector3(p + 1.6, 0.03, r.position.y), Vector3(p + 1.85, 0.03, r.position.y), Vector3(p + 0.25, 0.03, r.end.y), Color(0.72, 0.58, 0.1, 0.0))
+			p += 1.9
 
 
 ## Vrac en cases de blocs de béton, ouvertes au sud.
