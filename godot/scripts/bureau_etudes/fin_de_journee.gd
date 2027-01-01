@@ -40,7 +40,8 @@ static func finir(car: Carriere) -> void:
 	Sauvegarde.differer(p)       # enregistrée d'un bloc, le soir venu
 	a.passe_vite = true
 	while Partie.minute < SOIR:
-		Partie.minute = minf(Partie.minute + PAS, SOIR)
+		if PrechauffageVoitures.pret(car.jeu):      # partie à peine chargée : l'équipe ne reçoit personne avant que les voitures soient calculées
+			Partie.minute = minf(Partie.minute + PAS, SOIR)
 		l.text = "Il est %s." % Immobilier.heure(int(Partie.minute))
 		await car.get_tree().process_frame
 		if not is_instance_valid(p) or not p.is_inside_tree() or Partie.a_deux:      # partie fermée ou rechargée, ou un ami vient d'arriver

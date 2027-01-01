@@ -1300,12 +1300,23 @@ func _faire_partir(o: Dictionary) -> void:
 	cl.arrive.connect(_client_repart.bind(o), CONNECT_ONE_SHOT)
 
 
-var passe_vite := false           ## la journée file (FinDeJournee) : une voiture finie, loin du joueur, libère son pont tout de suite
+const SORTIE_MIN := 2.0            ## min : ce que met une voiture finie à dégager son pont, à l'allure du jeu
+var passe_vite := false:          ## la journée file (FinDeJournee) : une voiture finie ne roule pas, elle libère son pont après SORTIE_MIN
+	set(oui):
+		passe_vite = oui
+		if not oui:
+			_partir_d_un_coup(INF)
+
+func _partir_d_un_coup(t: float) -> void:
+	for o: Dictionary in ordres.duplicate():
+		if float(o.get("part_a", INF)) <= t and o.has("part_a"):
+			_fin_client(o)
+
 
 func _client_repart(o: Dictionary) -> void:
 	var s: Dictionary = _scene.get(o.id, {})
-	if passe_vite and garage_ici() != str(o.zone):
-		_fin_client(o)
+	if passe_vite:
+		o.part_a = t_abs() + SORTIE_MIN
 		return
 	if s.get("client"):
 		(s.client as Personnage).queue_free()
@@ -1403,6 +1414,8 @@ func _minute() -> void:
 	for c: Dictionary in stock.livrer(t_abs()):
 		var t: Array = (c.items as Dictionary).keys().map(func(id: String) -> String: return "%d × %s" % [int(c.items[id]), str(Catalogues.piece(id).nom).to_lower()])
 		Interface.notifier("Livraison reçue (%s) : %s." % [StockAtelier.nom_lieu(str(c.lieu)), ", ".join(t)], "bien")
+	if passe_vite:
+		_partir_d_un_coup(t_abs())
 	var zone := zone_travail()
 	for o: Dictionary in ordres.duplicate():
 		if o.get("etat", "") == "depart" or o.get("etat", "") == "arrivee" or o.has("staff") or o.has("noir") or o.has("depot"):
