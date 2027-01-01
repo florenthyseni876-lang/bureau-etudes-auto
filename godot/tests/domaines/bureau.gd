@@ -4,6 +4,7 @@ extends SuiteTests
 
 func tests() -> Array:
 	return [
+		["« Finir la journée » interrompue : police, ami, partie rechargée ou fermée ; rien ne reste suspendu", _test_fin_de_journee_coupee],
 		["« Finir la journée » au Centre technique : seulement mission rendue et seul ; ses garages travaillent jusqu'au soir comme s'il avait attendu", _test_fin_de_journee, MESURE],
 		["Modèle moteur : moteurs connus et conceptions au hasard = web", _test_moteurs],
 		["Modèle véhicule : masses, aérodynamique, départ arrêté, vitesse, freins, tenue, consommation, coûts, contrôles = web", _test_vehicules],
@@ -1964,7 +1965,7 @@ func _test_fin_de_journee() -> Array:
 			var police := jeu.get_node("Police") as Police
 			police.affaire = AffairePolice.new(police, police.nouvelle(Vector2(0, 300), 0.0, "garee"), {"type": "vitesse", "exces": 12.0, "limite": 50, "vitesse": 62.0}, "vu")
 			r.pas_police = not dit.call()
-			police.affaire = null
+			police.finir_affaire()
 			jeu.mode = "volant"
 			r.pas_volant = not dit.call()
 			jeu.mode = "pieton"
@@ -2008,3 +2009,55 @@ func _test_fin_de_journee() -> Array:
 	# mêmes règles, hasard à peine décalé : du même ordre
 	r.pareil = resultats[1][0] >= 3 and absi(int(resultats[1][0]) - int(resultats[0][0])) <= 2
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; en attendant : %d voitures, %+.0f € ; journée finie d'un coup : %d voitures, %+.0f €" % [r, resultats[0][0], resultats[0][1], resultats[1][0], resultats[1][1]]]
+
+
+func _test_fin_de_journee_coupee() -> Array:
+	var r := {}
+	for cas: String in ["police", "ami", "rechargee", "fermee"]:
+		await _nouveau_jeu()
+		var car: Carriere = jeu.get_meta("carriere")
+		car.embaucher("ing")
+		Partie.jour = 3
+		Partie.minute = 500.0
+		Partie.a_deux = false
+		car.c.mission_jour = 3
+		jeu.descendre()
+		var garde := Sauvegarde.fichier
+		Sauvegarde.fichier = "user://tests_fin_de_journee.json"
+		Sauvegarde.sauvegarder()
+		FinDeJournee.finir(car)
+		for i in 30:
+			await get_tree().process_frame
+		var heure := Partie.minute
+		var en_route: bool = heure > 520.0 and heure < 1100.0 and jeu.atelier.passe_vite and Interface.detournees is Array and Sauvegarde.differee()
+		match cas:
+			"police":
+				var police := jeu.get_node("Police") as Police
+				police.affaire = AffairePolice.new(police, police.nouvelle(Vector2(0, 300), 0.0, "garee"), {"type": "vitesse", "exces": 12.0, "limite": 50, "vitesse": 62.0}, "vu")
+			"ami":
+				Partie.a_deux = true
+			"rechargee":
+				Sauvegarde.charger()
+			"fermee":
+				jeu.queue_free()
+				jeu = null
+		for i in 10:
+			await get_tree().process_frame
+		Partie.a_deux = false
+		var p := Interface.panneau_actif()
+		var titre: String = p.titre if p else ""
+		Interface.fermer_tout()                       # le bilan, comme toute fenêtre, arrête l'heure tant qu'on le lit
+		for i in 5:
+			await get_tree().process_frame
+		var libre: bool = Interface.detournees == null and not Sauvegarde.differee() and Partie._arrets.is_empty() and (jeu == null or not jeu.atelier.passe_vite)
+		if cas in ["police", "ami"]:                  # le passage s'arrête là, avec son bilan
+			libre = libre and Partie.minute < heure + 10.0 and titre == "Il est %s" % Immobilier.heure(int(Partie.minute))
+		elif cas == "rechargee":
+			libre = libre and Partie.minute < 510.0 and not titre.begins_with("Il est")
+		r[cas] = en_route and libre
+		if jeu and cas == "police":
+			(jeu.get_node("Police") as Police).finir_affaire()
+		Interface.fermer_tout()
+		Sauvegarde.effacer()
+		Sauvegarde.fichier = garde
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
