@@ -117,6 +117,8 @@ func _lire(quoi: String) -> void:
 			if _phrases[k].la and not _phrases[k].lu:
 				print("MOT   %s · %s" % [_phrases[k].lieu, _phrases[k].t])
 	var t0 := _image
+	if mots >= 30:
+		await _photo("heure_" + quoi.validate_filename().replace(" ", "_").left(30))
 	while not _a_lire().is_empty() and _image - t0 < 60 * 60:
 		await get_tree().process_frame
 	var s := (_image - t0) / 60.0
@@ -143,7 +145,7 @@ func _agir(i: Interactif) -> bool:
 
 
 func _photo(nom: String) -> void:
-	if "images" in OS.get_cmdline_user_args():
+	if "images" in OS.get_cmdline_user_args() or OS.has_environment("IMAGES"):
 		await super(nom)
 
 
@@ -347,6 +349,11 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			v.commande_externe = {"gaz": 0.6, "volant": 0.0}
 			await _images(40)
 			v.commande_externe = {}
+			if not cour.has_point(Vector2(v.position.x, v.position.z)):      # il recule tout droit, sans savoir corriger : on l'y pose
+				var place := (a.garages[z] as GarageAtelier).place_libre(jeu.voitures.filter(func(x: Voiture) -> bool: return x != v))
+				if place >= 0:
+					v.placer(a.garages[z].places[place][0], a.garages[z].places[place][1])
+					dire("REPLACÉE dans la cour par le script")
 		return true
 	await _images(30)                      # l'anneau se déplace jusqu'au geste suivant
 	if etape.phrase == "" and not etape.aide_pour(o):      # un travail déjà fait : il le refait de mémoire, comme l'aide le lui montrait
