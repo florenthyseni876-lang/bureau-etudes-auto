@@ -22,11 +22,14 @@ const TEINTES := {
 }
 const HERBE := 20                ## touffe d'herbes hautes (AbordsRoute) ; couleur d'instance : alpha 0 = fleurs de cette couleur
 const HAIE := 21                 ## 1,5 m de haie taillée (Verdure), haute de 80 cm
+const OMBRE := 100               ## essence + OMBRE : le même arbre pour les passes d'ombre, moins de cartes mais plus grandes
+const PART_OMBRE := 0.36
 const COTE := 128                ## pixels d'un dessin : bouquet de feuilles, rameau d'aiguilles, herbes à épis
 
 static var _maillages := {}      ## essence → ArrayMesh
 static var _materiau: ShaderMaterial
 
+var _legere := false            ## maillage d'ombre en cours
 var _rng := RandomNumberGenerator.new()
 var _v := PackedVector3Array()
 var _n := PackedVector3Array()
@@ -41,10 +44,22 @@ static func maillage(essence: int) -> ArrayMesh:
 	return _maillages[essence]
 
 
+## Un semis d'arbres et son ombre. Redessiner tout le feuillage dans chaque passe d'ombre coûtait plus que de le montrer : l'ombre a son
+## propre semis, aux cartes moins nombreuses et plus grandes, que l'œil ne voit jamais directement. Renvoie [semis, ombre].
+static func semer(parent: Node, essence: int, places: Array, teintes: Array, portee: float) -> Array[MultiMeshInstance3D]:
+	var s := Outils3D.multimesh(parent, maillage(essence), places, materiau(), teintes, portee)
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var o := Outils3D.multimesh(parent, maillage(essence + OMBRE), places, materiau(), teintes, portee)
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	return [s, o]
+
+
 ## Dessine toutes les essences au chargement : la première de chaque sorte coûterait sinon une dizaine de millisecondes en roulant.
 static func preparer() -> void:
 	for e: int in TEINTES:
 		maillage(e)
+		if e != Essence.BUISSON:
+			maillage(e + OMBRE)
 	maillage(HERBE)
 	maillage(HAIE)
 
@@ -64,6 +79,8 @@ static func teinte(essence: int, rng: RandomNumberGenerator) -> Color:
 
 
 func _batir(essence: int) -> ArrayMesh:
+	_legere = essence >= OMBRE
+	essence %= OMBRE
 	_rng.seed = 700 + essence
 	match essence:
 		Essence.PLATANE:
@@ -110,6 +127,10 @@ func _batir(essence: int) -> ArrayMesh:
 
 ## Tronçon de bois à `cotes` faces entre deux points ; ecorce : 0 brun sombre … 1 bouleau blanc.
 func _bois(a: Vector3, b: Vector3, ra: float, rb: float, cotes: int, ecorce: float) -> void:
+	if _legere:
+		if ra < 0.1:
+			return            # branches cachées dans le feuillage
+		cotes = mini(cotes, 4)
 	var axe := (b - a).normalized()
 	var u := axe.cross(Vector3.FORWARD if absf(axe.z) < 0.9 else Vector3.RIGHT).normalized()
 	var w := axe.cross(u)
@@ -158,6 +179,9 @@ func _feuillu(yc: float, r: Vector3, masses: int, carte: float, nb: int, ecorce:
 
 ## Cartes de feuilles à la surface des masses [centre, rayon]. `coeur` : d'où partent les normales ; `demi` : demi-hauteur.
 func _touffes(masses: Array, nb: int, carte: float, coeur: Vector3, demi: float, aiguilles: bool) -> void:
+	if _legere:
+		nb = roundi(nb * PART_OMBRE)
+		carte *= sqrt(1.0 / PART_OMBRE) * 0.94
 	var total := 0.0
 	for m: Array in masses:
 		total += float(m[1]) * float(m[1])
@@ -219,7 +243,7 @@ func _pin() -> void:
 ## Épicéa : étages de branches tombantes autour d'un fût sombre.
 func _sapin() -> void:
 	_bois(Vector3(0, -0.4, 0), Vector3(0, 6.9, 0), 0.2, 0.03, 6, 0.12)
-	var etages := 11
+	var etages := 5 if _legere else 11
 	for e in etages:
 		var k := float(e) / (etages - 1)
 		var y := lerpf(1.3, 6.3, pow(k, 0.92))

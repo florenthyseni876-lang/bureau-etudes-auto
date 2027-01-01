@@ -23,6 +23,8 @@ var _cases := {}                 ## Vector2i → un tampon par genre (PackedFloa
 var _batis := {}                 ## Vector2i → Array[Rect2]
 var _paves := {}                 ## de même : cours, allées et parvis des régions
 var _devants := {}               ## de même : devant les façades d'entrée, rien de plus haut que l'herbe
+var _haies := {}                 ## feuilles des haies des régions (DecorRegion.haie) : case → tampon prêt pour le moteur
+var _haies_lues := 0
 var _lus := Vector3i.ZERO        ## bâtiments et sols des régions déjà rangés
 var _reserves: Array[Rect2] = [] ## devant les lieux : ni haie ni massif
 var _portes: PackedVector2Array
@@ -114,6 +116,15 @@ func _lire_les_regions() -> void:
 	var regions := Regions.instance
 	if regions == null:
 		return
+	while _haies_lues < regions.haies.size():
+		var h: Array = regions.haies[_haies_lues]
+		var k := _case_de(h[0])
+		if not _haies.has(k):
+			_haies[k] = PackedFloat32Array()
+		_ajouter(_haies[k], h[0], h[1], h[2], h[3], h[4])
+		if _cases.erase(k):
+			_centre = Vector2i.MAX
+		_haies_lues += 1
 	var nb := Vector3i(regions.batis.size(), regions.paves.size(), regions.devants.size())
 	if nb == _lus:
 		return
@@ -191,7 +202,7 @@ func gene(p: Vector2) -> bool:
 
 ## Tout ce qui pousse dans une case : un tampon par genre, prêt pour le moteur.
 func _semer(k: Vector2i) -> Array[PackedFloat32Array]:
-	var t: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+	var t: Array[PackedFloat32Array] = [(_haies.get(k, PackedFloat32Array()) as PackedFloat32Array).duplicate(), PackedFloat32Array(), PackedFloat32Array()]
 	var bati: Array = _batis.get(k, [])
 	var o := Vector2(k) * CASE
 	var en_ville := absf(o.x + CASE * 0.5) < 300.0 and absf(o.y + CASE * 0.5) < 300.0

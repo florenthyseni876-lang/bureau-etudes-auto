@@ -30,6 +30,7 @@ var reseau: Reseau
 var unites: Array[Dictionary] = []
 var batis: Array[Rect2] = []             ## bâtiments des régions construites (Verdure plante à leur pied)
 var devants: Array[Rect2] = []           ## deux mètres devant les façades d'entrée
+var haies: Array = []                    ## morceaux de haie que Verdure garnit de feuilles [place, angle, taille, sol, teinte]
 var paves: Array[Rect2] = []             ## cours, allées, parvis et quais : rien n'y pousse
 var regions: Array[Dictionary] = []
 var _horizon: MeshInstance3D

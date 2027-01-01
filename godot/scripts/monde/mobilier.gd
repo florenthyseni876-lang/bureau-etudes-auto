@@ -49,6 +49,7 @@ func _ready() -> void:
 		var mur := Outils3D.mur(_murs, taille, p)
 		mur.rotation.y = ry, _libre, Ville.HAUTEUR_TROTTOIR)
 	_bancs_et_abribus()
+	places.append_array(ville.coeurs.places)
 	_terrasses()
 	_bouches_incendie()
 	_panneaux_direction()
@@ -183,6 +184,9 @@ func _libre(x: float, z: float, r: float) -> bool:
 	for b in ville.bateaux:
 		if c.intersects(b.grow(0.5)):
 			return false
+	for b in ArretsBus.emprises():
+		if c.intersects(b):
+			return false
 	for b in ville.seuils:
 		if c.intersects(b):
 			return false
@@ -223,7 +227,7 @@ func _lampadaires() -> void:
 		for b in ville.bateaux:
 			if b.grow(1.0).has_point(Vector2(p.x, p.z)):
 				gene = true
-		for b in ville.seuils:
+		for b in ville.seuils + ArretsBus.emprises():          # l'abri d'un arrêt de bus a son propre plafonnier
 			if b.has_point(Vector2(p.x, p.z)):
 				gene = true
 		if gene:
@@ -403,7 +407,7 @@ func _arbres() -> void:
 		par_essence[essence][1].append(Arbres.teinte(essence, _rng))
 		Outils3D.poteau(_murs, 0.25, 2.6, p + Vector3(0, 1.3, 0))
 	for essence: int in par_essence:
-		var semis := Outils3D.multimesh(self, Arbres.maillage(essence), par_essence[essence][0], Arbres.materiau(), par_essence[essence][1], 260.0)
+		var semis := Arbres.semer(self, essence, par_essence[essence][0], par_essence[essence][1], 260.0)[0]
 		semis.name = "Arbres%d" % essence
 		_semis.append(SemisVisible.new(semis, par_essence[essence][0], par_essence[essence][1]))
 
@@ -465,9 +469,7 @@ func _bancs_et_abribus() -> void:
 	for b: Array in bancs:
 		if _libre(b[0], b[1], 0.9):
 			trottoir.banc(Vector2(b[0], b[1]), b[2])
-	for a: Array in [[-50, -9.1, 0.0], [38, 9.2, PI], [-9.2, 70, PI * 0.5], [9.2, -90, -PI * 0.5], [100, -9.1, 0.0]]:
-		if _libre(a[0], a[1], 1.6):
-			trottoir.abribus(Vector2(a[0], a[1]), a[2])
+	ArretsBus.poser(ville, self, _fixe, trottoir)
 
 
 ## Terrasses des cafés dont la façade donne sur un trottoir (et non sur le cœur d'un îlot).

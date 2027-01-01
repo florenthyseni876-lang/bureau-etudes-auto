@@ -86,21 +86,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 			m.placette(n)
 	if not await regions.tranche():
 		return
-	# parking du centre commercial : dalle, places peintes, voitures garées (silhouettes)
-	var pk := PARKING
-	dec.batiments.uni(Vector3(pk.get_center().x, 0.02, pk.get_center().y), Vector3(pk.size.x, 0.04, pk.size.y), Color(0.38, 0.38, 0.37))
-	var x := pk.position.x + 6.0
-	while x < pk.end.x - 4.0:
-		for z: float in [pk.position.y + 3.0, pk.end.y - 3.0]:
-			dec.batiments.uni(Vector3(x, 0.045, z), Vector3(0.12, 0.01, 4.8), Color(0.9, 0.9, 0.86))
-		x += 3.0
-	# voitures garées dans les places (deux rangs)
-	x = pk.position.x + 7.5
-	while x < pk.end.x - 6.0:
-		for z: float in [pk.position.y + 3.0, pk.end.y - 3.0]:
-			if rng.randf() < 0.45:
-				dec.voiture_garee(x, z, (0.0 if rng.randf() < 0.5 else PI) + rng.randf_range(-0.03, 0.03))
-		x += 3.0
+	ParkingPins.bords(m, dec, rng)
 	if not await regions.tranche():
 		return
 	# pavillons le long des rues : deux files par rue, recul de 17 m (js/45r2 : house)
@@ -149,7 +135,14 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 			"station":
 				await dec.station(q)
 			_:
-				await dec.facade_lieu(q, {"boutique": q.type == "magasin" and q.id != "cc_pins", "toit": "pans" if q.type == "logement" else "plat",
+				if q.id == "cc_pins":
+					# des boutiques de plain-pied sous un bardage sans fenêtres, pas un immeuble d'habitation
+					await dec.facade_lieu(q, {"boutique": true, "style": Batiments.BETON, "commerces": "pins", "H": float(q.H)})
+					if Regions.ferme():
+						return
+					ParkingPins.portail(dec, q)
+					continue
+				await dec.facade_lieu(q, {"boutique": q.type == "magasin", "toit": "pans" if q.type == "logement" else "plat",
 					"H": float(q.H)})
 		if not await regions.tranche():
 			return
@@ -180,6 +173,9 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 			m.cour_de_garage(q, regions.reseau, Cachant.volumes_de(racine), dec.pieds())
 		elif q.region == "banlieue" and q.type == "station":
 			m.piste_de_station(q, regions.reseau, Cachant.volumes_de(racine), dec.pieds())
+	await ParkingPins.amenager(m, dec, regions)
+	if Regions.ferme():
+		return
 	m.terminer(racine, Regions.VUE)
 	if not await regions.tranche():
 		return
@@ -248,24 +244,30 @@ static func _jardin(dec: DecorRegion, rng: RandomNumberGenerator, x: float, z: f
 		dec.voiture_garee(pv.x, pv.z, atan2(f.x, f.z) + (PI if rng.randf() < 0.5 else 0.0))
 	# clôture côté rue, ouverte devant l'allée et le portillon
 	var bord := f * (rue - 0.3)
-	var teinte := Color(0.2, 0.36, 0.16)
+	var teinte := Color(0.86, 0.83, 0.76)
 	var h := 1.0
 	var ep := 0.6
 	if rng.randf() < 0.45:
-		teinte = Color(0.86, 0.83, 0.76)
 		h = 0.8
 		ep = 0.22
 	var demi := 8.4                                # demi-parcelle (un pavillon tous les 17,5 m)
 	var a0 := allee - 1.7
 	var a1 := allee + 1.7
 	for seg: Vector2 in [Vector2(-demi, minf(a0, -0.7)), Vector2(maxf(a1, 0.7), demi), Vector2(a1, -0.7), Vector2(0.7, a0)]:
-		if seg.y - seg.x > 0.5:
+		if seg.y - seg.x > 0.5 and ep > 0.5:
+			var milieu := c + bord
+			dec.haie(_plan(milieu + g * seg.x), _plan(milieu + g * seg.y), h, ep)
+		elif seg.y - seg.x > 0.5:
 			dec.batiments.uni(c + bord + g * ((seg.x + seg.y) * 0.5) + Vector3(0, h * 0.5, 0), t.call(seg.y - seg.x, ep, h), teinte)
 	# haies mitoyennes et fond de jardin
 	var fond := prof * 0.5 + 9.0
-	var vert := Color(0.2, 0.36, 0.16) * rng.randf_range(0.85, 1.15)
-	dec.batiments.uni(c - g * demi - f * (fond * 0.5 - rue * 0.5) + Vector3(0, 0.7, 0), t.call(0.6, fond + rue, 1.4), vert)
-	dec.batiments.uni(c - f * fond + Vector3(0, 0.8, 0), t.call(demi * 2.0, 0.7, 1.6), vert)
+	var vert := Color(0.27, 0.42, 0.17) * rng.randf_range(0.85, 1.15)
+	dec.haie(_plan(c - g * demi + f * rue), _plan(c - g * demi - f * fond), 1.4, 0.6, 0.0, vert)
+	dec.haie(_plan(c - f * fond - g * demi), _plan(c - f * fond + g * demi), 1.6, 0.7, 0.0, vert)
+
+
+static func _plan(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
 
 
 ## Arbres d'alignement au bord des trottoirs, puis bosquets au cœur des îlots.
