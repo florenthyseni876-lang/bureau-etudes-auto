@@ -529,6 +529,7 @@ func _tache_au_sol(p: Vector3) -> void:
 	mi.mesh = disque
 	mi.position = p
 	mi.material_override = DecorRegion.mat_seuil()
+	DecorRegion.halo_de_nuit(mi)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = 110.0
 	add_child(mi)

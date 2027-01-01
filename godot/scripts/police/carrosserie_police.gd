@@ -78,7 +78,7 @@ func preparer(id: String, numero: String) -> void:
 
 
 func _maille(parent: Node3D, mesh: Mesh, liste: Array[GeometryInstance3D]) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
+	var mi := Carrosserie.maille()
 	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
@@ -99,6 +99,7 @@ func _poser_roues(m: Dictionary) -> void:
 			mm.instance_count = 2
 			_roues.append(mm)
 			var n := MultiMeshInstance3D.new()
+			n.layers = Carrosserie.COUCHE_VOITURES
 			n.multimesh = mm
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(n)

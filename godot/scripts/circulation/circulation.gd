@@ -1606,6 +1606,7 @@ func _mmi(mm: MultiMesh, mat: Material, nom: String) -> MultiMeshInstance3D:
 	for i in mm.instance_count:
 		mm.set_instance_transform(i, zero)
 	var mi := MultiMeshInstance3D.new()
+	mi.layers = Carrosserie.COUCHE_VOITURES
 	mi.multimesh = mm
 	mi.material_override = mat
 	mi.name = nom

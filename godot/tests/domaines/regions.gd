@@ -31,6 +31,7 @@ func tests() -> Array:
 		["Autoroute A4 → Corniche à 130 km/h : pire image et mémoire", _test_passage_montagne, MESURE],
 		["Trafic : vrais modèles de près, chaque voiture une fois, ombres et phares ; roues au niveau de la route partout", _test_trafic_vrais],
 		["Camions : vraies formes légères et fines, dans le gabarit, dessinés une fois, feux et ombres", _test_camions_vrais],
+		["Camions garés du port : corps léger fixe, corps fin tout près, jamais les deux", _test_camions_gares],
 		["Voitures garées : vrai modèle de près, une seule fois, caisse au loin et pour l'ombre ; rien de refait sans bouger", _test_garees],
 		["Garage de région pas encore bâti : aucun client ne se gare en ville à sa place ; partie rechargée en ville : voiture, pont et client à leur place à l'arrivée du joueur", _test_garage_pas_bati],
 	]
@@ -1113,7 +1114,7 @@ func _test_garees() -> Array:
 	cam.make_current()
 	g.set_process(false)
 	var flotte := c._flotte.map(func(m: Dictionary) -> String: return m.id)
-	r.flotte = g.voitures.size() > 40 and g.voitures.all(func(v: Dictionary) -> bool: return v.modele.id in flotte)
+	r.flotte = g.voitures.size() > 40 and g.voitures.all(func(v: Dictionary) -> bool: return v.get("lourd", false) or v.modele.id in flotte)
 	for q in 4:
 		for v in g.voitures:
 			v.attend = false
@@ -1337,3 +1338,31 @@ func _test_camions_vrais() -> Array:
 	t.imposer(-1)
 	cam.queue_free()
 	return [fautes.is_empty() and r.values().all(func(x: bool) -> bool: return x), "%s ; au plus %d triangles (fin), %d (léger) ; %s" % [r, pire[0], pire[1], "aucune faute" if fautes.is_empty() else " · ".join(fautes)]]
+
+
+func _test_camions_gares() -> Array:
+	var r := {}
+	await Regions.instance.preparer_autour(1735.0, 215.0, true)
+	var c := jeu.get_node("Circulation") as Circulation
+	c.corps.demander(CorpsLourds.IDS)
+	c.corps.finir()
+	var g := Regions.instance.get_node("Garees") as GareesRegions
+	var l := g.voitures.filter(func(v: Dictionary) -> bool: return v.get("lourd", false))
+	var genres := {}
+	for v: Dictionary in l:
+		genres[v.modele.id] = int(genres.get(v.modele.id, 0)) + 1
+	r.cinq = l.size() == 10 and genres.get("tracteur") == 5 and genres.size() == 4
+	r.attelees = range(l.size()).all(func(i: int) -> bool: return l[i].modele.id == "tracteur" or l.any(func(t: Dictionary) -> bool:
+		return t.modele.id == "tracteur" and absf(Vector2(t.x - l[i].x, t.z - l[i].z).length() - (PoidsLourds.QUEUE - PoidsLourds.L_REMORQUE * 0.5)) < 0.01))
+	g.set_process(false)
+	var cam := _camera(Vector3(1748.0, 1.7, 224.0), Vector3(1736.0, 1.5, 215.0))
+	for q in 4:
+		for v: Dictionary in g.voitures:
+			v.attend = false
+		g.mettre_a_jour(cam, q)
+		var fins: int = g.lourds.vraies[0]
+		r["q%d" % q] = (fins > 0) == (q >= 2) and fins <= int(GareesRegions.NOMBRES_LOURDS[q][0][0]) and l.all(func(v: Dictionary) -> bool:
+			return bool(v.get("cachee", false)) == (int(v.get("corps", 0)) > 0)) and l.filter(func(v: Dictionary) -> bool: return v.get("cachee", false)).size() == fins
+	g.set_process(true)
+	cam.queue_free()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; %s" % [r, genres]]
