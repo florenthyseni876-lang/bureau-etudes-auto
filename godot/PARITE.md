@@ -288,32 +288,4 @@ Les douze manques relevés (E1 à E12) sont corrigés.
 | L'équipe d'un garage à soi peut occuper tous les ponts (`js/60`) | Un pont reste réservé au joueur quand il est patron de ce garage, présent ou non, s'il y a au moins deux ponts (`Employes.pont_reserve`) ; employé ailleurs, l'équipe garde tout, sauf la règle suivante. Décidé par le joueur |
 | L'équipe prend un client dès qu'un pont est libre (`js/60`) | Patron employé ailleurs, avec une voiture déposée qui l'attend : sur le dernier pont libre, l'équipe ne prend qu'une voiture qu'elle pense finir avant 19 h (`Employes.dernier_pont`). Les retours sous garantie n'attendent pas. Accepté par le joueur le 31 décembre |
 | Aide « étape suivante » pour les quatre premières voitures (`js/46`) | Les quatre premières, puis la première fois de chaque travail (`EtapeSuivante.nouveau`) ; une phrase dit quand elle s'arrête et où la remettre |
-| Chaque écrou de roue se fait à la main, sur chaque roue (`js/46`) | La première roue touchée se fait écrou par écrou ; sur les autres roues de la même voiture, un geste fait d'un coup tous les écrous qui en sont au même point, dans le temps d'un seul (`GestesFreins._geste_ecrou`) : 32 gestes d'écrou au lieu de 80 pour quatre pneus ; le temps de l'horloge suit. Expérience et facture inchangées. Accepté par le joueur le 1er janvier |
-| Fiche de travail entière dès la première voiture (`js/41`) | Quatre premières voitures : le titre, l'étape en cours et la suivante ; la touche de la fiche montre tout (`PanneauxAtelier._courte`) |
-| « Tout faire refaire » sa voiture au comptoir (`js/53`), proposition de travail au noir dite à la première paie (`js/43`) | Mêmes choses, plus tard : la carte après 4 voitures rendues, ou tout de suite si sa voiture est en panne ; la phrase après 5. Le panneau d'annonces, lui, s'ouvre toujours à la première paie |
-| Missions d'ingénieur à volonté ; la note qui compte pour la promotion est 12, 13 puis 14 selon le grade (`js/42`) | Une mission par jour, note de 15, 16 puis 17, et 10 jours au moins à chaque grade (`MissionsBE.NOTE_GRADE`, `JOURS_GRADE`). Un grade déjà obtenu est gardé ; une partie enregistrée avant n'attend pas les 10 jours. Accepté par le joueur le 31 décembre |
-
-## Tableau par page
-
-| Fonction du web | Fichier js | État | Fichier Godot | Test |
-|---|---|---|---|---|
-| Calcul du moteur et du véhicule, contrôles | `01` à `04`, `07c`, `13` | fait | `moteur_be.gd`, `vehicule_be.gd` | bureau : 2 tests = web |
-| Dessin de la voiture | `05`, `24` | fait | `dessin_voiture_be.gd`, `vue_3d_be.gd` | captures |
-| Moteur en 3D, écorché, pièces expliquées | `06`, `07`, `07b` | fait | `moteur_3d_be.gd`, `vue_moteur_be.gd` | bureau : moteur en 3D |
-| Banc, températures, pannes, résistance, durée de vie, son | `08`, `09`, `12`, `14` | fait | `ecran_banc.gd`, `banc_be.gd` | bureau : banc = web |
-| Chambre de combustion, quatre temps, rotor | `10`, `13` | fait | `cycle_be.gd` | bureau : quatre temps |
-| Graphiques et planches chiffrées | `15`, `16` | fait | `graphe_be.gd`, `fiches_etape_be.gd` | bureau : fiches |
-| Piste, 400 m, 1 000 m, vitesse stabilisée, décors et vues | `11`, `17`, `25` | fait | `ecran_essais.gd`, `piste_be.gd` | bureau : écran des essais |
-| Endurance | `26` | fait | `ecran_essais.gd` | bureau : essais = web |
-| Réglages des sept étapes | `18`, `19` | fait | `ecran_conception.gd` | bureau : marque jouée |
-| Époques, technologies, normes, monnaies | `20` | fait | `epoques_be.gd`, `entreprise_be.gd` | bureau : 7 parties = web |
-| Siège, gamme, recherche, usine, banque, marché, historique | `21`, `22` | fait | `ecran_marque.gd` | bureau : entreprise, vingt ans |
-| Lancement, journal, sons | `22`, `23` | fait | `lancement_be.gd`, `journal_be.gd` | bureau : marque jouée |
-| Mode libre, voitures de base | `19`, `22` | fait | `libre_be.gd` | bureau : mode libre |
-| Mes moteurs | `27` | fait | `mes_moteurs_be.gd` | bureau |
-| Montage du moteur, par l'ingénieur ou par le joueur | `28` | fait | `ecran_montage.gd`, `atelier_montage_be.gd` | bureau : montage |
-| Constructeurs rivaux | `29` | fait | `rivaux_be.gd` | bureau : entreprise = web |
-| Compétition et course vue du dessus | `30` | fait | `competition_be.gd`, `course_be.gd` | bureau : marque jouée |
-| Publicité, réseau, salons, décisions | `31` | fait | `marketing_be.gd` | bureau : entreprise = web |
-| Usine de la marque sur le terrain industriel (nouveau : le web n'y montre qu'un panneau) | — | fait | `siege_marque.gd` | bureau : marque installée ; reseau : usine de l'hôte |
-| Accueil : nouvelle carrière, continuer | `22` | fait | `constructeur_be.gd` | constructeur |
+| Tout retard coûte une demi-étoile par demi-heure, deux au plus (`js/41`) | Pas de retard compté la première fois de chaque travail (`Atelier.sans_delai`) ; pour une panne, à partir du moment où la cause est trouvée. L'écran dit « première fois : prenez votre temps ». À deux, chacun a ses premières fois ; les salariés et le travail au noir ne sont pas concernés ; dans une partie ancienne, ce qui a déjà rapporté de l'expérience est connu. Accepté par le joueur le 1er janvier |

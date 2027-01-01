@@ -8,7 +8,7 @@ extends RefCounted
 ## Ajouter un message = une ligne dans TYPES : `de` = "hote", "invite" ou "deux" ; `champs` = nom → règle :
 ##   ["d", taille] dictionnaire (taille de son texte JSON) · ["l", nombre] liste · ["n", min, max] nombre fini · ["i", min, max] entier · ["t", longueur] texte sans caractère de contrôle · ["b"] oui / non
 
-const VERSION := 14                 ## à monter dès que les messages ou les règles à deux changent
+const VERSION := 15                 ## à monter dès que les messages ou les règles à deux changent
 const TAILLE_MAX := 64 * 1024
 const MONDE := 6000.0               ## m : bornes des positions (Regions.MONDE et ses abords)
 
@@ -37,7 +37,7 @@ const TYPES := {
 	"siege": {"de": "hote", "champs": {"nom": ["t", 40]}},     # marque installée sur le terrain industriel ("" : aucune), son usine se voit chez l'invité
 	"mot": {"de": "deux", "champs": {"txt": ["t", 80]}},
 	# atelier (AtelierADeux) : l'invité demande (n = numéro de la demande), l'hôte décide et montre le résultat
-	"capacites": {"de": "invite", "champs": {"xp": ["d", 1000], "outils": ["d", 500]}},
+	"capacites": {"de": "invite", "champs": {"xp": ["d", 1000], "outils": ["d", 500], "faits": ["l", 200]}},      # faits : les pièces qu'il a déjà changées une fois
 	"geste": {"de": "invite", "champs": {"n": ["i", 1, 1 << 40], "nom": ["t", 80], "vu": ["t", 200]}},
 	"tenir": {"de": "invite", "champs": {"n": ["i", 1, 1 << 40], "nom": ["t", 80]}},
 	"lacher": {"de": "invite", "champs": {}},
@@ -46,7 +46,7 @@ const TYPES := {
 	"note": {"de": "hote", "champs": {"txt": ["t", 400], "genre": ["t", 12]}, "facultatif": {"cle": ["t", 12]}},
 	"heure": {"de": "hote", "champs": {"j": ["i", 0, 1000000], "mn": ["n", 0.0, 1440.0]}},
 	"garage": {"de": "hote", "champs": {"rep": ["n", 0.0, 100.0], "zone": ["t", 24], "emploi": ["d", 2000],
-		"mains": ["l", 40], "outils": ["d", 500], "xp": ["d", 1000], "stock": ["d", 8000],
+		"mains": ["l", 40], "outils": ["d", 500], "xp": ["d", 1000], "faits": ["l", 200], "stock": ["d", 8000],
 		"cmd": ["l", 40],              # commandes attendues par ce garage (StockAtelier.cmd)
 		"depots": ["d", 30000]}},      # réserves des garages de l'hôte où des voitures déposées attendent : {garage: {pièce: nombre}}
 	# copie du suivi de gestion d'un garage de l'hôte (Gestion.exporter), en morceaux

@@ -5,6 +5,7 @@ extends SuiteTests
 func tests() -> Array:
 	return [
 		["Débuts : aide à la première fois de chaque travail, jamais si le joueur l'a coupée ni dans une partie avancée ; fiche courte ; soir ; pièces à inspecter d'abord ; « Tout faire refaire » et travail au noir plus tard", _test_debuts],
+		["Première fois de chaque travail : pas de retard compté, l'écran le dit ; ensuite le délai compte", _test_premiere_fois],
 		["Guidage : la flèche ne regarde jamais en arrière et la distance ne fait que baisser", _test_fleche],
 		["Aide au placement sur chaque pont de chaque garage ; descendue mal placée, la voiture n'est pas dite « sur le pont »", _test_ponts],
 		["Outil resté loin de la voiture : l'aide y mène sans dire de revenir", _test_bac],
@@ -111,6 +112,57 @@ func _test_debuts() -> Array:
 	car.c.stats.jobs = 5
 	car.noir.debloque()
 	r.phrase = "au noir" in " ".join(Interface.notifications_visibles())
+	Sauvegarde.appliquer(garde)
+	Interface.effacer_notifications()
+	await _images(3)
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
+
+
+func _test_premiere_fois() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var a := jeu.atelier
+	var garde: Variant = JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire()))
+	var r := {}
+	jeu.descendre()
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	car.embaucher("apprenti")
+	Partie.jour = 3
+	Partie.minute = 600.0
+	a.stats = {"rendues": 6, "note": 30, "gain": 0.0, "pannes": 2, "faits": {"huile": 1, "filtre_huile": 1}}
+	var venir := func(options: Dictionary) -> Dictionary:
+		return a.faire_venir_client(true, options, "garage1")
+	# quatre pneus, jamais faits : rendus cinq heures après, sans retard
+	var pneus: Dictionary = venir.call({"travaux": ["pneus"], "nom": "Pneus", "mdl": "clio4"})
+	pneus.etat = "accueil"
+	var lu := MotsBE.lu(PanneauxAtelier.comptoir(a, "garage1"))
+	Interface.fermer_tout()
+	r.carte = "première fois : prenez votre temps" in lu and not "À rendre dans" in lu
+	a.accepter(pneus)
+	pneus.done.pneus = 1
+	r.a_l_heure = float(ReglesAtelier.evaluer(pneus, {"ot": a.t_ouvert() + 300.0}).retard) == 0.0
+	r.fiche = "Première fois : prenez votre temps" in PanneauxAtelier.heure_promise(a, pneus)
+	a.stats.faits.merge(pneus.done)
+	a.fermer_a_moi(pneus, a.voiture_de(pneus))
+	# la deuxième fois, le délai compte
+	var encore: Dictionary = venir.call({"travaux": ["pneus"], "nom": "Pneus", "mdl": "clio4"})
+	a.accepter(encore)
+	encore.done.pneus = 1
+	r.ensuite = float(ReglesAtelier.evaluer(encore, {"ot": a.t_ouvert() + 300.0}).retard) > 0.0
+	a.fermer_a_moi(encore, a.voiture_de(encore))
+	# une panne : le délai compte tant que la cause n'est pas trouvée, puis s'arrête si la réparation est nouvelle
+	var panne: Dictionary = venir.call({"symp": "demarre", "mdl": "clio4"})
+	r.panne = panne.symp is Dictionary
+	if r.panne:
+		a.accepter(panne)
+		var avant := float(panne.promis)
+		a.stats.faits.erase(str(panne.symp.c))
+		a.deposer_usagee(panne, str(panne.symp.c))
+		r.cause = avant < 1.0e8 and float(panne.promis) >= 1.0e9
+	# travail au noir et voiture de l'équipe : pas concernés
+	var autre := pneus.duplicate()
+	autre.ordre = ["embrayage"]
+	r.concerne = a.sans_delai(autre) and not a.sans_delai(autre.merged({"noir": {}})) and not a.sans_delai(autre.merged({"staff": {}}))
 	Sauvegarde.appliquer(garde)
 	Interface.effacer_notifications()
 	await _images(3)
@@ -326,6 +378,7 @@ func _test_poste() -> Array:
 	Partie.minute = 600.0
 	var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "golf7"}, "garage1")
 	a.accepter(o)
+	o.erase("premiere")
 	o.promis = a.t_ouvert() + 90.0
 	r.heure = "À rendre avant 11 h 30" in PanneauxAtelier.fiche(a) and not "fbb83f" in PanneauxAtelier.heure_promise(a, o)
 	o.promis = a.t_ouvert() + 20.0

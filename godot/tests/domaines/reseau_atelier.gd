@@ -114,11 +114,14 @@ func _test_atelier_travail() -> Array:
 	var a := jeu.atelier
 	r.uni = await _debut(b)
 	a.gestes_detailles = false
+	a.stats.faits = {"batterie": 1}
 	await _pied(b, a.garages["garage1"].comptoir.global_position + Vector3(1.0, 0, 0))
 	var o := await _client({"travaux": ["batterie"], "nom": "Batterie", "rend": false})
 	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id))
 	await b.dire("agir", ["accepter", o.id, ""])
 	r.accepte = await _jusqua(func() -> bool: return o.etat == "travail")
+	# l'hôte a déjà changé une batterie, pas l'invité : pour lui, pas de délai
+	r.premiere_invite = o.has("premiere") and float(o.promis) >= 1.0e9 and a.stats.faits.has("batterie")
 	var stock := a.stock.qte("garage1", "batterie")
 	await _pied(b, a.garages["garage1"].etagere.global_position + Vector3(0.8, 0, 0))
 	await b.dire("agir", ["prendre", "garage1", "batterie"])
@@ -146,6 +149,9 @@ func _test_atelier_travail() -> Array:
 	r.xp_hote = JSON.stringify(a.xp) == xp
 	var d := await _vu(b, func(x: Dictionary) -> bool: return float(x.xp.electricite) > 900.0 or float(x.xp.entretien) > 900.0)
 	r.xp_invite = not d.is_empty()
+	# la prochaine ne sera plus sa première, chez lui non plus ; l'hôte garde les siennes
+	r.faits_invite = not (await _vu(b, func(x: Dictionary) -> bool: return "batterie" in x.faits)).is_empty() and _s().atelier.faits_ami.has("batterie")
+	r.faits_hote = a.stats.faits.keys() == ["batterie"]
 	var refus := await _refus(b, r)
 	b.queue_free()
 	return [r.values().all(func(x: bool) -> bool: return x), "%s · payé %s%s" % [r, Partie.euros(paye), refus]]
@@ -436,11 +442,14 @@ func _test_atelier_sauvegarde() -> Array:
 	Partie.jour = 30
 	# il gagne un peu d'expérience pendant la partie, puis part
 	_s().atelier.xp_ami["freinage"] = 950.0
+	_s().atelier.faits_ami["pneus"] = 1
+	a.stats.faits = {"batterie": 1}
 	await _vu(b, func(x: Dictionary) -> bool: return x.xp.freinage == 950.0)
 	await b.dire("quitter_a_deux")
 	d = await _vu(b, func(x: Dictionary) -> bool: return not x.invite)
 	r.retrouvee = not d.is_empty() and d.argent == 777.0 and d.jour == 1 and d.ordres.is_empty() and d.xp.freinage == 950.0 and float(d.xp.get("moteur", 0.0)) == 0.0
 	r.disque = not d.is_empty() and d.disque.partie.argent == 777.0 and d.disque.sections.atelier.xp.freinage == 950.0
+	r.faits = not d.is_empty() and "pneus" in d.faits and not "batterie" in d.faits and d.disque.sections.atelier.stats.faits.has("pneus")
 	r.tuning_reprend = not d.is_empty() and d.tuning.actif and d.tuning.commandes == seul.commandes and is_equal_approx(d.tuning.usure, seul.usure)
 	r.usure_reprend = not d.is_empty() and d.usure_active and d.depannage_actif
 	# coupure nette au milieu : le disque a toujours sa partie
@@ -496,9 +505,9 @@ func _test_atelier_triche() -> Array:
 	await ici.call(Vector3(200, 0, 200))
 	r.pas_de_resultats = Partie.argent == argent and Partie.jour == 1 and JSON.stringify(a.stock.ecrire()) == stock and s.a_deux()
 	# une expérience absurde est bornée, une seule fois ; rien d'inconnu n'entre
-	tom.t.envoyer(1, MessagesReseau.ecrire("capacites", {"xp": {"moteur": 1e30, "electricite": 900.0, "vol": 5.0}, "outils": {"cle_dyn": 1.0, "canon": 1.0}}), true)
+	tom.t.envoyer(1, MessagesReseau.ecrire("capacites", {"xp": {"moteur": 1e30, "electricite": 900.0, "vol": 5.0}, "outils": {"cle_dyn": 1.0, "canon": 1.0}, "faits": ["huile", "lingot", 3.0]}), true)
 	await tour.call(func() -> bool: return not s.atelier.xp_ami.is_empty())
-	r.bornee = s.atelier.xp_ami.moteur == AtelierADeux.XP_MAX and not s.atelier.xp_ami.has("vol") and not s.atelier.mains.outils.has("canon")
+	r.bornee = s.atelier.xp_ami.moteur == AtelierADeux.XP_MAX and not s.atelier.xp_ami.has("vol") and not s.atelier.mains.outils.has("canon") and s.atelier.faits_ami == {"huile": 1}
 	# de l'autre bout de la ville
 	r.loin = await action.call("capot", o.id, "1") == "Approchez-vous." and await action.call("prendre", "garage1", "huile") == "Approchez-vous." and int(o.st.capot) == 0
 	await ici.call(_a_cote(o))

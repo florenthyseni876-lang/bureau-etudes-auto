@@ -85,7 +85,7 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 			if part > 0.0:
 				lignes.append(["Votre part", _e(part)])
 			if promis <= 660 or int(a.stats.rendues) > 0:      # à la toute première voiture, rien ne presse : un mot de moins à lire
-				lignes.append(["À rendre", "rien ne presse"] if promis > 660 else ["À rendre dans", ("%d h %02d" % [promis / 60, promis % 60] if promis >= 60 else "%d min" % promis) + " d'ouverture"])
+				lignes.append(["À rendre", "première fois : prenez votre temps"] if a.sans_delai(o) else ["À rendre", "rien ne presse"] if promis > 660 else ["À rendre dans", ("%d h %02d" % [promis / 60, promis % 60] if promis >= 60 else "%d min" % promis) + " d'ouverture"])
 			var sous := _ligne_voiture(o) + ("\nIl veut récupérer ses anciennes pièces." if o.get("rend", false) else "")
 			var attente := livraison_a_prevoir(a, o)
 			if attente != "":
@@ -140,7 +140,7 @@ static func livraison_a_prevoir(a: Atelier, o: Dictionary) -> String:
 		due = maxi(due, arrive)
 	var ouvert := floorf(due / 1440.0) * 660.0 + clampf(fmod(due, 1440.0) - ReglesAtelier.OUVERTURE, 0.0, 660.0)
 	return "Pas en stock : %s. Livraison %s%s" % [PremierClient._noms(o, manque), StockAtelier.texte_echeance(due, a.t_abs()),
-		" : la voiture sera rendue en retard, et le client le notera." if ouvert > float(o.promis) else "."]
+		" : la voiture sera rendue en retard, et le client le notera." if ouvert > float(o.promis) and not a.sans_delai(o) else "."]
 
 
 ## Accueil d'un garage où le joueur ne travaille pas : taux, clientèle, travaux (le lot carrière y proposera l'embauche).
@@ -693,7 +693,7 @@ static func carnet(a: Atelier) -> Panneau:
 				"clé au comptoir jusqu'au jour %d" % (int(o.depot.jour) + Depots.JOURS) if o.etat == "depot" else "vous avez la clé, sans délai"], [], [], ORANGE)
 			continue
 		var retard := a.t_ouvert() > float(o.promis)
-		p.carte(o_ordres, "%s · %s (%s)" % [a.nom_voiture(o), a.demande(o), _progres(a, o)], _ligne_voiture(o) + ("\nEn retard sur la promesse faite au client." if retard else "\nPromis dans environ %d min de travail." % int(maxf(0.0, float(o.promis) - a.t_ouvert()))),
+		p.carte(o_ordres, "%s · %s (%s)" % [a.nom_voiture(o), a.demande(o), _progres(a, o)], _ligne_voiture(o) + ("\nEn retard sur la promesse faite au client." if retard else "\nPremière fois : prenez votre temps." if o.has("premiere") else "\nPromis dans environ %d min de travail." % int(maxf(0.0, float(o.promis) - a.t_ouvert()))),
 			[], [], ROUGE if retard else Color(0, 0, 0, 0))
 	var o_xp := p.onglet("Expérience")
 	for k: String in ReglesAtelier.competences():
@@ -903,8 +903,10 @@ static func _fiche_ordres(a: Atelier) -> String:
 	return "\n".join(lignes)
 
 
-## « À rendre avant 14 h 05 », en orange la dernière demi-heure ; "" si rien ne presse.
+## « À rendre avant 14 h 05 », en orange la dernière demi-heure ; la première fois d'un travail : « prenez votre temps » ; "" si rien ne presse.
 static func heure_promise(a: Atelier, o: Dictionary) -> String:
+	if o.has("premiere"):
+		return "[color=#7fe08a]Première fois : prenez votre temps[/color]"
 	var reste := float(o.get("promis", 1e9)) - a.t_ouvert()
 	if Atelier.a_moi(o) or reste > 660.0:
 		return ""
