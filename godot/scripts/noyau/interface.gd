@@ -88,6 +88,7 @@ const DUREE_MAX := 9.0             ## … au plus
 const SUITE_MAX := 14.0            ## … ou plus si d'autres se lisent avant lui : en tout, au plus
 const MESSAGES_MAX := 3            ## à l'écran en même temps ; deux devant une fenêtre, dont le titre reste lisible
 const RANGS := {"bien": 1, "attention": 2, "alerte": 3}      ## une information : 0
+const VU_MS := 1000                ## moins longtemps à l'écran : personne ne l'a vu
 const PATIENCE := 10.0             ## s : une information qui n'a pas trouvé de place d'ici là n'est plus dite
 
 var _en_attente: Array[Dictionary] = []      ## messages sans place : {texte, genre, cle, a}
@@ -168,10 +169,13 @@ func _moins_important(l: Array[Node]) -> Node:
 	return m
 
 
-## Laisse sa place ; un message important (ou n'importe lequel, si `garder`) reviendra dès qu'il y en aura une.
+## Laisse sa place. Il reviendra dès qu'il y en aura une s'il est important, si `garder`, ou si personne n'a pu le voir : deux messages
+## arrivés ensemble, le second chassait le premier avant même la première image.
 func _chasser(n: Node, garder := false) -> void:
-	if garder or _rang(n) >= 2:
-		_en_attente.push_front({"texte": (n.get_child(0) as Label).text, "genre": n.get_meta("genre"), "cle": n.get_meta("cle"), "a": Time.get_ticks_msec()})
+	var depuis := int(n.get_meta("a"))
+	var pas_vu := Time.get_ticks_msec() - depuis < VU_MS
+	if garder or pas_vu or _rang(n) >= 2:
+		_en_attente.push_front({"texte": (n.get_child(0) as Label).text, "genre": n.get_meta("genre"), "cle": n.get_meta("cle"), "a": depuis if pas_vu else Time.get_ticks_msec()})
 	n.get_parent().remove_child(n)
 	n.queue_free()
 

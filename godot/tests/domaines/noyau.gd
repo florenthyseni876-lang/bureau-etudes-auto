@@ -94,6 +94,18 @@ func _test_messages() -> Array:
 	Interface.notifier("M. Roux est reparti", "attention", Atelier.cle_client("M. Roux"))
 	r.perimes = Interface._en_attente.map(func(m: Dictionary) -> String: return m.texte) == ["Mme Rey arrive", "M. Roux est reparti"] and Atelier.cle_client("Mme Rey").length() <= 12
 	Interface.effacer_notifications()
+	# une information chassée à l'instant où elle arrive n'a été vue de personne : elle revient
+	Interface.notifier("Panne A", "attention")
+	Interface.notifier("Panne B", "attention")
+	Interface.notifier("2 clients attendent", "info", "file")
+	Interface.notifier("Mme Rey s'impatiente", "attention")
+	r.chassee = not "2 clients attendent" in vus.call()
+	r.revenue = false
+	var limite := Time.get_ticks_msec() + 20000
+	while not r.revenue and Time.get_ticks_msec() < limite:
+		await get_tree().process_frame
+		r.revenue = "2 clients attendent" in vus.call()
+	Interface.effacer_notifications()
 	Interface.signaler("✓ Partie enregistrée")
 	r.signe = Interface._signe.is_visible_in_tree() and (vus.call() as Array).is_empty()
 	return [r.values().all(func(x: bool) -> bool: return x), str(r)]

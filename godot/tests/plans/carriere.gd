@@ -50,6 +50,11 @@ func plans() -> Dictionary:
 		"immo_biens": [15.0 * 60, _plan_immo_biens],
 		"immo_garage_prive": [15.0 * 60, _plan_immo_voitures],
 		"immo_garder_voiture": [15.0 * 60, _plan_immo_garder],
+		"siege_marque": [11.0 * 60, _plan_siege.bind(Vector2(17.0, -14.0), 4.5, Vector2(-3.0, 18.0))],
+		"siege_marque_pieton": [16.0 * 60, _plan_siege.bind(Vector2(3.0, -1.5), 1.7, Vector2(-8.0, 14.0))],
+		"siege_marque_haut": [11.0 * 60, _plan_siege.bind(Vector2(-26.0, -16.0), 22.0, Vector2(0.0, 18.0))],
+		"siege_marque_nuit": [22.5 * 60, _plan_siege.bind(Vector2(17.0, -14.0), 4.5, Vector2(-3.0, 18.0))],
+		"siege_terrain": [11.0 * 60, _plan_siege.bind(Vector2(17.0, -14.0), 4.5, Vector2(-3.0, 18.0), "")],
 		"immo_a_vendre": [11.0 * 60, _plan_immo_facade.bind("loge3")],
 		"immo_a_vendre_garage": [11.0 * 60, _plan_immo_facade.bind("garage5")],
 		"carriere_magasin": [15.0 * 60, _plan_magasin],
@@ -594,3 +599,15 @@ func _plan_objectif_stage(fenetre: bool) -> void:
 func _plan_recruter() -> void:
 	PanneauxEmployes.recruter(_patron_equipe(), "garage1")
 	await _attendre(30)
+
+
+## Usine d'une marque sur le terrain industriel ("" : le terrain à vendre, au même endroit). `oeil` et `cible` : (u, v) du terrain.
+func _plan_siege(oeil: Vector2, haut: float, cible: Vector2, marque := "Automobiles Vallon") -> void:
+	var car := jeu.get_meta("carriere") as Carriere
+	_a_pied()
+	car.immo._terrain(marque)
+	var z := Monde.zone("terrain")
+	jeu.pieton.global_position = Monde.loc(z, -26.0, -6.0)
+	jeu.camera.changer_mode("libre")
+	jeu.camera.look_at_from_position(Monde.loc(z, oeil.x, oeil.y) + Vector3(0, haut, 0), Monde.loc(z, cible.x, cible.y) + Vector3(0, 3.5, 0))
+	await _attendre(20)
