@@ -144,8 +144,16 @@ func _test_premiere_fois() -> Array:
 	pneus.done.pneus = 1
 	r.a_l_heure = float(ReglesAtelier.evaluer(pneus, {"ot": a.t_ouvert() + 300.0}).retard) == 0.0
 	r.fiche = "Première fois : prenez votre temps" in PanneauxAtelier.heure_promise(a, pneus)
+	# deux voitures de pneus prises en même temps : la première rendue, l'autre garde ce qu'on lui a promis, et l'écran aussi
+	var jumelle: Dictionary = venir.call({"travaux": ["pneus"], "nom": "Pneus", "mdl": "clio4"})
+	a.accepter(jumelle)
 	a.stats.faits.merge(pneus.done)
 	a.fermer_a_moi(pneus, a.voiture_de(pneus))
+	jumelle.done.pneus = 1
+	r.jumelle = float(ReglesAtelier.evaluer(jumelle, {"ot": a.t_ouvert() + 300.0}).retard) == 0.0 and "Première fois : prenez votre temps" in PanneauxAtelier.heure_promise(a, jumelle) \
+		and not "À rendre dans" in MotsBE.lu(PanneauxAtelier.comptoir(a, "garage1"))
+	Interface.fermer_tout()
+	a.fermer_a_moi(jumelle, a.voiture_de(jumelle))
 	# la deuxième fois, le délai compte
 	var encore: Dictionary = venir.call({"travaux": ["pneus"], "nom": "Pneus", "mdl": "clio4"})
 	a.accepter(encore)
