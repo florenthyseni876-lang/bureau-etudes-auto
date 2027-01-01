@@ -12,6 +12,7 @@ var _phrases := {}                ## phrase sans chiffres → {t, reste, lieu, v
 var _oisif := 0.0
 var _pages := {}
 var _clients := 0
+var _noms := {}                   ## clients et voitures rencontrés, chiffres masqués
 var _etat_dit := 0
 var _de_memoire := {}
 var _derniere := ""
@@ -70,11 +71,14 @@ func _lire_un_peu(dt: float) -> void:
 				_phrases[x[0]].total = _phrases[x[0]].reste
 				if x[2] == "message":
 					print("MESSAGE %5.0f s · %s · %s" % [_image / 60.0, Partie.heure_texte(), x[1]])
+			if not _phrases[x[0]].la and _phrases[x[0]].lu and _image - int(_phrases[x[0]].get("fin", 0)) > 120:
+				_phrases[x[0]].fois = int(_phrases[x[0]].get("fois", 1)) + 1      # le même texte revient : il ne le relit pas, on compte ce que cela pèserait
 			_phrases[x[0]].la = true
 		for k: String in _phrases:
 			var q: Dictionary = _phrases[k]
 			if q.la and not la.has(k):
 				q.la = false
+				q.fin = _image
 				if not q.lu:
 					q.lu = true
 					if q.reste > 0.35 * float(q.total):
@@ -157,6 +161,9 @@ func _partie() -> bool:
 		seed(int(OS.get_environment("GRAINE")))
 	var fin := float(OS.get_environment("MINUTES") if OS.has_environment("MINUTES") else "60") * 60.0
 	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
+		if nom == "atelier:client_arrive":
+			for n: String in [str(d.ordre.client), a.nom_voiture(d.ordre)]:
+				_noms[RegEx.create_from_string("[0-9]+([.,][0-9]+)?").sub(n, "#", true)] = true
 		if nom == "atelier:voiture_rendue":
 			_fini = "%s, note %s" % [", ".join((d.travaux as Array).map(func(x: Variant) -> String: return str(x))), d.note])
 	await _images(60)
@@ -206,6 +213,7 @@ func _partie() -> bool:
 		if _oisif > 150.0:
 			await _debloquer()
 			_oisif = 0.0
+	_retours()
 	dire("BILAN %d clients rendus, jour %d, argent %s, poste %s" % [int(a.stats.rendues), Partie.jour, Partie.euros(Partie.argent), _car().employeur().nom])
 	return true
 
@@ -217,6 +225,25 @@ func _debloquer() -> void:
 		if o.etat == "travail":
 			dire("DÉBLOQUÉ par le script : travail fini d'un coup (%s) : %s" % [o.nom, a.travail_auto(o, false)])
 			return
+
+
+## Les textes qui reviennent, mot pour mot ou au client, à la voiture et aux chiffres près : fois × secondes de lecture.
+func _retours() -> void:
+	var l := {}
+	for k: String in _phrases:
+		var q: Dictionary = _phrases[k]
+		var cle := k
+		for n: String in _noms:
+			cle = cle.replace(n, "…")
+		var d: Dictionary = l.get_or_add(cle, {"n": 0, "s": 0.0, "identiques": 0, "lieu": q.lieu})
+		d.n += int(q.get("fois", 1))
+		d.s += float(q.total) * int(q.get("fois", 1))
+		d.identiques = maxi(d.identiques, int(q.get("fois", 1)))
+	var t := l.keys()
+	t.sort_custom(func(a: String, b: String) -> bool: return l[a].s > l[b].s)
+	for k: String in t.slice(0, 60):
+		if l[k].n > 1:
+			print("RETOUR;%d;%.0f;%d;%s;%s" % [l[k].n, l[k].s, l[k].identiques, l[k].lieu, k])
 
 
 ## La fenêtre liste les pièces : il inspecte la première qui le propose, puis la suivante, jusqu'à ce que l'étape change.
@@ -341,6 +368,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			return false
 		if not monter:
 			var cour: Rect2 = a.garages[z].cour
+			var d0 := Vector2(v.position.x, v.position.z)
 			v.commande_externe = {"gaz": -0.5, "volant": 0.0}
 			for i in 1200:
 				if cour.grow(-0.8).has_point(Vector2(v.position.x, v.position.z)):
@@ -349,6 +377,9 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			v.commande_externe = {"gaz": 0.6, "volant": 0.0}
 			await _images(40)
 			v.commande_externe = {}
+			if OS.has_environment("MOTS"):
+				dire("RECUL de %s à %s, cap %.2f, vitesse %.1f, cour %s ; voitures proches : %s" % [d0, Vector2(v.position.x, v.position.z), v.physique.ry, v.physique.u, cour,
+					jeu.voitures.filter(func(x: Voiture) -> bool: return is_instance_valid(x) and x != v and x.global_position.distance_to(v.global_position) < 12.0).map(func(x: Voiture) -> String: return "%s %s" % [x.name, x.global_position])])
 			if not cour.has_point(Vector2(v.position.x, v.position.z)):      # il recule tout droit, sans savoir corriger : on l'y pose
 				var place := (a.garages[z] as GarageAtelier).place_libre(jeu.voitures.filter(func(x: Voiture) -> bool: return x != v))
 				if place >= 0:
