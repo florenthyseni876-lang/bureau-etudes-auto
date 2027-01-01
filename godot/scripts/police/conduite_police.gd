@@ -314,6 +314,8 @@ func repartir(u: UnitePolice, dt: float) -> void:
 			if u.t_gene > 0.0:
 				# marche arrière, roues droites
 				u.t_gene -= dt
+				if u.phys == null:
+					preparer(u)
 				u.phys.pas({"gaz": -0.7 if u.t_gene > 0.5 else 0.3, "volant": 0.0, "frein": u.t_gene < 0.3, "aides": true}, dt)
 				u.deplacer()
 				return
