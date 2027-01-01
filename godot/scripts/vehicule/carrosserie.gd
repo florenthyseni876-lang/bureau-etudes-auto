@@ -98,6 +98,10 @@ func _enter_tree() -> void:
 	accorder_portee()
 
 
+## Au-delà (m), une voiture fait moins de 6 pixels et une roue moins de 2 : plus dessinées. Vues de l'autoroute, les six voitures garées du
+## centre-ville coûtaient 60 appels de rendu.
+const FIN_VOITURE := 450.0
+const FIN_ROUES := 250.0
 ## Jusqu'où va le corps simple ; au-delà, un corps plus léger encore (TresLoin).
 static func _portee_simple(portee: float) -> float:
 	return minf(PORTEE_SIMPLE, portee * 2.0)
@@ -213,7 +217,7 @@ func _caisse(corps: Node3D) -> void:
 	caisse.set_instance_shader_parameter(&"portee", _portee)      # les vitres s'assombrissent avant de passer au corps simple
 	var loin := _instance(corps, modele.lointain, "Lointain", _portee_simple(portee_detail), portee_detail)
 	loin.set_surface_override_material(0, mat_caisse)
-	var tres_loin := _instance(corps, modele.tres_loin, "TresLoin", 0.0, _portee_simple(portee_detail))
+	var tres_loin := _instance(corps, modele.tres_loin, "TresLoin", FIN_VOITURE, _portee_simple(portee_detail))
 	tres_loin.set_surface_override_material(0, mat_caisse)
 	# projecteurs (allumés la nuit) aux deux optiques
 	var p: Vector3 = modele.phare
@@ -720,7 +724,7 @@ func _roues() -> void:
 		cote.rotation.y = 0.0 if gauche else PI   # la face de la jante regarde vers l'extérieur
 		tourne.add_child(cote)
 		_instance(cote, r.roue, "Roue", portee_detail)
-		var loin := _instance(cote, r.loin, "RoueLointaine", 0.0, portee_detail)
+		var loin := _instance(cote, r.loin, "RoueLointaine", FIN_ROUES, portee_detail)
 		loin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var frein := Node3D.new()
 		frein.name = "Frein"

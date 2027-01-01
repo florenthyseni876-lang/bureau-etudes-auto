@@ -416,6 +416,9 @@ Couche d'éclairage : tout ce qui est voiture (joueur, clients, police, ville, r
 créer ses maillages par `Carrosserie.maille()`. Les deux phares d'une voiture éclairent tout le reste ; une troisième lumière, douce, n'éclaire
 que cette couche : la voiture qui précède garde sa couleur. Les glissières et murets des routes (`RouteMaillage`) y sont aussi. Une lampe ordinaire (masque par défaut) éclaire les deux.
 
+Rien d'invisible n'est dessiné : `DecorRegion.halo_de_nuit(g)` pour toute lueur au sol (cachée le jour) ; une voiture s'arrête à `FIN_VOITURE`, ses roues
+à `FIN_ROUES`.
+
 ### Voitures de police
 `UnitePolice` a un modèle visible (`MODELES`, `POSTES` selon l'état) et une conduite (`MECANIQUES`, même rang). Près du joueur :
 `CarrosseriePolice` (vrai modèle, 17 appels de rendu, `animer`) ; au loin, la caisse simple. `LivreePolice` dessine bandes, lettres, rampe et
