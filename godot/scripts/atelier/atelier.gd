@@ -1305,6 +1305,9 @@ const SORTIE_MIN := 2.0            ## min : ce que met une voiture finie à dég
 var passe_vite := false:          ## la journée file (FinDeJournee) : une voiture finie ne roule pas, elle libère son pont après SORTIE_MIN
 	set(oui):
 		passe_vite = oui
+		for o: Dictionary in ordres if oui else []:          # celles qui roulaient déjà vers la sortie : le temps file pour elles aussi
+			if o.get("etat", "") == "depart":
+				o.part_a = t_abs() + SORTIE_MIN
 		if not oui:
 			_partir_d_un_coup(INF)
 

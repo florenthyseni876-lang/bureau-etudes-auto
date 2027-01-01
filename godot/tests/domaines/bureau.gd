@@ -2046,12 +2046,13 @@ func _test_fin_de_journee_coupee() -> Array:
 		Partie.a_deux = false
 		var p := Interface.panneau_actif()
 		var titre: String = p.titre if p else ""
+		var pourquoi: String = MotsBE.lu(p) if p else ""
 		Interface.fermer_tout()                       # le bilan, comme toute fenêtre, arrête l'heure tant qu'on le lit
 		for i in 5:
 			await get_tree().process_frame
 		var libre: bool = Interface.detournees == null and not Sauvegarde.differee() and Partie._arrets.is_empty() and (jeu == null or not jeu.atelier.passe_vite)
 		if cas in ["police", "ami"]:                  # le passage s'arrête là, avec son bilan
-			libre = libre and Partie.minute < heure + 10.0 and titre == "Il est %s" % Immobilier.heure(int(Partie.minute))
+			libre = libre and ("La police vous cherche" if cas == "police" else "Un ami vous rejoint") in pourquoi and Partie.minute < heure + 10.0 and titre == "Il est %s" % Immobilier.heure(int(Partie.minute))
 		elif cas == "rechargee":
 			libre = libre and Partie.minute < 510.0 and not titre.begins_with("Il est")
 		r[cas] = en_route and libre

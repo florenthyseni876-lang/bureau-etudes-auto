@@ -6,6 +6,7 @@ extends Node
 ##   godot … res://tests/longue_seance.tscn -- [--jours=30] [--trimestres=40] [--vie=cumul]
 ## cumul : dès le premier jour, deux garages à soi avec leur équipe (Garage du Coin et garage du Port) et un emploi chez Ventoux ; une ligne
 ## « argent » par jour en plus. Un jour sur sept, on travaille au Port.
+## ingenieur : les mêmes garages, mais l'emploi est au Centre technique : une mission remise vers 11 h, puis « Finir la journée », chaque jour.
 
 const F := "user://longue_seance.json"
 const PAS := 6.0                    ## minutes de jeu ajoutées à chaque image
@@ -21,6 +22,8 @@ var action := ""                     ## ce que fait la séance, pour savoir d'o�
 var pires := {}                     ## action → [pire image (ms), nombre d'images de plus de 50 ms]
 var _avant := 0
 var cumul := false
+var ingenieur := false
+var _voiture_rendue: EntrepriseBE      ## projet remis à chaque mission
 var _rendues := {}                  ## jour en cours : qui a rendu combien de voitures, clients partis
 var _evenements: Array[String] = []
 
@@ -82,7 +85,8 @@ func _derouler() -> void:
 		jeu.atelier.xp[k] = 2000.0
 	jeu.atelier.reputation = 60.0
 	car.embaucher("meca")
-	cumul = "--vie=cumul" in OS.get_cmdline_user_args()
+	ingenieur = "--vie=ingenieur" in OS.get_cmdline_user_args()
+	cumul = ingenieur or "--vie=cumul" in OS.get_cmdline_user_args()
 	if cumul:
 		_deux_garages()
 	var debut := Time.get_ticks_msec()
@@ -128,6 +132,67 @@ func _deux_garages() -> void:
 			_rendues[k] = int(_rendues.get(k, 0)) + 1)
 
 
+func _journee_d_ingenieur(j: int) -> void:
+	if car.c.emp != "ing":
+		car.embaucher("ing")
+		car.c.grade_jour = Partie.jour
+	await _rouler(j)
+	var z := Monde.zone("bureau")
+	jeu.descendre()
+	jeu.pieton.placer(Vector3(z.porte.x, 0, z.porte.y), 0.0)
+	action = "au Centre, le matin"
+	while Partie.minute < 660.0:
+		Partie.minute += PAS
+		await _images(3)
+	# une fenêtre ouverte arrête l'heure
+	await _ouvrir_un_ecran(j)
+	var p := MissionsBE.centre(car)
+	var m0 := Partie.minute
+	await _images(60)
+	if Partie.minute != m0:
+		fautes.append("jour %d : l'heure a tourné de %.2f min derrière la fenêtre du Centre" % [j + 1, Partie.minute - m0])
+	if not p.appuyer("Demander une mission"):
+		fautes.append("jour %d : pas de mission au Centre" % (j + 1))
+	_fermer()
+	if _voiture_rendue == null:
+		_voiture_rendue = LibreBE.new({})
+	if car.c.mission is Dictionary:
+		MissionsBE.soumettre(car, _voiture_rendue)
+		car.c.mission = null                  # refusée : il l'abandonne
+	action = "finir la journée"
+	var police := jeu.get_node("Police") as Police
+	if police.affaire:                        # la voiture lancée à fond ce matin : pas de bouton tant qu'on nous cherche, c'est voulu
+		compte.police = int(compte.get("police", 0)) + 1
+		police.reinitialiser()
+	p = MissionsBE.centre(car)
+	if p.appuyer("Finir la journée"):
+		for i in 30000:
+			await _images(1)
+			if police.affaire:                # un témoin de ce matin a appelé : le passage s'arrête, on règle cela et on reprend
+				compte.police = int(compte.get("police", 0)) + 1
+				await _images(3)
+				police.reinitialiser()
+				_fermer()
+				await _images(3)
+				MissionsBE.centre(car).appuyer("Finir la journée")
+			if Partie.minute >= FinDeJournee.SOIR and Interface.panneau_actif() and Interface.panneau_actif().titre.begins_with("Il est"):
+				break
+		compte.passages = int(compte.get("passages", 0)) + 1
+	else:
+		fautes.append("jour %d : pas de bouton « Finir la journée » à %s" % [j + 1, "%s, mode %s, police %s, mission %s, du jour %s, réveil à deux %s" % [Partie.heure_texte(), jeu.mode, (jeu.get_node("Police") as Police).affaire, car.c.get("mission"), car.c.get("mission_jour"), FinDeJournee.jusqu_a(car)]])
+	_fermer()
+	await _images(5)
+	if Interface.detournees != null or Sauvegarde.differee() or jeu.atelier.passe_vite or Partie.horloge_arretee():
+		fautes.append("jour %d : reste suspendu après le passage : messages %s, sauvegarde %s, atelier %s, horloge %s, panneau %s" % [j + 1, Interface.detournees != null, Sauvegarde.differee(), jeu.atelier.passe_vite, Partie._arrets, Interface.panneau_actif()])
+	_dire_l_argent(j)
+	action = "nuit"
+	if not car.immo.dormir("appart"):
+		fautes.append("jour %d : impossible de dormir à %s" % [j + 1, Partie.heure_texte()])
+		Partie.minute = 1430.0
+		await _images(60 * 12)
+	await _images(5)
+
+
 func _dire_l_argent(j: int) -> void:
 	var l := []
 	for z: String in ["garage1", PORT]:
@@ -142,6 +207,9 @@ func _dire_l_argent(j: int) -> void:
 
 
 func _une_journee(j: int) -> void:
+	if ingenieur:
+		await _journee_d_ingenieur(j)
+		return
 	if cumul:
 		if j % 7 == 6:
 			car.travailler_a(PORT)
