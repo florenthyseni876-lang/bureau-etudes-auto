@@ -27,6 +27,8 @@ float bruit(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+#include "res://scripts/monde/pelouse.gdshaderinc"
+
 // Campagne : le sol est un damier irrégulier de prés, de chaumes et de friches (teinte multipliée à celle de l'herbe).
 vec3 parcelle(vec2 p) {
 	vec2 q = vec2(p.x * 0.985 - p.y * 0.174, p.x * 0.174 + p.y * 0.985) + 6.0 * vec2(bruit(p * 0.02), bruit(p * 0.02 + 31.0));
@@ -165,13 +167,7 @@ void fragment() {
 			}
 			rugosite = 0.9;
 		} else {
-			// pelouse : deux verts mêlés, touffes plus sombres, terre par endroits
-			float b1 = bruit(p * 0.35);
-			float b2 = bruit(p * 2.3);
-			couleur = mix(vec3(0.13, 0.25, 0.05), vec3(0.20, 0.33, 0.08), b1);
-			couleur *= 0.85 + 0.25 * b2;
-			couleur = mix(couleur, vec3(0.25, 0.21, 0.12), smoothstep(0.78, 0.92, bruit(p * 0.6 + 17.0)) * 0.5);
-			couleur *= 0.9 + 0.1 * grain;
+			couleur = pelouse(p, grain);
 			if (!dans_ville) {
 				couleur *= 0.92;
 				couleur = mix(couleur, couleur * parcelle(p), smoothstep(325.0, 380.0, max(abs(p.x), abs(p.y))) * hors_jardins(p));

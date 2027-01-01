@@ -34,8 +34,9 @@ static func quitter(arbre: SceneTree, code := 0) -> void:
 	arbre.quit(code)
 
 
-## Un son arrêté n'est rendu que par le fil audio, à son prochain tour. Sur une machine chargée, le moteur pouvait finir avant : deux
-## lectures perdues. On lui laisse deux tours, SONS_MAX au plus (carte son muette ou débranchée).
+## Un son arrêté n'est rendu que par le fil audio, à son prochain tour ; quitter avant laissait ses lectures en mémoire (projet minimal :
+## 6 fermetures sur 100). On compte donc ses tours plutôt qu'un temps fixe : sur une machine chargée, 0,2 s n'y suffisait pas.
+## SONS_MAX au plus (carte son muette ou débranchée).
 static func _rendre_les_sons(arbre: SceneTree) -> void:
 	var limite := Time.get_ticks_msec() + SONS_MAX
 	var avant := AudioServer.get_time_since_last_mix()

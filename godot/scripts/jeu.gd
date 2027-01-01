@@ -117,12 +117,10 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	pret = true
 	fini.emit()
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--fermer-apres="):      # contrôle des exports : sort à cette image par le chemin du joueur
-			while Engine.get_process_frames() < int(a.get_slice("=", 1)):
-				await get_tree().process_frame
-			print("Fermeture demandée")
-			Fermeture.quitter(get_tree())
+	if "--essai-fermeture" in OS.get_cmdline_user_args():      # outils/exporter.sh : quitte comme un joueur, sons en marche
+		for i in 120:
+			await get_tree().process_frame
+		Fermeture.quitter(get_tree())
 
 
 ## La voiture du joueur (0,4 s de calcul) se bâtit dans un autre fil pendant que la ville se construit : la vieille

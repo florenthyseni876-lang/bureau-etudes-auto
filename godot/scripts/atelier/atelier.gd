@@ -529,7 +529,7 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	_scene[ordre.id].conducteur = conducteur
 	conducteur.demarrer(v, chemin.slice(1), cap)
 	conducteur.termine.connect(_client_descend.bind(ordre), CONNECT_ONE_SHOT)
-	Interface.notifier("%s arrive %s : %s" % [ordre.client, StockAtelier.au(g.nom), demande_dite(ordre)], "info")      # la voiture se voit, et son nom est au comptoir
+	Interface.notifier("%s arrive %s : %s" % [ordre.client, StockAtelier.au(g.nom), demande_dite(ordre)], "info", cle_client(ordre.client))      # la voiture se voit, et son nom est au comptoir
 	return ordre
 
 
@@ -1380,10 +1380,10 @@ func _minute() -> void:
 		if att > ReglesAtelier.PATIENCE:
 			file.erase(w)
 			reputation = clampf(ReglesAtelier.r2(reputation - 1.0), 0.0, 100.0)
-			_annoncer(ReglesAtelier.accord(w.client, "%s est reparti(e) : trop d'attente à l'accueil.") % w.client, "attention")
+			_annoncer(ReglesAtelier.accord(w.client, "%s est reparti(e) : trop d'attente à l'accueil.") % w.client, "attention", cle_client(w.client))
 		elif att > ReglesAtelier.PATIENCE * 0.66 and not w.get("warn", false):
 			w["warn"] = true
-			_annoncer("%s s'impatiente à l'accueil : libérez un pont rapidement." % w.client, "attention")
+			_annoncer("%s s'impatiente à l'accueil : libérez un pont rapidement." % w.client, "attention", cle_client(w.client))
 	if Partie.minute >= ReglesAtelier.FERMETURE and not file.is_empty() and not _file_nuit:
 		_file_nuit = true
 		Interface.notifier("Fermeture : %s demain à l'ouverture." % ("les clients en attente laissent leurs clés, ils reviendront" if file.size() > 1 else "le client en attente laisse ses clés, il reviendra"), "info")
@@ -1426,6 +1426,11 @@ func _dire_la_file(client: String) -> void:
 	if file.size() == 1 or file.size() > int(_file_dite[0]) or t - float(_file_dite[1]) >= 120.0 or t < float(_file_dite[1]):
 		_file_dite = [file.size(), t]
 		_annoncer("%s attend à l'accueil." % client if file.size() == 1 else "%d clients attendent à l'accueil." % file.size(), "info", "file")
+
+
+## Les messages d'un même client se remplacent : il s'impatiente, puis arrive ou s'en va. Celui qui attendait sa place n'est plus dit.
+static func cle_client(client: String) -> String:
+	return "c%x" % client.hash()
 
 
 ## Message qui concerne tout le garage : à deux, l'autre joueur le reçoit aussi (AtelierADeux).

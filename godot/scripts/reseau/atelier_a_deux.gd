@@ -1030,7 +1030,7 @@ func _lire_ordre(m: Dictionary) -> void:
 			var s: Dictionary = a._scene[o.id]
 			s.client.queue_free()
 			s.client = null
-			Interface.notifier("%s arrive %s : %s" % [o.client, StockAtelier.au(a.garages[o.zone].nom), a.demande_dite(o)], "info")
+			Interface.notifier("%s arrive %s : %s" % [o.client, StockAtelier.au(a.garages[o.zone].nom), a.demande_dite(o)], "info", Atelier.cle_client(o.client))
 		return
 	# même dictionnaire (les points et les gestes le tiennent) : on remplace son contenu
 	var avant: String = ici.etat

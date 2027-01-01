@@ -63,6 +63,12 @@ func piloter(u: UnitePolice, dt: float, cible: Vector2, v_voulue: float, o := {}
 				u.essais += 1
 				u.recul = minf(3.0, 1.1 + 0.6 * u.essais)
 				u.bloque = 0.0
+		elif absf(s.u) < 0.3 and not ob.is_empty() and ob.genre == 0 and ob.d < 0.5 and ob.v < 0.3:
+			# nez à nez avec une voiture arrêtée, qui attend peut-être la même chose : elle recule un peu
+			u.bloque += dt * 0.35
+			if u.bloque > 1.4:
+				u.recul = 1.4
+				u.bloque = 0.0
 		else:
 			u.bloque = maxf(0.0, u.bloque - dt)
 			if absf(s.u) > 4.0:
@@ -194,7 +200,10 @@ func suivre(u: UnitePolice, dt: float, j: Dictionary, niveau: int) -> void:
 	var vp := absf(j.v)
 	var vmax := vitesse_poursuite(p)
 	var rel := (ici - p).dot(avant)
-	if d < 45.0 and u.voit_joueur:
+	_noter_piste(p)
+	# droit sur lui, sauf si elle vient de buter sur quelque chose (voiture garée, clôture)
+	u.t_piste = DETOUR if u.essais > 0 else maxf(0.0, u.t_piste - dt)
+	if d < 45.0 and u.voit_joueur and (u.t_piste <= 0.0 or d < 9.0):
 		if vp < 1.5:
 			# il s'arrête : derrière lui, ou à côté si on l'a déjà dépassé
 			if rel > -2.0:
@@ -216,10 +225,57 @@ func suivre(u: UnitePolice, dt: float, j: Dictionary, niveau: int) -> void:
 		piloter(u, dt, p + avant * (j.v * clampf(d / 25.0, 0.2, 1.2) - 5.0), minf(vmax, vp + clampf((d - ecart) * 0.6, -3.0, 10.0)))
 		return
 	var c := cible_joueur(j, minf(25.0, vp * 1.2))
+	if u.t_piste > 0.0 and _suivre_la_piste(u, dt, c.is_empty()):
+		return
 	if c.is_empty():
 		piloter(u, dt, p, minf(vmax, 16.0))
 	else:
 		aller_par(u, dt, c, vmax)
+
+
+const PAS_PISTE := 3.0          ## m entre deux points de la trace du joueur
+const POINTS_PISTE := 90
+const DETOUR := 6.0             ## s
+const ALLURE_PISTE := 7.0       ## m/s
+
+var piste := PackedVector2Array()        ## par où le joueur est passé, le plus récent à la fin
+
+
+func _noter_piste(p: Vector2) -> void:
+	if not piste.is_empty():
+		var d := piste[-1].distance_to(p)
+		if d < PAS_PISTE:
+			return
+		if d > 30.0:
+			piste.clear()
+	piste.append(p)
+	if piste.size() > POINTS_PISTE:
+		piste.remove_at(0)
+
+
+## Elle a buté hors des rues (elle ou le joueur) : elle se dégage au ralenti par où il est passé, sans quoi elle resterait contre le mur.
+## Seulement pour se dégager : couper par une pelouse doit rester une façon de la semer. Loin de sa trace, elle gagne par les rues
+## l'endroit où il a quitté la chaussée. Faux : rien à suivre, les rues suffisent.
+func _suivre_la_piste(u: UnitePolice, dt: float, joueur_hors_route: bool) -> bool:
+	var ici := Vector2(u.x, u.z)
+	if piste.size() < 2 or not (joueur_hors_route or police.routes.proche(ici, NAN, 9.0, true).is_empty()):
+		return false
+	var rang := -1
+	var ecart := 25.0
+	for i in piste.size():
+		var d := ici.distance_to(piste[i])
+		if d <= ecart:
+			ecart = d
+			rang = i
+	if rang >= 0:
+		piloter(u, dt, piste[mini(rang + 3, piste.size() - 1)], ALLURE_PISTE)
+		return true
+	for i in range(piste.size() - 1, -1, -1):
+		var q := police.routes.proche(piste[i], NAN, 9.0, true)
+		if not q.is_empty():
+			aller_par(u, dt, police.routes.avancer(q.voie, q.s, 0.0), 17.0)
+			return true
+	return false
 
 
 ## Fin d'intervention : gyrophares éteints, elle reprend la route.
