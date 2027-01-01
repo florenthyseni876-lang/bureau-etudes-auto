@@ -67,6 +67,12 @@ func retourner() -> void:
 		n[j] = -n[j]
 
 
+## Même chose vers le haut, pour enchaîner (bouchons et caches tournés du centre vers le bord).
+func tete_en_haut() -> GeoVoiture:
+	orienter(Vector3.UP)
+	return self
+
+
 # ═══════════ Transformations, couleurs, fusion ═══════════
 
 ## Applique une transformation (rotation, translation, mise à l'échelle uniforme) aux positions et aux normales.

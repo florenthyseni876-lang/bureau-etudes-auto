@@ -431,6 +431,9 @@ ne s'arrête que là où il ne bouche rien (`_sans_boucher`, `_bout_de_file`, `_
 dans la voie ; bloqué 45 s hors de vue, il est remplacé. `impose` fixe leur nombre dans un essai. Toute règle nouvelle se vérifie par les dix
 minutes simulées de `tests/domaines/bus.gd`.
 
+Pneus : sculptures, nervures et dimension du flanc viennent de `pneu.gdshader` ; `RouesVoiture.pneu` lui passe largeur, flanc et jante dans la couleur
+des sommets. Un pneu sans cette couleur (roue lointaine) reste uni.
+
 ### Voitures de police
 `UnitePolice` a un modèle visible (`MODELES`, `POSTES` selon l'état) et une conduite (`MECANIQUES`, même rang). Près du joueur :
 `CarrosseriePolice` (vrai modèle, 17 appels de rendu, `animer`) ; au loin, la caisse simple. `LivreePolice` dessine bandes, lettres, rampe et
