@@ -401,7 +401,7 @@ func _arbres() -> void:
 		par_essence[essence][1].append(Arbres.teinte(essence, _rng))
 		Outils3D.poteau(_murs, 0.25, 2.6, p + Vector3(0, 1.3, 0))
 	for essence: int in par_essence:
-		var semis := Outils3D.multimesh(self, Arbres.maillage(essence), par_essence[essence][0], Arbres.materiau(), par_essence[essence][1], 260.0)
+		var semis := Arbres.semer(self, essence, par_essence[essence][0], par_essence[essence][1], 260.0)[0]
 		semis.name = "Arbres%d" % essence
 		_semis.append(SemisVisible.new(semis, par_essence[essence][0], par_essence[essence][1]))
 

@@ -100,7 +100,7 @@ func terminer() -> void:
 		if Regions.ferme():
 			return
 	for essence: int in _arbres:
-		await par_carres(Arbres.maillage(essence), _arbres[essence], Arbres.materiau(), portee_arbres, essence != Arbres.Essence.BUISSON)
+		await par_carres(Arbres.maillage(essence), _arbres[essence], Arbres.materiau(), portee_arbres, false, null if essence == Arbres.Essence.BUISSON else Arbres.maillage(essence + Arbres.OMBRE))
 		if Regions.ferme():
 			return
 	if not _garees.is_empty():
@@ -318,7 +318,7 @@ func tete(p: Vector3, echelle: Vector3) -> void:
 
 ## Un MultiMesh par carré ; `objets` : Transform3D, ou [Transform3D, Color] (maillage null : une des trois masses
 ## irrégulières, choisie par carré).
-func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, ombre: bool) -> void:
+func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, ombre: bool, maillage_ombre: Mesh = null) -> void:
 	var carres := {}
 	for o: Variant in objets:
 		var t: Transform3D = o[0] if o is Array else o
@@ -335,6 +335,8 @@ func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, omb
 		var mmi := Outils3D.multimesh(racine, m, carres[cle][0], mat, carres[cle][1], portee)
 		if not ombre:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if maillage_ombre:          # l'ombre a son propre semis, plus léger (Arbres.semer)
+			Outils3D.multimesh(racine, maillage_ombre, carres[cle][0], mat, carres[cle][1], minf(portee, 220.0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		if not await Regions.instance.tranche():
 			return
 

@@ -6,6 +6,7 @@ extends RefCounted
 ## Repère : origine au milieu de la façade, au sol ; +z vers la rue, le hall va jusqu'à z = −profondeur. Tout est fusionné par
 ## Ville ou DecorRegion ; aucune lumière réelle : murs, plafonniers et écrans sont légèrement émissifs, davantage la nuit.
 
+const PORTEE_MEUBLES := 110.0     ## m
 const HAUT := 3.3                 ## hauteur de l'ouverture
 const PROFONDEUR := 6.5
 const LARGEURS := {"magasin": 14.0, "ecole": 17.0, "banque": 14.0, "bureau": 19.0}
@@ -47,6 +48,7 @@ static func construire(racine: Node3D, q: Dictionary, souffler := Callable()) ->
 	var accent := Monde.couleur(int(q.enseigne))
 	var clair := accent if accent.get_luminance() > 0.12 else accent.lightened(0.25)
 	_coque(racine, l, clair)
+	var deja := racine.get_child_count()
 	if souffler.is_valid() and not await souffler.call():
 		return {}
 	var g := Vector3(minf(2.6, l * 0.5 - 2.0), 0.14, -2.5)
@@ -65,6 +67,7 @@ static func construire(racine: Node3D, q: Dictionary, souffler := Callable()) ->
 			_bureau(racine, l, clair)
 			g = Vector3(2.8, 0.14, -2.2)
 	_guichet(_n(racine, g), clair)
+	Outils3D.limiter_la_portee(racine, deja, PORTEE_MEUBLES)
 	return {"ici": g + Vector3(-0.35, 0, -0.85), "vers": g + Vector3(-0.35, 0, 3.0)}
 
 
