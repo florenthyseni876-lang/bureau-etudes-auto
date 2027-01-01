@@ -51,7 +51,7 @@ func banc(p: Vector2, ry: float, poubelle: bool = true) -> void:
 
 
 ## Abribus ouvert vers +z local : toit, vitres, banc, affiche ; deux places assises et trois debout.
-func abribus(p: Vector2, ry: float, affiche: String = "VENTE PRIVÉE\n−50 %") -> void:
+func abribus(p: Vector2, ry: float, affiche: String = "VENTE PRIVÉE\n−50 %") -> Node3D:
 	var fonte := Outils3D.materiau(Color(0.17, 0.19, 0.21), 0.5, 0.6)
 	if _verre == null:
 		_verre = StandardMaterial3D.new()
@@ -70,13 +70,15 @@ func abribus(p: Vector2, ry: float, affiche: String = "VENTE PRIVÉE\n−50 %") 
 	Outils3D.boite(n, Vector3(3.2, 2.3, 0.04), Vector3(0, 1.3, -0.55), _verre).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Outils3D.boite(n, Vector3(1.5, 0.06, 0.4), Vector3(-0.4, 0.46, -0.3), Outils3D.materiau(Color(0.42, 0.43, 0.46), 0.5, 0.4))
 	Outils3D.boite(n, Vector3(1.0, 1.5, 0.03), Vector3(1.05, 1.3, -0.5), Outils3D.materiau(Color(0.95, 0.93, 0.85), 0.6, 0.0, 0.25))
-	Outils3D.boite(n, Vector3(1.0, 0.25, 0.035), Vector3(1.05, 1.9, -0.5), Outils3D.materiau(Color(0.75, 0.16, 0.1), 0.6, 0.0, 0.25))
-	Enseigne.texte(n, affiche, Color(0.15, 0.15, 0.15), 0.12, 0.9, 40.0).position = Vector3(1.05, 1.35, -0.47)
+	if affiche != "":          # sinon le panneau attend le plan d'une ligne (ArretsBus)
+		Outils3D.boite(n, Vector3(1.0, 0.25, 0.035), Vector3(1.05, 1.9, -0.5), Outils3D.materiau(Color(0.75, 0.16, 0.1), 0.6, 0.0, 0.25))
+		Enseigne.texte(n, affiche, Color(0.15, 0.15, 0.15), 0.12, 0.9, 40.0).position = Vector3(1.05, 1.35, -0.47)
 	for s: float in [-0.78, -0.12]:
 		ajouter_place(n.transform * Vector3(s, 0, -0.28), ry, "abribus", 0.49)
 	for q: Array in [[0.75, 0.15, 0.4], [1.95, 0.35, -0.7], [-1.95, 0.3, 0.5]]:
 		ajouter_place(n.transform * Vector3(q[0], 0, q[1]), ry + float(q[2]), "abribus", 0.0)
 	collision.call(n.transform * Vector3(0, 1.3, -0.5), Vector3(3.6, 2.6, 0.3), ry)
+	return n
 
 
 var _verre: StandardMaterial3D
