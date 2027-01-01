@@ -58,6 +58,8 @@ static func halos(id: String) -> Array:
 ## Boîtes qui portent l'ombre du soleil (OmbresVille), rentrées sous la tôle.
 static func boites_ombre(id: String) -> Array:
 	match id:
+		"bus":
+			return CorpsBus.boites_ombre()
 		"porteur":
 			return [AABB(Vector3(-1.15, 0.5, 2.35), Vector3(2.3, 1.95, 1.85)), AABB(Vector3(-1.2, 0.75, -4.2), Vector3(2.4, 2.75, 6.3))]
 		"tracteur":

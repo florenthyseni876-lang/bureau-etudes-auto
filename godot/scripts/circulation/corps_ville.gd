@@ -37,7 +37,7 @@ static func corps(id: String) -> Dictionary:
 ## Met ces modèles en file (la flotte de la partie).
 func demander(ids: Array) -> void:
 	for id: String in ids:
-		if not _prets.has(id) and not _file.has(id) and (id in CorpsLourds.IDS or not Catalogues.voiture(id).is_empty()):
+		if not _prets.has(id) and not _file.has(id) and (id == "bus" or id in CorpsLourds.IDS or not Catalogues.voiture(id).is_empty()):
 			_file.append(id)
 	set_process(not _file.is_empty() or _tache >= 0)
 
@@ -48,7 +48,7 @@ func _process(_delta: float) -> void:
 			_poser()
 		return
 	for id in _file:
-		if id in CorpsLourds.IDS or FabriqueVoitures.est_en_cache(id):
+		if id == "bus" or id in CorpsLourds.IDS or FabriqueVoitures.est_en_cache(id):
 			_lancer(id)
 			return
 	if _file.is_empty():
@@ -58,6 +58,10 @@ func _process(_delta: float) -> void:
 func _lancer(id: String) -> void:
 	_file.erase(id)
 	_id = id
+	if id == "bus":
+		_lu = {"bus": true, "essieux": CorpsBus.essieux(), "halos": CorpsBus.halos()}
+		_tache = WorkerThreadPool.add_task(_convertir, false, "bus")
+		return
 	if id in CorpsLourds.IDS:
 		_lu = {"lourd": id, "essieux": CorpsLourds.essieux(id), "halos": CorpsLourds.halos(id)}
 		_tache = WorkerThreadPool.add_task(_convertir, false, "camion")
@@ -96,6 +100,10 @@ func _lancer(id: String) -> void:
 ## Fil de travail : tôle et reste en une surface, le rôle de chaque sommet dans l'alpha de sa couleur.
 func _convertir() -> void:
 	_resultat = {}
+	if _lu.has("bus"):
+		for f: String in FINESSES:
+			_resultat[f] = CorpsBus.construire(f)
+		return
 	if _lu.has("lourd"):      # deux finesses seulement
 		_resultat.pres = CorpsLourds.construire(_lu.lourd, true)
 		_resultat.leger = CorpsLourds.construire(_lu.lourd, false)
@@ -213,7 +221,7 @@ func _poser() -> void:
 func finir() -> void:
 	while _tache >= 0 or not _file.is_empty():
 		if _tache < 0:
-			if not _file[0] in CorpsLourds.IDS:
+			if _file[0] != "bus" and not _file[0] in CorpsLourds.IDS:
 				FabriqueVoitures.modele(_file[0])
 			_lancer(_file[0])
 		_poser()

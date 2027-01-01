@@ -54,9 +54,9 @@ func _draw() -> void:
 		draw_circle(l, 19.0, Color("c4161c"), true, -1.0, true)
 		draw_circle(l, 14.5, Color.WHITE, true, -1.0, true)
 		draw_string(police, l + Vector2(-20, 5.5), str(limite), HORIZONTAL_ALIGNMENT_CENTER, 40, 15 if limite < 100 else 12, Color(0.06, 0.06, 0.06))
-	if pleins_phares:      # projecteur et rayons, à droite de la vitesse limite
+	if pleins_phares:      # projecteur et rayons, à droite du rapport engagé
 		var b := Color(0.25, 0.5, 1.0)
-		var o := c + Vector2(0, -rayon * 0.6)
+		var o := c + Vector2(37, rayon * 0.8)
 		var lampe := PackedVector2Array()
 		for k in 13:
 			var a := -PI * 0.5 + PI * k / 12.0
