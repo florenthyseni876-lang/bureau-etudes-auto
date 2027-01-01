@@ -18,25 +18,27 @@ fi
 ls -la exports/*/
 EXECUTABLES=(exports/linux/BureauEtudesAuto.x86_64)
 if [ "${BOUTIQUE:-0}" = 1 ]; then EXECUTABLES+=(exports/boutique_linux/BureauEtudesAuto.x86_64); fi
-# lance $1 pendant $2 images ; le journal est dans exports/demarrage.txt. Rien ne doit être perdu à la fermeture, sauf les générateurs
+# lance $1 avec l'arrêt $2 ; le journal est dans exports/demarrage.txt. Rien ne doit être perdu à la fermeture, sauf les générateurs
 # de son, gardés exprès (scripts/son/flux_genere.gd)
 lancer() {
-	echo "── Démarrage de $1 (sans fenêtre, $2 images) ──"
+	echo "── Démarrage de $1 (sans fenêtre, $2) ──"
 	code=0
-	timeout 120 "$1" --headless --verbose --quit-after "$2" --audio-driver Dummy > exports/demarrage.txt 2>&1 || code=$?
+	timeout 120 "$1" --headless --verbose --audio-driver Dummy $2 > exports/demarrage.txt 2>&1 || code=$?
 	grep -E "Bureau d|Ville :|ERROR|WARNING|Leaked instance:" exports/demarrage.txt | head -30 || true
 	echo "code de sortie : $code"
 	if [ "$code" != 0 ] || grep -q "ERROR" exports/demarrage.txt || grep "Leaked instance:" exports/demarrage.txt | grep -qv "AudioStreamGenerator:"; then
-		echo "::error::$1, $2 images : erreur ou objets perdus à la fermeture"
+		echo "::error::$1, $2 : erreur ou objets perdus à la fermeture"
 		exit 1
 	fi
 }
 for e in "${EXECUTABLES[@]}"; do
-	lancer "$e" 40          # arrêté pendant la lecture du jeu
-	lancer "$e" 300
+	lancer "$e" "--quit-after 40"              # arrêté par le moteur pendant la lecture du jeu
+	# partie bâtie, puis quittée comme le fait le joueur (Fermeture) ; --quit-after coupait le moteur avant que le fil audio ait
+	# rendu les derniers sons, et deux lectures passaient parfois pour perdues
+	lancer "$e" "-- --fermer-apres=300"
 	# le jeu doit s'être assemblé entièrement
 	if ! grep -q "prêt en .* s (Godot" exports/demarrage.txt; then
-		echo "::error::$e : la partie n'est pas prête au bout de 300 images"
+		echo "::error::$e : la partie n'est pas prête à la fermeture"
 		exit 1
 	fi
 	# et dire sa version, sans « développement »
