@@ -12,6 +12,7 @@ var _phrases := {}                ## phrase sans chiffres → {t, reste, lieu, v
 var _oisif := 0.0
 var _pages := {}
 var _clients := 0
+var _etat_dit := 0
 var _de_memoire := {}
 var _derniere := ""
 var _fini := ""
@@ -178,6 +179,9 @@ func _partie() -> bool:
 			depuis = _image
 			_oisif = 0.0
 			dire("OBJECTIF %s" % _objectif())
+		if _image - _etat_dit > 60 * 45:           # pour comprendre une partie qui n'avance plus
+			_etat_dit = _image
+			dire("ÉTAT %s · %s · étape « %s » · %s" % [t, jeu.mode, (jeu.get_node("EtapeSuivante") as EtapeSuivante).phrase, a.ordres.map(func(x: Dictionary) -> String: return "%s:%s" % [x.etat, x.nom])])
 		var agi := await _suivre(t, o)
 		if agi:
 			_oisif = 0.0

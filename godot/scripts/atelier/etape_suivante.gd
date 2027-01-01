@@ -461,6 +461,8 @@ func _hors_reparation(o: Dictionary) -> bool:
 	var v := a.voiture_de(o)
 	var g := a.garage_de(o)
 	var conduit: bool = jeu.mode == "volant"
+	if v == null or not is_instance_valid(v):      # rendue à l'instant : sa voiture n'est plus là
+		return true
 	if o.etat == "arrivee":
 		phrase = "un client arrive : attendez-le au comptoir d'accueil."
 		return true
