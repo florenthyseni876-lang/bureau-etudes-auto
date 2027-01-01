@@ -3,20 +3,30 @@ extends Node3D
 ## Usine posée sur le terrain industriel dès qu'une marque y est fondée : hall de production, bureaux, quai de chargement, parking,
 ## portique et enseigne au nom de la marque, éclairés la nuit. Remplace le conteneur et le panneau « à vendre » de la ville ;
 ## tout repart avec le nœud (faillite, fin de partie). Mêmes outils que la ville : Batiments, son matériau de façade, Enseigne.
-## Repère (u, v) de Monde.loc : u le long de la rue, v vers le fond ; le portail est en (0, 0), ouvert sur 8 m.
+## Repère (u, v) de Monde.loc : u le long de la rue, v vers le fond ; le portail est en (0, 0), ouvert sur 8 m ;
+## le terrain va de -18 à 18 et de 0 à 44.
 
-const HALL := Rect2(-20.0, 15.0, 27.0, 18.0)        ## u, v, largeur, profondeur
-const BUREAUX := Rect2(7.0, 13.0, 13.0, 15.0)
+const HALL := Rect2(-17.0, 16.0, 22.0, 24.0)        ## u, v, largeur, profondeur
+const BUREAUX := Rect2(5.0, 14.0, 12.0, 18.0)
 const H_HALL := 8.0
 const H_BUREAUX := 10.5
 const H_QUAI := 1.1
-const PORTES := [-15.5, -10.0]                      ## u des deux portes du quai
-const LAMPES := [Vector2(-5.2, 5.0), Vector2(6.4, 9.0), Vector2(-19.0, 4.0)]
+const PORTES := [-13.5, -8.0]                      ## u des deux portes du quai
+const LAMPES := [Vector2(-5.2, 5.0), Vector2(4.6, 8.6), Vector2(-16.8, 3.0)]
 const FOND := Color("1d2b3a")
 const ACIER := Color(0.27, 0.29, 0.32)
 const JAUNE := Color(0.85, 0.6, 0.08)
 
+const GAREES := [Vector2(6.8, 4.7), Vector2(11.6, 4.6), Vector2(16.4, 4.8)]      ## voitures du personnel, sur les places
+const PREMIERE := Vector2(14.7, 10.9)               ## la première voiture de la marque, devant les bureaux
+const APPROCHE := 130.0                             ## m : rien de tout cela n'est bâti avant
+
 var marque := ""
+var premiere: Node3D
+var _jeu: Jeu
+var _garees: Node3D
+var _decor: DecorRegion             ## gardé : la pose des voitures s'étale sur plusieurs images
+var _attente := 0.0
 var _ville: Ville
 var _zone: Dictionary
 var _murs: Node3D
@@ -28,6 +38,7 @@ static func poser(jeu: Jeu, p_marque: String) -> SiegeMarque:
 	var s := SiegeMarque.new()
 	s.name = "SiegeMarque"
 	s.marque = p_marque
+	s._jeu = jeu
 	s._ville = jeu.ville
 	s._zone = Monde.zone("terrain")
 	jeu.add_child(s)
@@ -85,11 +96,11 @@ func _volume(b: Batiments, r: Rect2, h: float, options: Dictionary) -> void:
 ## Verrières du hall (allumées la nuit), extracteurs, groupe froid des bureaux.
 func _toits(b: Batiments) -> void:
 	var c := HALL.get_center()
-	for v: float in [-5.0, 0.0, 5.0]:
+	for v: float in [-7.0, 0.0, 7.0]:
 		b.uni(_p(c.x, c.y + v, H_HALL + 0.55), _t(HALL.size.x - 5.0, 1.0, 2.0), Color(0.62, 0.66, 0.7))
 		b.uni(_p(c.x, c.y + v, H_HALL + 1.1), _t(HALL.size.x - 5.4, 0.14, 1.6), Color(0.75, 0.86, 0.95), true)
-	for u: float in [-8.0, 0.0, 8.0]:
-		b.uni(_p(c.x + u, c.y + 2.5, H_HALL + 0.7), _t(1.1, 1.3, 1.1), ACIER)
+	for u: float in [-6.5, 0.0, 6.5]:
+		b.uni(_p(c.x + u, c.y + 3.5, H_HALL + 0.7), _t(1.1, 1.3, 1.1), ACIER)
 	c = BUREAUX.get_center()
 	b.uni(_p(c.x + 1.5, c.y + 2.0, H_BUREAUX + 0.9), _t(4.0, 1.6, 2.6), Color(0.55, 0.57, 0.6))
 	b.uni(_p(c.x - 4.0, c.y + 4.0, H_BUREAUX + 1.4), _t(2.6, 2.6, 2.6), Color(0.8, 0.81, 0.82))
@@ -137,12 +148,12 @@ func _cour(b: Batiments) -> void:
 	add_child(sol)
 	var peinture := Outils3D.materiau(Color(0.93, 0.93, 0.9), 0.7)
 	for i in 6:
-		Outils3D.boite(sol, _t(0.12, 0.02, 5.0), _p(8.0 + i * 2.4, 5.0, 0.012), peinture)
-	Outils3D.boite(sol, _t(12.12, 0.02, 0.12), _p(14.0, 7.56, 0.012), peinture)
+		Outils3D.boite(sol, _t(0.12, 0.02, 5.0), _p(5.6 + i * 2.4, 5.0, 0.012), peinture)
+	Outils3D.boite(sol, _t(12.12, 0.02, 0.12), _p(11.6, 7.56, 0.012), peinture)
 	for i in 5:
-		b.uni(_p(9.2 + i * 2.4, 7.2, 0.07), _t(1.7, 0.12, 0.16), Color(0.62, 0.62, 0.6))
+		b.uni(_p(6.8 + i * 2.4, 7.2, 0.07), _t(1.7, 0.12, 0.16), Color(0.62, 0.62, 0.6))
 	for i in 7:         # passage à pied, du portail à la porte des bureaux
-		Outils3D.boite(sol, _t(0.7, 0.02, 1.6), _p(4.4 + i * 1.4, 10.4, 0.012), peinture)
+		Outils3D.boite(sol, _t(0.7, 0.02, 1.6), _p(3.6 + i * 1.1, 10.8, 0.012), peinture)
 	Outils3D.fusionner(sol)
 	for s: float in [-1.0, 1.0]:
 		var p := _p(BUREAUX.get_center().x + s * 3.6, BUREAUX.position.y - 0.9)
@@ -161,6 +172,35 @@ func _lampadaires(b: Batiments) -> void:
 		Outils3D.mur(_murs, Vector3(0.24, 6.0, 0.24), _p(l.x, l.y, 3.0))
 		_lampes.append(_p(l.x, l.y, 5.8))
 	_ville.mobilier.lampadaires.append_array(_lampes)
+
+
+## Voitures de la cour, à l'approche du joueur : bâties plus tôt, elles allongeraient le chargement.
+func _process(delta: float) -> void:
+	_attente -= delta
+	var cam := get_viewport().get_camera_3d()
+	if _attente > 0.0 or cam == null or cam.global_position.distance_to(_p(0.0, 10.0)) > APPROCHE:
+		return
+	_attente = 1.0
+	if _garees == null and Regions.instance:
+		_garees = Node3D.new()
+		_garees.name = "Garees"
+		add_child(_garees)
+		_decor = DecorRegion.new(_garees, 7)
+		var n: Vector2 = _zone.n
+		for p: Vector2 in GAREES:
+			var c := _p(p.x, p.y)
+			_decor.voiture_garee(c.x, c.z, atan2(n.x, n.y))
+		_decor.poser_garees_seules()
+	elif premiere == null:
+		var gamme := (_jeu.get_meta("carriere") as Carriere).marque.en_vente() if not Partie.invite else []
+		if gamme.is_empty():
+			return
+		premiere = Voiture3dBE.creer((gamme[0] as Dictionary).snap)
+		premiere.name = "Premiere"
+		add_child(premiere)
+		premiere.position = _p(PREMIERE.x, PREMIERE.y)
+		premiere.rotation.y = (0.0 if _t(1, 0, 0).z > 0.5 else PI * 0.5)
+		Outils3D.mur(_murs, _t(4.5, 1.5, 1.9), _p(PREMIERE.x, PREMIERE.y, 0.75))
 
 
 func _enseignes() -> void:
@@ -195,7 +235,20 @@ func _dedans(p: Vector3) -> bool:
 
 
 func _exit_tree() -> void:
+	if _garees and Regions.instance:
+		GareesRegions.de(Regions.instance).retirer(_garees)
 	if is_instance_valid(_ville) and is_instance_valid(_ville.mobilier):
 		for l in _lampes:
 			_ville.mobilier.lampadaires.erase(l)
 	_lampes.clear()
+
+
+## Nom de la marque sur une usine achetée, par-dessus l'enseigne du bâtiment (fondue avec celles de la ville).
+static func enseigner(jeu: Jeu, id: String, p_marque: String) -> Node3D:
+	var z := Monde.zone(id)
+	var l := minf(float(z.w if absf((z.n as Vector2).y) > 0.5 else z.d) - 3.0, 9.0) + 1.0
+	var e := Enseigne.creer(jeu, p_marque.to_upper(), "Siège et usine", FOND, Color.WHITE, l, l * 0.2, true, 200.0)
+	e.name = "EnseigneMarque"
+	jeu.ville._poser_sur_facade(e, z, float(z.H) - 1.25, 0.35)
+	Outils3D.fusionner(e)
+	return e

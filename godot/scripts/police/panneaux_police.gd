@@ -22,7 +22,7 @@ static func controle(a: AffairePolice) -> Panneau:
 		p.ligne(p.corps(), "• " + l.texte, Partie.euros(l.montant) + (", " + _points(l.points) if l.points else ""))
 	if a.frais:
 		p.ligne(p.corps(), "• Frais de procédure (poursuite)", Partie.euros(BaremePolice.FRAIS_POURSUITE))
-	p.texte(p.corps(), "Total : [b]%s[/b] · %s du permis (il vous en reste %d)." % [Partie.euros(t.montant), _points(t.points), a.police.dossier.points])
+	p.texte(p.corps(), "Total : [b]%s[/b] · %s du permis (vous en avez %d sur %d)." % [Partie.euros(t.montant), _points(t.points), a.police.dossier.points, BaremePolice.POINTS_MAX])
 	# ce que chaque réponse peut changer, dit avant de choisir (AffairePolice.repondre)
 	for r: Array in [["cooperer", "Coopérer : « Vous avez raison, je paie. »"],
 			["contester", "Contester : « Je n'étais pas en infraction. »\n" + ("Vous avez fui : ce sera refusé, et l'amende montera de 30 %." if a.niveau > 1 else "Si c'est accepté, plus d'amende ; si c'est refusé, elle monte de 30 %.")],

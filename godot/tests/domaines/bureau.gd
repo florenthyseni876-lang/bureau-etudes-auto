@@ -1821,7 +1821,8 @@ func _test_enseigne_siege() -> Array:
 		for i in 3:
 			await jeu.get_tree().physics_frame
 	await physique.call()
-	var lampes := jeu.ville.mobilier.lampadaires.size()
+	var lampes := func() -> int:
+		return jeu.ville.mobilier.lampadaires.filter(func(p: Vector3) -> bool: return Monde.emprise(z).has_point(Vector2(p.x, p.z))).size()
 	var avant: bool = "à vendre" in z.court and vieille.visible and chantier.visible and plein.call(8.0, 10.0) and not plein.call(-6.0, 24.0)
 	# une voiture laissée là où l'usine va s'élever
 	var laissee := jeu.ajouter_voiture(Color.WHITE, Monde.loc(z, -6.0, 24.0), 0.0)
@@ -1835,26 +1836,54 @@ func _test_enseigne_siege() -> Array:
 	var usine := car.immo.usine
 	var noms := usine.find_children("*", "Label3D", true, false).map(func(l: Label3D) -> String: return l.text)
 	var siege: bool = z.nom == "Siège d'Automobiles Vallon" and z.court == "Automobiles Vallon" and not vieille.visible and not chantier.visible \
-		and noms.count("AUTOMOBILES VALLON") == 2 and jeu.ville.mobilier.lampadaires.size() == lampes + SiegeMarque.LAMPES.size()
-	var murs: bool = plein.call(-6.0, 24.0) and plein.call(13.0, 20.0) and not plein.call(0.0, 3.0) and not plein.call(0.0, 12.0) and not plein.call(13.0, 5.0)
+		and noms.count("AUTOMOBILES VALLON") == 2 and lampes.call() == SiegeMarque.LAMPES.size()
+	var murs: bool = plein.call(-6.0, 24.0) and plein.call(11.0, 20.0) and not plein.call(0.0, 3.0) and not plein.call(0.0, 12.0) and not plein.call(9.2, 5.0)
+	var dans: bool = [SiegeMarque.HALL, SiegeMarque.BUREAUX].all(func(b: Rect2) -> bool: return Rect2(-18, 0, 36, 44).encloses(b)) \
+		and usine.get_node("Collisions").get_children().all(func(m: Node3D) -> bool: return Monde.emprise(z).has_point(Vector2(m.global_position.x, m.global_position.z)))
 	var sortie: bool = not Monde.emprise(z).has_point(Vector2(laissee.global_position.x, laissee.global_position.z))
 	var but := str(car._but_marque()[0].manque[0])
 	car.immo.maj_monde()
 	var stable := car.immo.usine == usine
+	# la cour s'anime à l'approche : voitures du personnel, puis la première voiture de la marque dès qu'elle est en vente
+	var garees := GareesRegions.de(Regions.instance)
+	var siennes := func() -> int:          # les régions ajoutent les leurs pendant ce temps
+		return garees.voitures.filter(func(c: Dictionary) -> bool: return not is_instance_valid(c.racine) or Monde.emprise(z).has_point(Vector2(c.x, c.z))).size()
+	jeu.camera.changer_mode("libre")
+	jeu.camera.look_at_from_position(Monde.loc(z, 0.0, -14.0) + Vector3(0, 3, 0), Monde.loc(z, 0.0, 10.0))
+	for i in 3000:                         # les régions se bâtissent par tranches en même temps
+		if siennes.call() >= 3:
+			break
+		await _images(1)
+	var cour: bool = siennes.call() == 3 and usine.premiere == null and plein.call(SiegeMarque.GAREES[0].x, SiegeMarque.GAREES[0].y)
+	(car.marque.G.models as Array).append({"id": 1, "st": "prod", "name": "Essai", "price": 9000.0, "snap": car.marque.S.duplicate(true)})
+	for i in 300:
+		if usine.premiere:
+			break
+		await _images(1)
+	await physique.call()
+	cour = cour and usine.premiere != null and plein.call(SiegeMarque.PREMIERE.x, SiegeMarque.PREMIERE.y)
+	car.marque.G.models = []
+	jeu.camera.changer_mode("poursuite")
 	# partie rechargée : l'usine revient avec elle
 	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
 	car.clore_marque()
 	await physique.call()
 	var rendu: bool = "à vendre" in z.court and vieille.visible and chantier.visible and car.immo.usine == null and not is_instance_valid(usine) \
-		and plein.call(8.0, 10.0) and not plein.call(-6.0, 24.0) and jeu.ville.mobilier.lampadaires.size() == lampes
+		and plein.call(8.0, 10.0) and not plein.call(-6.0, 24.0) and lampes.call() == 0
+	cour = cour and siennes.call() == 0
 	car.lire(d)
 	await physique.call()
 	var revenue: bool = car.immo.usine != null and car.immo.usine.marque == "Automobiles Vallon" and plein.call(-6.0, 24.0)
+	# siège dans une usine achetée : le nom sur sa façade, le terrain reste à vendre
+	car.c.foundedIn.id = "usine1"
+	car.immo.maj_monde()
+	var facade: bool = not Monde.zone("usine1").immo and car.immo.usine == null and vieille.visible and car.immo.enseigne != null and car.immo.enseigne.global_position.distance_to(Vector3(Monde.zone("usine1").entree.x, 6.75, Monde.zone("usine1").entree.y)) < 0.5
 	car.clore_marque()
 	jeu.retirer_voiture(laissee)
 	await _images(2)
-	var ok: bool = avant and siege and murs and sortie and stable and rendu and revenue and "siège d'Automobiles Vallon" in but
-	return [ok, "avant %s, siège %s %s, murs %s, voiture sortie %s, stable %s, après la faillite %s, rechargée %s ; objectif : %s" % [avant, siege, noms, murs, sortie, stable, rendu, revenue, but]]
+	facade = facade and car.immo.enseigne == null
+	var ok: bool = dans and cour and facade and avant and siege and murs and sortie and stable and rendu and revenue and "siège d'Automobiles Vallon" in but
+	return [ok, "avant %s, siège %s %s, dans le terrain %s, murs %s, voiture sortie %s, stable %s, après la faillite %s, rechargée %s, cour %s, façade %s ; objectif : %s" % [avant, siege, noms, dans, murs, sortie, stable, rendu, revenue, cour, facade, but]]
 
 
 ## Un 4 cylindres rendu pour « Moteur de berline 6 cylindres » : 10/20, payé, sans un mot sur ce qui manquait avant tout.

@@ -395,16 +395,22 @@ func maj_monde() -> void:
 		var z := Monde.zone(str(p.id))
 		if z.is_empty():
 			continue
-		z.immo = not a(p.id) and not p.has("nosign")
+		z.immo = not a(p.id) and not carriere.siege(p.id) and not p.has("nosign")
 		if _panneaux.has(p.id) and is_instance_valid(_panneaux[p.id]):
 			(_panneaux[p.id] as Node3D).visible = z.immo
 		elif z.immo:
 			_panneaux[p.id] = _panneau(p, z)
-	_terrain(marque_hote if Partie.invite else (str(carriere.marque.G.co) if carriere.siege("") else ""))
+	var ou := [marque_hote, lieu_hote] if Partie.invite else carriere.installee()
+	var nom: String = ou[0]
+	var lieu: String = ou[1]
+	_terrain(nom if lieu == "" else "")
+	_facade(nom if lieu != "" else "", lieu)
 
 
 var usine: SiegeMarque              ## bâtiment posé sur le terrain industriel, ou null
 var marque_hote := ""               ## en visite : marque de l'hôte installée sur ce terrain ("" : aucune)
+var lieu_hote := ""                 ## en visite : usine achetée où elle siège ("" : le terrain)
+var enseigne: Node3D                ## nom de la marque sur une usine achetée, ou null
 const TERRAIN := ["Terrain industriel à vendre", "Terrain à vendre"]
 
 
@@ -424,6 +430,15 @@ func _terrain(marque: String) -> void:
 	SiegeMarque.chantier(carriere.jeu.ville, marque == "")
 	if marque != "":
 		usine = SiegeMarque.poser(carriere.jeu, marque)
+
+
+## Marque installée dans une usine achetée : son nom sur la façade.
+func _facade(nom: String, lieu: String) -> void:
+	if is_instance_valid(enseigne):
+		enseigne.queue_free()
+	enseigne = null
+	if nom != "" and carriere.jeu and carriere.jeu.ville and not Monde.zone(lieu).is_empty():
+		enseigne = SiegeMarque.enseigner(carriere.jeu, lieu, nom)
 
 
 func _panneau(p: Dictionary, z: Dictionary) -> Node3D:
