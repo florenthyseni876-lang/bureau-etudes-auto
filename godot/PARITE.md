@@ -97,6 +97,11 @@ Plus rien.
 | Peinture mate « à rendre brillante » (`58`) | « Polir et contrôler la teinte » |
 | Compresseur et triangle s'achètent sans servir (`63b`) | Utiles, jamais nécessaires : pneus gonflés (usure moitié moindre 500 km), pneu crevé regonflé, gestes de roues −40 % chez soi ; triangle posé au bord de la route : pourboire +10 % et +0,4 de réputation (tests ma_voiture et depannage) |
 
+## Ajouts absents du web
+
+- **Pleins phares** (ajout accepté par le joueur le 1er janvier) : L au clavier, croix ↑ à la manette, la nuit et au volant seulement ; témoin bleu ;
+  ni amende ni règle nouvelle. Le web n'a que le croisement automatique.
+
 ## À deux : ce que l'invité ne peut pas faire dans l'atelier de l'hôte
 
 | Action | Web | Godot | |

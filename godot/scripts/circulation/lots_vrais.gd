@@ -6,6 +6,7 @@ extends RefCounted
 ## 1 à 3 : finesse), et `attend` : vue de près avant que son modèle soit prêt, elle garde sa caisse tant qu'on la regarde.
 
 ## Halo des feux la nuit : rayon (m), éclat au centre ; il s'éteint au carré vers le bord. Un lot, deux triangles par feu.
+const APPEL := 0.9                ## s : durée des deux appels de phares
 const HALOS := {"phare": [0.3, 2.0], "feu": [0.28, 1.0], "stop": [0.4, 2.4]}
 const SHADER_HALO := "shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
@@ -133,6 +134,7 @@ func _poser_halos(c: Dictionary, rang: int) -> void:
 	for k in 2:
 		var h: Array = HALOS["phare" if k == 0 else ("stop" if c.get("frein", false) else "feu")]
 		var teinte := (Color(1.0, 0.95, 0.82) if k == 0 else Color(1.0, 0.03, 0.02)) * float(h[1])
+		var force := 2.4 if k == 0 and fmod(float(c.get("appel", 0.0)), APPEL * 0.5) > APPEL * 0.25 else 1.0      # appel de phares
 		for s in 2:
 			var p: Vector3 = places[k]
 			if p == Vector3.INF:      # pas de feu à ce bout (tracteur, remorque)
@@ -140,12 +142,25 @@ func _poser_halos(c: Dictionary, rang: int) -> void:
 				continue
 			p.x *= 1.0 if s == 0 else -1.0
 			_halos.multimesh.set_instance_transform(rang + k * 2 + s, Transform3D(b * Basis(Vector3.UP, 0.0 if k == 0 else PI), o + b * p))
-			_halos.multimesh.set_instance_custom_data(rang + k * 2 + s, Color(teinte.r, teinte.g, teinte.b, h[0]))
+			_halos.multimesh.set_instance_custom_data(rang + k * 2 + s, Color(teinte.r, teinte.g, teinte.b, float(h[0]) * force))
 
 
 ## Ce qu'une paire de halos ajoute, vue de face (m² × éclat) : ∫ (1 − r)² sur le disque = π/6.
 static func lumiere_halos(nom: String) -> float:
 	return 2.0 * PI / 6.0 * float(HALOS[nom][0]) * float(HALOS[nom][0]) * float(HALOS[nom][1])
+
+
+## Une voiture d'en face éblouie par les pleins phares de `joueur` répond par deux appels de phares, une fois par croisement.
+static func eblouir(c: Dictionary, joueur: Voiture, dt: float) -> void:
+	c.appel = maxf(0.0, float(c.get("appel", 0.0)) - dt)
+	var rel := Vector2(c.x - joueur.global_position.x, c.z - joueur.global_position.z)
+	var devant := Vector2(joueur.global_basis.z.x, joueur.global_basis.z.z)
+	var d := rel.length()
+	if not joueur.pleins_phares or d > 75.0 or rel.dot(devant) < 0.0:
+		c.ebloui = false
+	elif not c.get("ebloui", false) and d > 12.0 and d < 55.0 and rel.dot(devant) > d * 0.94 and Vector2(sin(c.ry), cos(c.ry)).dot(devant) < -0.9:
+		c.ebloui = true
+		c.appel = APPEL
 
 
 static func _montrer(mi: MultiMeshInstance3D, n: int) -> void:

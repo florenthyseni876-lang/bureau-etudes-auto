@@ -8,7 +8,7 @@ extends RefCounted
 ## Ajouter un message = une ligne dans TYPES : `de` = "hote", "invite" ou "deux" ; `champs` = nom → règle :
 ##   ["d", taille] dictionnaire (taille de son texte JSON) · ["l", nombre] liste · ["n", min, max] nombre fini · ["i", min, max] entier · ["t", longueur] texte sans caractère de contrôle · ["b"] oui / non
 
-const VERSION := 15                 ## à monter dès que les messages ou les règles à deux changent
+const VERSION := 16                 ## à monter dès que les messages ou les règles à deux changent
 const TAILLE_MAX := 64 * 1024
 const MONDE := 6000.0               ## m : bornes des positions (Regions.MONDE et ses abords)
 
@@ -17,11 +17,11 @@ const TYPES := {
 	"bienvenue": {"de": "hote", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "moi": ["t", 32], "poste": ["t", 32]}},
 	"refus": {"de": "hote", "champs": {"raison": ["t", 12]}, "facultatif": {"jeu": ["t", 60], "v": ["i", 0, 100000]}},
 	# où est le joueur : t = son horloge (ms), vo = au volant ; oc = ordre dont il conduit la voiture ("" : la sienne) ; piéton x, y, z, c (cap) ; voiture vx, vz, vc, vu (m/s),
-	# vb (braquage), vg (gaz), vr (tr/min), vh (hauteur imposée par un pont, −1 sinon), kl (klaxon)
+	# vb (braquage), vg (gaz), vr (tr/min), vh (hauteur imposée par un pont, −1 sinon), kl (klaxon), pp (pleins phares)
 	"pos": {"de": "deux", "champs": {"t": ["i", 0, 1 << 52], "vo": ["b"],
 		"x": ["n", -MONDE, MONDE], "y": ["n", -100.0, 400.0], "z": ["n", -MONDE, MONDE], "c": ["n", -7.0, 7.0],
 		"vx": ["n", -MONDE, MONDE], "vz": ["n", -MONDE, MONDE], "vc": ["n", -7.0, 7.0], "vu": ["n", -150.0, 150.0],
-		"vb": ["n", -2.0, 2.0], "vg": ["n", -1.0, 1.0], "oc": ["t", 24], "vr": ["n", 0.0, 20000.0], "vh": ["n", -1.0, 5.0], "kl": ["b"]}},
+		"vb": ["n", -2.0, 2.0], "vg": ["n", -1.0, 1.0], "oc": ["t", 24], "vr": ["n", 0.0, 20000.0], "vh": ["n", -1.0, 5.0], "kl": ["b"], "pp": ["b"]}},
 	"paie": {"de": "hote", "champs": {"id": ["t", 32], "x": ["n", 0.01, 100000.0], "motif": ["t", 120]}},   # PaiesADeux
 	"paie_recue": {"de": "invite", "champs": {"id": ["t", 32]}},
 	# garage à deux (AssociesADeux) : proposition, réponse, apport mis de côté par l'invité, verdict de l'hôte, décisions communes

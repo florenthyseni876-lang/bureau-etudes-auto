@@ -420,6 +420,9 @@ que cette couche : la voiture qui précède garde sa couleur. Les glissières et
 Rien d'invisible n'est dessiné : `DecorRegion.halo_de_nuit(g)` pour toute lueur au sol (cachée le jour) ; une voiture s'arrête à `FIN_VOITURE`, ses roues
 à `FIN_ROUES`.
 
+Pleins phares : action `pleins_phares` (L, croix ↑), `Voiture.pleins_phares` ; `Jeu` ne les garde que feux allumés. `Carrosserie.regler_pleins_phares`
+règle les projecteurs et le témoin. À deux : champ « pp » de « pos ». De jour : simple appel (`appel_phares`). `LotsVrais.eblouir` : réponse d'en face.
+
 ### Voitures de police
 `UnitePolice` a un modèle visible (`MODELES`, `POSTES` selon l'état) et une conduite (`MECANIQUES`, même rang). Près du joueur :
 `CarrosseriePolice` (vrai modèle, 17 appels de rendu, `animer`) ; au loin, la caisse simple. `LivreePolice` dessine bandes, lettres, rampe et

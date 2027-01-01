@@ -27,6 +27,7 @@ const GABARIT := {
 var volant: Node3D
 var aiguille_vitesse: Node3D
 var aiguille_regime: Node3D
+const PICTO_PHARES := preload("res://scripts/vehicule/temoin_phares.tres")
 var oeil_conducteur := Vector3(0.37, 1.17, -0.36)
 var vitesse_cadran := 240.0     ## km/h en bout de cadran
 var regime_cadran := 7000.0     ## tr/min en bout de cadran
@@ -356,6 +357,25 @@ func regler_portee(distance: float) -> void:
 
 
 ## Aiguilles : vitesse sur 0..vitesse_cadran, régime sur 0..regime_cadran, 240° de course dans le sens horaire (vu du conducteur).
+## Témoin bleu des pleins phares, entre les deux cadrans ; créé à la première fois.
+func temoin_pleins_phares(oui: bool) -> void:
+	var t := get_node_or_null("TemoinPleinsPhares") as MeshInstance3D
+	if t == null:
+		if not oui or aiguille_vitesse == null or aiguille_regime == null:
+			return
+		t = Carrosserie.maille()
+		t.name = "TemoinPleinsPhares"
+		var q := QuadMesh.new()
+		q.size = Vector2(0.02, 0.013)
+		t.mesh = q
+		t.material_override = PICTO_PHARES
+		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		t.position = (aiguille_vitesse.position + aiguille_regime.position) * 0.5 + Vector3(0, 0.045, -0.004)
+		t.rotation.y = PI
+		add_child(t)
+	t.visible = oui
+
+
 func regler_compteurs(kmh: float, rpm: float) -> void:
 	if aiguille_vitesse:
 		aiguille_vitesse.rotation.z = deg_to_rad(-120.0 + 240.0 * clampf(kmh / vitesse_cadran, 0.0, 1.0))

@@ -23,6 +23,8 @@ var son: SonMoteur
 var pilote := false                 ## le joueur est au volant
 var commande_externe := {}          ## si non vide : {gaz, volant, frein} imposés (client, tests)
 var phares_allumes := false
+var appel_phares := 0.0          ## s : de jour, un appui fait un simple appel de phares
+var pleins_phares := false       ## au choix du conducteur, feux allumés seulement (Jeu) ; éteints avec eux
 var hauteur_imposee := NAN          ## pont élévateur : hauteur du sol sous la voiture (NAN = sol de la ville)
 var sol: Callable                   ## fonction (x, z) → hauteur du sol
 var nom_affiche := "Compacte"
@@ -321,7 +323,8 @@ func _animer(entree: Dictionary, delta: float) -> void:
 	_angle_roues += p.u * delta / carrosserie.rayon_roue
 	_angle_roues = fmod(_angle_roues, TAU)
 	var freine := float(entree.get("gaz", 0.0)) < -0.05 and p.u > 0.4
-	carrosserie.animer(p.steer, _angle_roues, p.volant, freine, phares_allumes)
+	appel_phares = maxf(0.0, appel_phares - delta)
+	carrosserie.animer(p.steer, _angle_roues, p.volant, freine, phares_allumes or appel_phares > 0.0, pleins_phares or appel_phares > 0.0)
 	carrosserie.regler_compteurs(vitesse_kmh(), p.gmp.rpm if (pilote or not commande_externe.is_empty()) else 0.0)
 	# transfert de charge visible : la caisse plonge au freinage, s'accroupit à l'accélération, prend du roulis en virage
 	# js/40s : ≈ 2° de roulis et 1,2° de tangage par g ; une suspension plus ferme (réglage « turn ») réduit les deux
