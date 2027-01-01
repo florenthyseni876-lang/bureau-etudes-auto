@@ -953,8 +953,16 @@ func _premiere_fois(o: Dictionary) -> void:
 		o.premiere = true
 
 
+## Le délai court à partir de la prise en charge : tant que le client attend à l'accueil, l'heure promise recule avec lui (écart voulu
+## avec js/41, qui compte depuis son arrivée. PARITE.md).
+func promesse(o: Dictionary) -> float:
+	return float(o.promis) + (maxf(0.0, t_ouvert() - float(o.ot0)) if o.get("etat", "") in ["arrivee", "accueil"] else 0.0)
+
+
 ## Le client a donné ses clés : gestes, portières, et il va attendre dans la cour.
 func confier(o: Dictionary) -> void:
+	if not mandataire.is_valid():
+		o.promis = promesse(o)
 	o.etat = "travail"
 	_premiere_fois(o)
 	var v := voiture_de(o)
