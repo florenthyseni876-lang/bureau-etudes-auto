@@ -10,7 +10,7 @@ extends Node3D
 ## tranche_max_ms}, hauteur_sol(x, z) (trottoirs des rues des régions), reseau (Reseau.principal()).
 
 const MONDE := Rect2(-1790.0, -1740.0, 4070.0, 3570.0)   ## js/45r : WORLD {x0 −1790, x1 2280, z0 −1740, z1 1830}
-const CHARGE := 620.0          ## distance de préparation (m)
+const CHARGE := 860.0          ## distance de préparation (m) : un quartier met cinq secondes à se bâtir, 180 m à 130 km/h, et doit l'être dans la brume
 const VUE := 700.0             ## au-delà, l'unité est masquée
 const VUE_VILLE := 600.0       ## portée de la caméra du jeu (m), en ville puis en dehors
 const VUE_CAMPAGNE := 1600.0

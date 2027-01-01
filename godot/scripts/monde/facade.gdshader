@@ -106,6 +106,15 @@ vec3 boutique_interieure(vec2 o, vec3 d, float largeur, float genre, float grain
 	return mur * (0.35 + 0.4 * (o.y + d.y * tx) / HAUT);
 }
 
+// Part d'un pixel couverte par les joints d'un mur : rainures de largeur w (0..1) au début de chaque case, vues par une fenêtre
+// large de l cases. Au-delà d'une case par pixel, c'est la moyenne : ni moirage ni scintillement, même en rasant.
+float joints(float x, float w, float l) {
+	float a = x - l * 0.5;
+	float b = x + l * 0.5;
+	float part = (floor(b) * w + min(fract(b), w) - floor(a) * w - min(fract(a), w)) / max(l, 0.0001);
+	return mix(part, w, smoothstep(0.6, 1.0, l));
+}
+
 // matière du mur (sans les ouvertures) : brique, pierre, enduit, béton
 vec3 matiere(int style, vec3 teinte, float s, float h, inout float rugosite) {
 	float grain = bruit(vec2(s, h) * 9.0) * 0.5 + bruit(vec2(s, h) * 31.0) * 0.5;
@@ -113,14 +122,13 @@ vec3 matiere(int style, vec3 teinte, float s, float h, inout float rugosite) {
 		// briques de 25 × 6,5 cm, joints clairs, rangs décalés
 		float rang = floor(h / 0.075);
 		vec2 b = vec2(s / 0.25 + 0.5 * mod(rang, 2.0), h / 0.075);
-		vec2 f = fract(b);
-		float id = hash(floor(b));
+		vec2 lisse = fwidth(vec2(s / 0.25, h / 0.075));
+		float id = mix(hash(floor(b)), 0.5, smoothstep(0.2, 0.7, max(lisse.x, lisse.y)));      // de loin, toutes de la teinte moyenne
 		vec3 brique = vec3(0.45, 0.17, 0.11) * (0.82 + 0.3 * id) * teinte;
 		rugosite = 0.9;
-		vec3 net = (f.x < 0.06 || f.y < 0.14) ? vec3(0.52, 0.49, 0.44) * teinte : brique * (0.9 + 0.1 * grain);
-		// de loin, une brique est plus petite qu'un pixel : couleur moyenne, sans moirage
-		vec2 lisse = fwidth(vec2(s / 0.25, h / 0.075));
-		return mix(net, vec3(0.45, 0.225, 0.165) * teinte, smoothstep(0.25, 0.8, max(lisse.x, lisse.y)));
+		float debout = mix(joints(b.x, 0.06, lisse.x), 0.06, smoothstep(0.2, 0.6, lisse.y));   // les rangs décalés se mêlent
+		float joint = 1.0 - (1.0 - debout) * (1.0 - joints(b.y, 0.14, lisse.y));
+		return mix(brique * (0.9 + 0.1 * grain), vec3(0.52, 0.49, 0.44) * teinte, joint);
 	} else if (style == 2) {
 		// pierre de taille : assises de 45 cm, blocs de 0,9 à 1,4 m
 		float rang = floor(h / 0.45);

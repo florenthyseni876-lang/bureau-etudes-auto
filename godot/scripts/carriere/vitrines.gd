@@ -208,7 +208,7 @@ func _poser_une() -> void:
 		_a_poser.erase(x)
 		var car := Carrosserie.new()
 		car.name = "Neuve_" + str(x[2])
-		(x[0] as Node3D).add_child(car)
+		(x[0] as Node3D).add_child(car, true)      # le même modèle peut être exposé dedans et dehors : un nom lisible pour chacun
 		car.position = x[1].pos
 		car.rotation.y = x[1].cap
 		car.construire_modele(x[2], RenduTuning.couleur(int(x[3])))
