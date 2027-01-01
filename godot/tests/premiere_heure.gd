@@ -297,7 +297,11 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		if monter:
 			var v := jeu.voiture_conduite
 			var ch: Array[Vector3] = []
-			ch.assign((a.garages[z] as Garage if a.garages[z] is Garage else jeu.garage).call("chemin_vers_pont", 0))
+			var n := 0                     # le pont que l'anneau montre : l'équipe peut occuper l'autre
+			for i in jeu.garage.ponts.size():
+				if etape.repere.is_finite() and jeu.garage.ponts[i].global_position.distance_to(etape.repere) < jeu.garage.ponts[n].global_position.distance_to(etape.repere):
+					n = i
+			ch.assign(jeu.garage.chemin_vers_pont(n))
 			await _lire("au volant")
 			await _conduire(v, ch)
 		await _lire("au volant")
