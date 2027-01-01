@@ -57,6 +57,7 @@ func _test_atelier_etat() -> Array:
 	var siennes: Array = (await b.dire("agir", ["vues", "garage1", ""]))[0]
 	r.partage = siennes == ["huile", "filtre_huile"] and not a.besoins("garage1")[0].has("huile") and a.a_ami(o2) and not a.a_ami(o) and a.travail_auto(o2) == "Tom s'occupe de cette voiture."
 	# l'accueil est à tous les deux : l'invité apprend que la file s'allonge, un seul message, et qu'un client s'impatiente
+	await b.dire("effacer_messages")          # ses messages d'accueil tiennent encore l'écran (trois au plus, l'important chasse l'information)
 	for n in 2:
 		a.file.append({"client": "Mme Essai", "ot": a.t_ouvert(), "zone": o.zone})
 		a._dire_la_file("Mme Essai")

@@ -104,6 +104,11 @@ func conduire(gaz: float) -> bool:
 	return true
 
 
+func effacer_messages() -> bool:
+	Interface.effacer_notifications()
+	return true
+
+
 ## Marque installée sur le terrain industriel de ce jeu (`nom` : la fonder ; "-" : faillite), et l'usine qu'on y voit.
 func siege(nom := "") -> Dictionary:
 	var car := jeu.get_meta("carriere") as Carriere
