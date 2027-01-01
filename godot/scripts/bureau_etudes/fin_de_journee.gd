@@ -73,22 +73,37 @@ static func finir(car: Carriere) -> void:
 	Interface.detournees = messages
 	Partie.arreter_horloge(p)
 	Sauvegarde.differer(p)       # enregistrée d'un bloc, le soir venu
+	p.tree_exiting.connect(func() -> void:        # quoi qu'il arrive à la fenêtre, rien ne reste suspendu
+		Partie.reprendre_horloge(p)
+		Sauvegarde.ne_plus_differer(p))
 	a.passe_vite = true
+	var arbre := car.get_tree()
+	var suite := [true]
+	var rechargee := func() -> void: suite[0] = false
+	Sauvegarde.apres_chargement.connect(rechargee)
 	while Partie.minute < fin:
 		if PrechauffageVoitures.pret(car.jeu):      # partie à peine chargée : l'équipe ne reçoit personne avant que les voitures soient calculées
 			Partie.minute = minf(Partie.minute + PAS, fin)
 		l.text = "Il est %s." % Immobilier.heure(int(Partie.minute))
-		await car.get_tree().process_frame
-		if not is_instance_valid(p) or not p.is_inside_tree() or Partie.a_deux or _police(car):      # partie fermée ou rechargée, un ami ou la police arrive
+		await arbre.process_frame
+		# la partie a pu se fermer ou se recharger entre-temps : plus rien d'elle n'est sûr
+		if not suite[0] or not is_instance_valid(car) or not car.is_inside_tree() or not is_instance_valid(p) or not p.is_inside_tree():
+			suite[0] = false
 			break
-	a.passe_vite = false
-	Interface.detournees = null
+		if Partie.a_deux or _police(car):           # un ami ou la police arrive : on reprend la main, à cette heure-là
+			break
+	Sauvegarde.apres_chargement.disconnect(rechargee)
 	Partie.evenement.disconnect(compter)
-	if not is_instance_valid(p):
+	if is_same(Interface.detournees, messages):
+		Interface.detournees = null
+	if is_instance_valid(a):
+		a.passe_vite = false
+	if is_instance_valid(p) and p.is_inside_tree():
+		Partie.reprendre_horloge(p)
+		Sauvegarde.ne_plus_differer(p)
+		p.fermer()
+	if not suite[0]:
 		return
-	Partie.reprendre_horloge(p)
-	Sauvegarde.ne_plus_differer(p)
-	p.fermer()
 	_bilan(car, vus, comptes, Partie.argent - poche, messages)
 	Sauvegarde.enregistrer_en_fond()
 
