@@ -1,6 +1,6 @@
 // Chaussées et trottoirs des régions (rubans fabriqués par RouteMaillage) : COLOR.rgb = teinte ; COLOR.a = matière :
 // 1 enrobé d'une route (UV = abscisse, écart à l'axe) ; 0,75 enrobé sans voies (cours, carrefours : UV = position) ;
-// 0,25 trottoir en dalles et sa bordure ; 0 matière unie (marquages, herbe du terre-plein, béton).
+// 0,45 sentier usé dans l'herbe de la ville (UV = abscisse, écart à l'axe ; ruban de 2 m) ; 0,25 trottoir en dalles et sa bordure ; 0 matière unie (marquages, herbe du terre-plein, béton).
 // Grain et nuances en projection monde : les morceaux voisins se raccordent sans couture.
 shader_type spatial;
 
@@ -21,6 +21,8 @@ float bruit(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+#include "res://scripts/monde/pelouse.gdshaderinc"
+
 void vertex() {
 	pos_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -32,6 +34,7 @@ void fragment() {
 	float grain = bruit(p * 6.0) * 0.5 + bruit(p * 23.0) * 0.5;
 	vec3 c = COLOR.rgb;
 	float r = 0.85;
+	float brillant = 0.45;
 	if (COLOR.a > 0.5) {
 		c *= (0.9 + 0.12 * grain) * (0.92 + 0.12 * bruit(p * 0.15));
 		r = 0.92;
@@ -42,6 +45,15 @@ void fragment() {
 			}
 			c = user_enrobe(c, UV.x, UV.y, route ? 2.0 : floor(UV.y / 9.0) + 60.0, 0.0, pas, r);
 		}
+	} else if (COLOR.a > 0.35) {
+		// terre tassée au milieu, herbe foulée, puis exactement la pelouse voisine au bord du ruban
+		float bord = abs(UV.y) + 0.55 * (bruit(p * 1.3) - 0.5) + 0.25 * (bruit(p * 5.0) - 0.5);
+		vec3 herbe = pelouse(p, grain);
+		float reste = smoothstep(1.0, 0.8, abs(UV.y));
+		c = mix(herbe, herbe * vec3(1.15, 0.95, 0.9), smoothstep(0.95, 0.45, bord) * reste);
+		c = mix(c, COLOR.rgb * (0.8 + 0.35 * grain) * (0.85 + 0.3 * bruit(p * 0.7)), smoothstep(0.55, 0.2, bord) * reste * (0.55 + 0.4 * bruit(p * 0.4 + 9.0)));
+		r = 0.95;
+		brillant = 0.2;
 	} else if (COLOR.a > 0.1) {
 		// dalles d'un mètre sur 85 cm posées à joints décalés ; bordure (à 3,75 m de l'axe) en éléments d'un mètre
 		float t = abs(UV.y);
@@ -60,5 +72,5 @@ void fragment() {
 	}
 	ALBEDO = c;
 	ROUGHNESS = r;
-	SPECULAR = 0.45;
+	SPECULAR = brillant;
 }

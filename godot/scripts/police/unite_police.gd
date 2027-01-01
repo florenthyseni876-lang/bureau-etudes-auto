@@ -56,6 +56,7 @@ var bloque := 0.0
 var recul := 0.0
 var essais := 0
 var t_repart := 0.0
+var t_piste := 0.0                       ## s : vient de buter hors des rues, elle suit la trace du joueur au lieu d'aller droit sur lui
 var t_coince := 0.0
 var inter := {}                         ## point d'interception : {voie, s, p}
 var t_inter := 0.0

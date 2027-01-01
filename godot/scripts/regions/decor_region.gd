@@ -227,6 +227,12 @@ func voiture_garee(x: float, z: float, ry: float) -> void:
 const MODELES_GARES: Array[String] = ["clio4", "p308", "golf7", "p3008", "bmw320d", "passat8sw"]
 
 
+## Pour qui n'a que des voitures garées à poser (CoeursIlot) : pas de terminer(). Leurs collisions suivent.
+func poser_garees_seules() -> void:
+	racine.add_child(corps)
+	await _poser_garees()
+
+
 func _poser_garees() -> void:
 	if materiau_garees == null:
 		materiau_garees = ShaderMaterial.new()
