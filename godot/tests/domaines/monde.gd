@@ -32,6 +32,7 @@ const REFERENCE_WEB := [
 
 func tests() -> Array:
 	return [
+		["Objets fondus en un maillage : mêmes places dans la scène et hors d'elle (aperçu de voiture)", _test_fusion_hors_scene],
 		["Zones et garages de la version web", _test_zones],
 		["Rues dégagées (aucune voie bloquée)", _test_voies_degagees],
 		["Garages : ponts, établi, étagère, comptoir, portes", _test_garages],
@@ -976,3 +977,21 @@ func _test_places_des_garages() -> Array:
 		Garage.par_zone.erase(g.zone_id)
 		g.free()
 	return [mal.is_empty() and n >= 20, "%d places, %d garages%s" % [n, Monde.zones_du_type("garage").size(), "" if mal.is_empty() else " ; " + " | ".join(mal)]]
+
+
+func _test_fusion_hors_scene() -> Array:
+	var boites: Array[AABB] = []
+	for dedans: bool in [true, false]:
+		var racine := Node3D.new()
+		racine.position = Vector3(50, 3, -20)
+		if dedans:
+			add_child(racine)
+		var pivot := Node3D.new()
+		pivot.position = Vector3(4, 1, 0)
+		pivot.rotation.y = PI * 0.5
+		racine.add_child(pivot)
+		Outils3D.boite(pivot, Vector3(1, 1, 3), Vector3(0, 0, 2), Outils3D.materiau(Color.RED))
+		Outils3D.fusionner(racine)
+		boites.append((racine.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.get_aabb())
+		racine.free()
+	return [boites[0].is_equal_approx(boites[1]) and absf(boites[1].get_center().x - 6.0) < 0.01, str(boites)]

@@ -16,6 +16,7 @@ var _refs_patron := {}
 
 func tests() -> Array:
 	return [
+		["Ingénieur au Centre technique : son objectif est sa promotion, pas une place de mécanicien", _test_but_ingenieur],
 		["Postes, rémunération comparée et paie par voiture = web", _test_postes],
 		["Prêts : plafonds, totaux et mensualités = web", _test_prets],
 		["Quinze jours : paie à la semaine, prêt, stage = web", _test_jours],
@@ -3549,3 +3550,15 @@ func _test_pas_devant_le_joueur() -> Array:
 	jeu.pieton.placer((ga.ponts[int(a.ponts_libres(z)[0])] as PontElevateur).global_position, 0.0)
 	r.a_pied = eq._pont_degage(z) == 1 and not eq.joueur_gene(z)
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; resté dans la cour : posée après %d s" % [r, n]]
+
+
+func _test_but_ingenieur() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	for d: String in ["cap", "bts", "ing"]:
+		car.c.dipl[d] = 1
+	car.c.emp = "ing"
+	car.c.grade = 0
+	car.c.everMeca = true
+	Partie.argent = 2000.0
+	var l := car.objectifs().map(func(x: Dictionary) -> String: return x.titre)
+	return [l[0] == "Devenir ingénieur confirmé" and not l.any(func(t: String) -> bool: return "embauché" in t), str(l)]

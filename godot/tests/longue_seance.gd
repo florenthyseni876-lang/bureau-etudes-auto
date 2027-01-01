@@ -3,7 +3,9 @@ extends Node
 ## une seule ouverture du jeu, avec circulation, police, clients, employés, tuning, enregistrement automatique et rechargements.
 ## Relève chaque jour objets, nœuds, nœuds orphelins, mémoire, temps par image. Cherche ce que les tests courts ne voient pas : ce qui
 ## s'accumule, ce qui ralentit, ce qu'un rechargement perd. Code de sortie 1 si une limite est dépassée.
-##   godot … res://tests/longue_seance.tscn -- [--jours=30] [--trimestres=40]
+##   godot … res://tests/longue_seance.tscn -- [--jours=30] [--trimestres=40] [--vie=cumul]
+## cumul : dès le premier jour, deux garages à soi avec leur équipe (Garage du Coin et garage du Port) et un emploi chez Ventoux ; une ligne
+## « argent » par jour en plus. Un jour sur sept, on travaille au Port.
 
 const F := "user://longue_seance.json"
 const PAS := 6.0                    ## minutes de jeu ajoutées à chaque image
@@ -18,6 +20,8 @@ var compte := {"continu": 0, "rendues": 0, "tuning": 0, "ecrans": 0, "km": 0.0}
 var action := ""                     ## ce que fait la séance, pour savoir d'où vient une image longue
 var pires := {}                     ## action → [pire image (ms), nombre d'images de plus de 50 ms]
 var _avant := 0
+var cumul := false
+var _rendues := {}                  ## jour en cours : qui a rendu combien de voitures, clients partis
 var _evenements: Array[String] = []
 
 
@@ -78,6 +82,9 @@ func _derouler() -> void:
 		jeu.atelier.xp[k] = 2000.0
 	jeu.atelier.reputation = 60.0
 	car.embaucher("meca")
+	cumul = "--vie=cumul" in OS.get_cmdline_user_args()
+	if cumul:
+		_deux_garages()
 	var debut := Time.get_ticks_msec()
 	for j in range(_option("premier", 1) - 1, _option("jours", 30)):
 		await _une_journee(j)
@@ -100,9 +107,48 @@ func _derouler() -> void:
 
 # ═══════════ Une journée ═══════════
 
+const PORT := "garage9"
+
+func _deux_garages() -> void:
+	Partie.argent = 40000.0
+	car.c.coin = true
+	car.c.dipl["cap"] = 1
+	car.immo.s.owned[PORT] = {"mode": "achat", "since": 1, "paidTo": 1, "credit": false}
+	for z: String in ["garage1", PORT]:
+		Societe.op(car.societe(z), 15000.0, "Apport", "cap")
+		for i in 2:
+			car.employes.G(z).cv.append(ReglesEmployes.cv(car.employes.rnd, z, "mecanicien", 0.5, "cvl%s%d" % [z, i], 1))
+			car.employes.embaucher(z, "cvl%s%d" % [z, i], 2100.0)
+		car.patron.suivre_courantes(z, 1, 3)
+	car.embaucher("ventoux")
+	car.immo.maj_monde()
+	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
+		if nom in ["atelier:voiture_rendue", "atelier:voiture_equipe", "atelier:client_parti"]:
+			var k: String = nom.get_slice(":", 1) + " " + str(d.get("zone", (d.get("ordre", {}) as Dictionary).get("zone", "")))
+			_rendues[k] = int(_rendues.get(k, 0)) + 1)
+
+
+func _dire_l_argent(j: int) -> void:
+	var l := []
+	for z: String in ["garage1", PORT]:
+		var s := car.societe(z)
+		l.append("%s %.0f € (équipe %d, prêts %d)" % [z, s.compte, car.employes.effectif(z), (s.get("prets", []) as Array).size()])
+	var etats := {}
+	for o: Dictionary in jeu.atelier.ordres:
+		var k := "%s %s" % [o.get("zone", ""), o.get("etat", "")]
+		etats[k] = int(etats.get(k, 0)) + 1
+	print("  argent · jour %d : %.0f € · %s · réputation %.1f · rendus %s · file %d · ordres %s" % [j + 1, Partie.argent, " · ".join(l), jeu.atelier.reputation, _rendues, jeu.atelier.file.size(), etats])
+	_rendues.clear()
+
+
 func _une_journee(j: int) -> void:
+	if cumul:
+		if j % 7 == 6:
+			car.travailler_a(PORT)
+		elif j % 7 == 0:
+			car.embaucher("ventoux")
 	# on change de vie en route : mécanicien, préparateur, patron avec une équipe
-	if j == 8:
+	elif j == 8:
 		car.embaucher("prepa")
 	elif j == 12:
 		Partie.argent = maxf(Partie.argent, 60000.0)
@@ -114,7 +160,7 @@ func _une_journee(j: int) -> void:
 		for cv: Dictionary in (car.employes.G("garage1").cv as Array).filter(func(x: Dictionary) -> bool: return not x.statut in ["embauche", "rejete"]).slice(0, 1):
 			car.employes.embaucher("garage1", str(cv.id))
 	await _rouler(j)
-	var g: GarageAtelier = jeu.atelier.garages[{"prepa": "tune1"}.get(str(car.c.emp), "garage1")]
+	var g: GarageAtelier = jeu.atelier.garages[jeu.atelier.zone_travail() if cumul else str({"prepa": "tune1"}.get(str(car.c.emp), "garage1"))]
 	jeu.descendre()
 	jeu.pieton.placer(g.comptoir.global_position + Vector3(1.2, 0, 0), 0.0)
 	if j % 3 == 2:
@@ -130,6 +176,8 @@ func _une_journee(j: int) -> void:
 		if tour % 25 == 0:
 			await _ouvrir_un_ecran(tour / 25 + j)
 	_fermer()
+	if cumul:
+		_dire_l_argent(j)
 	action = "nuit"
 	if not car.immo.dormir("appart"):
 		fautes.append("jour %d : impossible de dormir à %s" % [j + 1, Partie.heure_texte()])

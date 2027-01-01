@@ -324,4 +324,5 @@ Les douze manques relevés (E1 à E12) sont corrigés.
 | Compétition et course vue du dessus | `30` | fait | `competition_be.gd`, `course_be.gd` | bureau : marque jouée |
 | Publicité, réseau, salons, décisions | `31` | fait | `marketing_be.gd` | bureau : entreprise = web |
 | Usine de la marque sur le terrain industriel (nouveau : le web n'y montre qu'un panneau) | — | fait | `siege_marque.gd` | bureau : marque installée ; reseau : usine de l'hôte |
+| Objectif de l'ingénieur du Centre technique : sa promotion ; le web lui proposait encore les places de mécanicien chez Aurèle et Brivio | `42` | écart voulu | `carriere.gd` | carriere : ingénieur |
 | Accueil : nouvelle carrière, continuer | `22` | fait | `constructeur_be.gd` | constructeur |

@@ -187,7 +187,7 @@ static var _nuit := 0.0
 static func fusionner(racine: Node3D, garder: Array = []) -> int:
 	var groupes := {}
 	var a_supprimer: Array[Node] = []
-	var inverse := racine.global_transform.affine_inverse()
+	var inverse := _dans_la_scene(racine).affine_inverse()
 	_preparer_ids()
 	for n in racine.find_children("*", "MeshInstance3D", true, false):
 		_fusion_ajouter(n, inverse, garder, groupes, a_supprimer)
@@ -201,7 +201,7 @@ static func fusionner(racine: Node3D, garder: Array = []) -> int:
 static func fusionner_par_tranches(racine: Node3D, garder: Array = []) -> void:
 	var groupes := {}
 	var a_supprimer: Array[Node] = []
-	var inverse := racine.global_transform.affine_inverse()
+	var inverse := _dans_la_scene(racine).affine_inverse()
 	_preparer_ids()
 	for n in racine.find_children("*", "MeshInstance3D", true, false):
 		_fusion_ajouter(n, inverse, garder, groupes, a_supprimer)
@@ -273,6 +273,18 @@ static func _tableaux(m: Mesh, surface: int) -> Array:
 	return _formes[cle]
 
 
+## Place d'un nœud ; aussi pour un décor pas encore posé dans la scène (aperçu de voiture), où `global_transform` rend l'origine.
+static func _dans_la_scene(n: Node3D) -> Transform3D:
+	if n.is_inside_tree():
+		return n.global_transform
+	var t := n.transform
+	var p := n.get_parent() as Node3D
+	while p:
+		t = p.transform * t
+		p = p.get_parent() as Node3D
+	return t
+
+
 ## Ajoute un maillage à son groupe : clé → {mat, distance, ombre, v, n, uv, uv2, c, i}.
 static func _fusion_ajouter(n: Node, inverse: Transform3D, garder: Array, groupes: Dictionary, a_supprimer: Array[Node]) -> void:
 	var mi := n as MeshInstance3D
@@ -302,7 +314,7 @@ static func _fusion_ajouter(n: Node, inverse: Transform3D, garder: Array, groupe
 		groupes[cle] = {"mat": mat, "distance": mi.visibility_range_end, "ombre": mi.cast_shadow,
 			"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "uv2": PackedVector2Array(), "c": PackedColorArray(), "i": PackedInt32Array()}
 	var gr: Dictionary = groupes[cle]
-	var t := inverse * mi.global_transform
+	var t := inverse * _dans_la_scene(mi)
 	var tn := t.basis.inverse().transposed()
 	var deforme := not tn.is_conformal() or absf(tn.x.length_squared() - 1.0) > 1e-4
 	for s in mi.mesh.get_surface_count():

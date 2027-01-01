@@ -6,6 +6,8 @@ extends "res://tests/bilan_patron.gd"
 ## Le joueur : suit l'objectif affiché, s'inscrit dès qu'il peut, réussit un examen ou un entretien 4 fois sur 5, fait un stage quand il ne lui manque
 ## qu'un niveau, rend une voiture sur quatre avec un petit défaut. À la main (`mains`), une réparation prend 75 min + 2 × la durée du barème et
 ## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `magasin` : hypothèse, le patron va chercher les pièces au lieu d'attendre l'express ; `loin` : achète aussi un troisième et un quatrième garage, en cumul compris ; `un_garage` : n'en achète pas d'autre ; `seul`, `un` : patron sans salarié, avec un seul ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
+## `fonde` : va jusqu'à sa marque. L'employé diplômé entre au Centre technique et y fait sa mission chaque jour (la voiture de base la plus proche,
+## puis les conseils du jeu) ; dès que les conditions sont réunies, chacun fonde, et la partie s'arrête.
 ## de l'expérience). Une ligne JOUR par jour : ce qui est nouveau, l'objectif affiché, l'argent, ce qu'il pourrait acheter, les pertes.
 
 var parcours := "employe"
@@ -75,6 +77,10 @@ func _derouler() -> void:
 		if jour > 1:
 			neuf.clear()
 		_matin(car)
+		if "fonde" in args:
+			if await _vers_la_marque(car):
+				print("MARQUE;%s;%d;jour %d;%.1f h réelles;%s" % [parcours, graine, jour, reel, "investisseurs %.0f M€, réputation %.0f" % [car.c.foundedIn.investisseurs / 1e6, a.reputation]])
+				break
 		var avant := _avoir(car)
 		var r0 := rendues
 		var occupe := 0.0
@@ -237,6 +243,50 @@ func _matin(car: Carriere) -> void:
 	investi += avant - _avoir(car) - (_retenues(car) - retenue)      # diplômes, stages, outils, réserve agrandie, garage acheté : pas une perte
 
 
+## Vrai si la marque est fondée ce matin.
+func _vers_la_marque(car: Carriere) -> bool:
+	if car.peut_fonder(float(ReglesCarriere.donnees().fondation.capital)):
+		return car.fonder_marque("Automobiles Essai")
+	if parcours != "employe":
+		return false
+	if car.c.emp != "ing" and (car.c.dipl as Dictionary).has("ing") and MissionsBE.postuler(car):
+		neuf.append("ingénieur au Centre technique")
+	if car.c.emp == "ing" and MissionsBE.mission_possible(car):
+		var m := MissionsBE.nouvelle(car)
+		if not _voitures.has(m.titre):
+			_voitures[m.titre] = await _voiture_pour(m)
+		var r := MissionsBE.soumettre(car, _voitures[m.titre])
+		neuf.append("mission « %s » %.1f/20, grade %d" % [m.titre, r.note, int(car.c.grade)])
+		_missions += 1
+	return false
+
+
+var _voitures := {}             ## mission → ce qu'il rend, réglé une fois
+var _missions := 0
+
+func _voiture_pour(mission: Dictionary) -> EntrepriseBE:
+	var e := LibreBE.new({})
+	var base := ""
+	var note := -1.0
+	for k: String in OutilsBE.table("PRESETS"):
+		e.charger_base(k)
+		var n := float(MissionsBE.evaluer(mission, e).note)
+		if n > note:
+			note = n
+			base = k
+	e.charger_base(base)
+	for i in 14:
+		var r: Dictionary = await ConseilBE.chercher(mission, e.S, jeu)
+		if (r.changes as Array).is_empty() and r.base == "":
+			break
+		if r.base != "":
+			e.charger_base(r.base)
+		for x: Array in r.changes:
+			ConceptionBE.choisir(x[0], x[1], e.S)
+			e.calculer()
+	return e
+
+
 func _retenues(car: Carriere) -> float:
 	var t := 0.0
 	for z: String in car.garages_possedes():
@@ -272,7 +322,7 @@ func _decider(car: Carriere) -> void:
 	for z: String in car.garages_possedes():
 		_gerer(car, z)
 	# un entretien d'embauche
-	if parcours == "employe" or (parcours == "cumul" and c.coin and car.employes.effectif("garage1") >= 1):
+	if c.emp != "ing" and (parcours == "employe" or (parcours == "cumul" and c.coin and car.employes.effectif("garage1") >= 1)):
 		for id: String in ["brivio", "aurele", "ventoux"]:
 			var rang := ["ventoux", "aurele", "brivio"]
 			if rang.find(str(c.emp)) >= rang.find(id) or not ReglesCarriere.tout_ok(ReglesCarriere.emploi(id).req, car.profil()) or int(c.refus.get(id, 0)) > Partie.jour:
