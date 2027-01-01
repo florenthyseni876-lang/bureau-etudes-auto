@@ -15,7 +15,8 @@ extends Node3D
 ##   enregistrer_garage(GarageAtelier) : un garage de plus (lot monde) · enregistrer_gestes(classe) : une famille de gestes (lot 4b)
 ##   travail_auto(ordre, rendre) → message (js/55) · avancer_minutes(m)
 ## Événements : atelier:client_arrive {ordre}, atelier:travail_accepte {client, travail, ordre},
-##   atelier:piece_posee {ordre, piece}, atelier:voiture_rendue {job…}, atelier:client_parti {ordre, raison}.
+##   atelier:piece_posee {ordre, piece}, atelier:voiture_rendue {job…}, atelier:client_parti {ordre, raison},
+##   atelier:file_perdue {zone} (reparti sans qu'un pont se libère).
 
 signal travail_rendu(job: Dictionary)
 
@@ -650,7 +651,17 @@ func client_noir(noir: Dictionary, options: Dictionary) -> Dictionary:
 	return ordre
 
 
+## Plus un pont libre, mais une voiture finie est en train d'en quitter un : le suivant patiente quelques secondes.
+func pont_se_libere(zone: String) -> bool:
+	return garages.has(zone) and ponts_libres(zone).is_empty() and ordres.any(func(o: Dictionary) -> bool:
+		var v := voiture_de(o) if o.get("etat", "") == "depart" and str(o.zone) == zone else null
+		return v != null and (garages[zone] as GarageAtelier).ponts.any(func(p: PontElevateur) -> bool:
+			return (v.global_position * Vector3(1, 0, 1)).distance_to(p.global_position * Vector3(1, 0, 1)) < LONGUEUR_PONT))
+
+
 # ═══════════ Voitures de l'équipe d'un garage à soi (js/60 spawnFor, js/41 doneStaff) ═══════════
+
+const LONGUEUR_PONT := 4.8      ## m : deux voitures l'une derrière l'autre
 
 ## Ponts sans voiture d'un garage (indices).
 func ponts_libres(zone: String) -> Array:
@@ -662,10 +673,12 @@ func ponts_libres(zone: String) -> Array:
 		var p := g.ponts[i]
 		var prise := false
 		for o: Dictionary in ordres:
-			if o.get("etat", "") == "depart" or str(o.zone) != zone:
+			if str(o.zone) != zone:
 				continue
 			var v := voiture_de(o)
-			if v and (p.voiture == v or (v.global_position * Vector3(1, 0, 1)).distance_to(p.global_position * Vector3(1, 0, 1)) < 2.6):
+			# celle qui repart garde sa place tant qu'elle n'a pas dégagé : une autre, posée dessus, la poussait
+			var pres := LONGUEUR_PONT if o.get("etat", "") == "depart" else 2.6
+			if v and (p.voiture == v or (v.global_position * Vector3(1, 0, 1)).distance_to(p.global_position * Vector3(1, 0, 1)) < pres):
 				prise = true
 		if not prise and p.voiture_en_place() == null:
 			l.append(i)
@@ -953,8 +966,16 @@ func _premiere_fois(o: Dictionary) -> void:
 		o.premiere = true
 
 
+## Le délai court à partir de la prise en charge : tant que le client attend à l'accueil, l'heure promise recule avec lui (écart voulu
+## avec js/41, qui compte depuis son arrivée. PARITE.md).
+func promesse(o: Dictionary) -> float:
+	return float(o.promis) + (maxf(0.0, t_ouvert() - float(o.ot0)) if o.get("etat", "") in ["arrivee", "accueil"] else 0.0)
+
+
 ## Le client a donné ses clés : gestes, portières, et il va attendre dans la cour.
 func confier(o: Dictionary) -> void:
+	if not mandataire.is_valid():
+		o.promis = promesse(o)
 	o.etat = "travail"
 	_premiere_fois(o)
 	var v := voiture_de(o)
@@ -1323,6 +1344,8 @@ func _raison_baisser(p: PontElevateur) -> String:
 		var v := voiture_de(o)
 		if v == null or p.voiture != v:
 			continue
+		if o.has("staff"):
+			return ""                    # l'équipe suit son plan : ses pièces marquées déposées (`rem`) sont déjà remplacées
 		if int(o.st.av) == 1 or int(o.st.ar) == 1:
 			return "Remontez d'abord les roues."
 		for id: String in o.rem:
@@ -1403,6 +1426,7 @@ func _minute() -> void:
 			file.erase(w)
 			reputation = clampf(ReglesAtelier.r2(reputation - 1.0), 0.0, 100.0)
 			_annoncer(ReglesAtelier.accord(w.client, "%s est reparti(e) : trop d'attente à l'accueil.") % w.client, "attention", cle_client(w.client))
+			Partie.emettre("atelier:file_perdue", {"zone": zone})
 		elif att > ReglesAtelier.PATIENCE * 0.66 and not w.get("warn", false):
 			w["warn"] = true
 			_annoncer("%s s'impatiente à l'accueil : libérez un pont rapidement." % w.client, "attention", cle_client(w.client))

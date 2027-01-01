@@ -363,6 +363,8 @@ func sur_evenement(nom: String, d: Dictionary) -> void:
 		patron.operation(str(d.zone), float(d.dx), str(d.motif), str(d.cat))
 	elif nom == "atelier:client_arrive":
 		patron.arrivee(d.get("ordre", {}))
+	elif nom == "atelier:file_perdue":
+		patron.client_perdu(str(d.zone))
 	elif nom == "carriere:entre_usine":
 		if EssaiFluidite.en_cours == null:      # l'essai de fluidité y passe tout seul : ce n'est pas une visite
 			c.stats.usine_vue = Partie.jour
@@ -751,9 +753,9 @@ func objectifs() -> Array:
 		g.append(_but_emploi("ventoux", "Ventoux Automobiles", "garage2"))
 	if not (c.dipl as Dictionary).has("bts"):
 		g.append(_but_diplome("bts", "Obtenir le BTS de maintenance"))
-	if not occupe.call(["aurele", "brivio"]):
+	if not occupe.call(["aurele", "brivio", "ing"]):      # « ing » oublié dans le web : l'ingénieur n'y voyait que des places de mécanicien
 		g.append(_but_emploi("aurele", "Maison Aurèle", "garage3"))
-	if c.emp != "brivio":
+	if not occupe.call(["brivio", "ing"]):
 		g.append(_but_emploi("brivio", "Scuderia Brivio", "garage4"))
 	if c.coin or not garages_possedes().is_empty():      # employé et patron à la fois : ses garages ont aussi leurs buts
 		if not c.emp in ["patron", "proprio"]:

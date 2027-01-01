@@ -27,7 +27,7 @@ const F := "user://test_plateforme.json"
 
 
 func _nettoyer() -> void:
-	for n: String in [F, F + ".bak", F + ".tmp", F + ".v1", F + ".v2", F.get_basename() + "_precedente.json"]:
+	for n: String in [F, F + ".bak", F + ".tmp", F + ".v1", F + ".v2", F.get_basename() + "_precedente.json", F.get_basename() + "_illisible.json", F.get_basename() + "_illisible.json.bak"]:
 		if FileAccess.file_exists(n):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(n))
 
@@ -92,6 +92,24 @@ func _test_sauvegarde() -> Array:
 	# nouvelle partie : l'ancienne est rangée à côté
 	Sauvegarde.mettre_de_cote()
 	r.rangee = not Sauvegarde.existe() and Sauvegarde.lire_fichier(F.get_basename() + "_precedente.json").partie.argent == 9999.0
+	# partie et copie abîmées : gardées à côté, l'enregistrement de la partie neuve ne les efface pas
+	for x: String in [F, F + ".bak"]:
+		f = FileAccess.open(x, FileAccess.WRITE)
+		f.store_string("abîmé " + x)
+		f.close()
+	r.illisible = not Sauvegarde.charger() and Sauvegarde.sauvegarder() and Sauvegarde.sauvegarder() and Sauvegarde.sauvegarder() \
+		and FileAccess.get_file_as_string(F.get_basename() + "_illisible.json") == "abîmé " + F and FileAccess.get_file_as_string(F.get_basename() + "_illisible.json.bak") == "abîmé " + F + ".bak"
+	# écriture coupée juste avant l'échange, le reste abîmé : elle sert
+	f = FileAccess.open(F + ".tmp", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": Sauvegarde.VERSION, "partie": {"argent": 77.0}}))
+	f.close()
+	for x: String in [F, F + ".bak"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(x))
+	r.provisoire = Sauvegarde.lire_fichier(F).partie.argent == 77.0
+	# seule la copie reste : « nouvelle partie » la range aussi
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(F + ".tmp"), ProjectSettings.globalize_path(F + ".bak"))
+	Sauvegarde.mettre_de_cote()
+	r.copie_rangee = Sauvegarde.lire_fichier(F.get_basename() + "_precedente.json").partie.argent == 77.0
 	r.date = MenuPrincipal._date("2026-12-22 14:05:10") == "22/12/2026 à 14:05"
 	_nettoyer()
 	Sauvegarde.fichier = vrai

@@ -6,6 +6,7 @@ func tests() -> Array:
 	return [
 		["Débuts : aide à la première fois de chaque travail, jamais si le joueur l'a coupée ni dans une partie avancée ; fiche courte ; soir ; pièces à inspecter d'abord ; « Tout faire refaire » et travail au noir plus tard", _test_debuts],
 		["Première fois de chaque travail : pas de retard compté, l'écran le dit ; ensuite le délai compte", _test_premiere_fois],
+		["Délai compté depuis la prise en charge : l'attente à l'accueil ne met pas en retard ; le devis et la fiche disent la même heure", _test_delai],
 		["Guidage : la flèche ne regarde jamais en arrière et la distance ne fait que baisser", _test_fleche],
 		["Aide au placement sur chaque pont de chaque garage ; descendue mal placée, la voiture n'est pas dite « sur le pont »", _test_ponts],
 		["Voiture deux fois de travers sur le pont : sa commande propose de la placer, gratuitement ; jamais au premier essai, ni avec quelqu'un au volant, ni sur un pont occupé", _test_placer],
@@ -179,6 +180,64 @@ func _test_premiere_fois() -> Array:
 	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
 
 
+func _test_delai() -> Array:
+	var a := jeu.atelier
+	var r := {}
+	(jeu.get_meta("carriere") as Carriere).embaucher("apprenti")
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	Partie.jour = 3
+	Partie.minute = 500.0
+	a.stats = {"rendues": 6, "note": 30, "gain": 0.0, "pannes": 2, "faits": {"ampoules": 1}}
+	var o := a.faire_venir_client(true, {"travaux": ["ampoules"], "nom": "Ampoules", "mdl": "clio4"}, "garage1")
+	o.etat = "accueil"
+	var permis := float(o.promis) - float(o.ot0)
+	Partie.minute = 700.0                     # il patiente deux cents minutes : plus que le délai promis
+	r.trop = permis < 200.0
+	var lu := MotsBE.lu(PanneauxAtelier.comptoir(a, "garage1"))
+	Interface.fermer_tout()
+	r.devis = ("%d h %02d d'ouverture" % [int(permis) / 60, int(permis) % 60]) in lu
+	a.accepter(o)
+	r.fiche = absf(float(o.promis) - a.t_ouvert() - permis) < 1.0 and "À rendre avant" in PanneauxAtelier.heure_promise(a, o)
+	o.done.ampoules = 1
+	r.a_l_heure = float(ReglesAtelier.evaluer(o, {"ot": a.t_ouvert() + permis - 1.0}).retard) == 0.0
+	r.en_retard = float(ReglesAtelier.evaluer(o, {"ot": a.t_ouvert() + permis + 61.0}).retard) == 1.0
+	a.fermer_a_moi(o, a.voiture_de(o))
+	# dans chaque garage, villes de région comprises
+	var faux: Array[String] = []
+	for z: String in a.garages:
+		Partie.minute = 500.0
+		var x := ReglesAtelier.creer_ordre(a._contexte(z), {"travaux": ["ampoules"], "nom": "Ampoules", "mdl": "clio4"}, a._rng)      # un garage de région n'est bâti qu'à l'approche
+		x.etat = "accueil"
+		var p := float(x.promis) - float(x.ot0)
+		Partie.minute = 800.0
+		a.confier(x)
+		if absf(float(x.promis) - a.t_ouvert() - p) > 1.0:
+			faux.append("%s : %.0f min au lieu de %.0f" % [z, float(x.promis) - a.t_ouvert(), p])
+	r.garages = faux.is_empty() and a.garages.size() > 8
+	# voiture de l'équipe : son heure ne bouge pas avec le temps
+	r.equipe = a.promesse({"etat": "equipe", "ot0": 0.0, "promis": 150.0, "staff": {}}) == 150.0
+	# partie enregistrée par la version d'avant : une voiture en travail et un client qui attend depuis trois heures
+	a.stats.faits["batterie"] = 1
+	Partie.minute = 520.0
+	var travail := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "mdl": "clio4"}, "garage1")
+	travail.etat = "travail"
+	var heure := float(travail.promis)
+	var attend := a.faire_venir_client(true, {"travaux": ["ampoules"], "nom": "Ampoules", "mdl": "clio4"}, "garage1")
+	attend.etat = "accueil"
+	permis = float(attend.promis) - float(attend.ot0)
+	Partie.minute = 700.0
+	Sauvegarde.appliquer(JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire())))
+	await _images(5)
+	var t2 := a.ordre_par_id(str(travail.id))
+	var c2 := a.ordre_par_id(str(attend.id))
+	r.en_travail = not t2.is_empty() and absf(float(t2.promis) - heure) < 1.0 and a.promesse(t2) == float(t2.promis)
+	a.accepter(c2)
+	r.a_l_accueil = absf(float(c2.promis) - a.t_ouvert() - permis) < 1.0
+	a._vider()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; délai %d min ; %d garages %s" % [r, int(permis), a.garages.size(), " | ".join(faux)]]
+
+
 func _test_fleche() -> Array:
 	var carte := Carte.instance
 	if jeu.mode != "volant":
@@ -311,7 +370,20 @@ func _test_comptoir_court() -> Array:
 	r.rechargee = not "écanicien" in lire.call()
 	car.embaucher("meca")
 	r.nouveau_poste = "Pour quitter ce poste" in lire.call()
-	r.reprise = "Reprendre le garage" in lire.call() and not "quitter ce poste" in lire.call()
+	r.reprise = "Reprendre le garage" in lire.call() and not "quitter ce poste" in lire.call() and "de loyer et charges" in lire.call()
+	# patron : l'explication une fois ; ensuite le loyer et les boutons. Une pièce absente : à lui de la commander
+	car.c.coin = true
+	car.embaucher("patron")
+	var patron: String = lire.call()
+	r.patron = "Vous pouvez aussi travailler ailleurs" in patron and "Mon garage" in patron
+	patron = lire.call()
+	r.patron_court = not "travailler ailleurs" in patron and "Loyer et charges" in patron and "Recruter" in patron and "Mon garage" in patron
+	while a.stock.qte("garage1", "huile") > 0:
+		a.stock.prendre("garage1", "huile")
+	r.a_commander = "À commander à l'ordinateur du bureau" in lire.call()
+	a.stock.cmd.append({"id": "cx", "lieu": "garage1", "items": {"huile": 1}, "due": a.t_abs() + 600.0, "mode": "next", "cout": 0.0, "payer": "biz"})
+	r.commandee = not "À commander" in lire.call() and "Livraison" in lire.call()
+	a.stock.cmd.clear()
 	a.file.clear()
 	a.fermer_a_moi(o, a.voiture_de(o))
 	return [r.values().all(func(x: bool) -> bool: return x), str(r)]

@@ -59,7 +59,7 @@ func mettre_de_cote() -> void:
 	terminer_ecriture()
 	if existe():
 		var a := ProjectSettings.globalize_path(fichier)
-		DirAccess.rename_absolute(a, a.get_basename() + "_precedente.json")
+		DirAccess.rename_absolute(a if FileAccess.file_exists(fichier) else a + ".bak", a.get_basename() + "_precedente.json")
 	effacer()
 
 
@@ -80,6 +80,14 @@ func ecrire_fichier(chemin: String, texte: String) -> bool:
 			DirAccess.remove_absolute(vrai + ".bak")
 		DirAccess.rename_absolute(vrai, vrai + ".bak")
 	return DirAccess.rename_absolute(vrai + ".tmp", vrai) == OK
+
+
+## Partie abîmée, et sa copie aussi : rangées à côté, sinon l'enregistrement automatique de la partie neuve les effacerait.
+func _garder_illisible(chemin: String) -> void:
+	var vrai := ProjectSettings.globalize_path(chemin)
+	for x: String in ["", ".bak"]:
+		if FileAccess.file_exists(chemin + x):
+			DirAccess.rename_absolute(vrai + x, vrai.get_basename() + "_illisible.json" + x)
 
 
 ## Partie d'avant une conversion : « sauvegarde.json.v2 ». La copie « .bak », elle, est remplacée à chaque enregistrement.
@@ -110,9 +118,10 @@ func _garder_avant_conversion(chemin: String, v: int) -> bool:
 	return false
 
 
-## Dictionnaire JSON d'un fichier ; s'il est absent ou abîmé, celui de sa copie « .bak » ; {} si les deux manquent.
+## Dictionnaire JSON d'un fichier ; s'il est absent ou abîmé, celui de sa copie « .bak », puis celui d'une écriture coupée juste avant
+## l'échange (« .tmp », s'il est entier) ; {} sinon.
 func lire_fichier(chemin: String) -> Dictionary:
-	for c: String in [chemin, chemin + ".bak"]:
+	for c: String in [chemin, chemin + ".bak", chemin + ".tmp"]:
 		if FileAccess.file_exists(c):
 			var json := JSON.new()
 			if json.parse(FileAccess.get_file_as_string(c)) == OK and json.data is Dictionary:
@@ -237,7 +246,8 @@ func charger(chemin: String = "") -> bool:
 		return false
 	var d := lire_fichier(vise)
 	if d.is_empty():
-		Interface.notifier("Sauvegarde illisible.", "attention")
+		_garder_illisible(vise)
+		Interface.notifier("Votre partie enregistrée est abîmée et ne peut pas être lue. Ses fichiers sont gardés à côté (« …_illisible.json »), rien n'est effacé.", "attention")
 		return false
 	# partie synchronisée depuis un autre ordinateur où le jeu est plus récent : on n'y touche pas
 	trop_recente = int(d.get("version", 1)) > VERSION

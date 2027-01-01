@@ -318,6 +318,8 @@ func retours() -> void:
 			if Partie.jour > int(o.due) + GAR_ABANDON or not carriere.possede(zid):
 				_clore(g, o, "abandon")
 				continue
+			if carriere.jeu.atelier.pont_se_libere(zid):
+				continue   # dans quelques secondes
 			var opt := {"travaux": o.ids, "nom": "Retour sous garantie : " + ", ".join((o.ids as Array).map(_nom_piece)),
 				"garantie": {"rec": o.n}, "client": o.client, "plaque": o.plaque, "km": o.km, "mdl": o.mdl, "couleur": o.couleur}
 			var c := {} if carriere.employes.joueur_gene(zid, "garantie") else carriere.employes.client(zid, opt)

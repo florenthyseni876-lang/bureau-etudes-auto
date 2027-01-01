@@ -88,7 +88,7 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 				lignes.append([l.nom, _e(l.prix)])
 			lignes.append(["Main-d'œuvre (%d min à %s/h)" % [int(d.mo), _e(o.taux)], _e(d.mainOeuvre)])
 			lignes.append(["Total du devis" if o.type == "travaux" else "Diagnostic (avant pièces)", _e(d.facture)])
-			var promis := int(maxf(0.0, float(o.promis) - a.t_ouvert()))
+			var promis := int(maxf(0.0, a.promesse(o) - a.t_ouvert()))
 			var part := ReglesAtelier.paie({"mainOeuvre": d.mainOeuvre, "facture": d.facture}, a.employeur_de(o)) if a.employeur().get("paie", "") == "tache" else 0.0
 			if part > 0.0:
 				lignes.append(["Votre part", _e(part)])
@@ -150,8 +150,10 @@ static func livraison_a_prevoir(a: Atelier, o: Dictionary) -> String:
 				arrive = mini(arrive, int(cmd.due))
 		due = maxi(due, arrive)
 	var ouvert := floorf(due / 1440.0) * 660.0 + clampf(fmod(due, 1440.0) - ReglesAtelier.OUVERTURE, 0.0, 660.0)
-	return "Pas en stock : %s. Livraison %s%s" % [PremierClient._noms(o, manque), StockAtelier.texte_echeance(due, a.t_abs()),
-		" : la voiture sera rendue en retard, et le client le notera." if ouvert > float(o.promis) and not a.sans_delai(o) else "."]
+	# l'employeur commande lui-même ; le patron, lui, doit le faire : « livraison demain » lui laissait croire que c'était parti
+	var a_commander: bool = a.payeur(zone) == "biz" and manque.any(func(id: String) -> bool: return a.stock.en_commande(zone, id) <= 0)
+	return "Pas en stock : %s. %s %s%s" % [PremierClient._noms(o, manque), "À commander à l'ordinateur du bureau : livraison" if a_commander else "Livraison", StockAtelier.texte_echeance(due, a.t_abs()),
+		" : la voiture sera rendue en retard, et le client le notera." if ouvert > a.promesse(o) and not a.sans_delai(o) else "."]
 
 
 ## Accueil d'un garage où le joueur ne travaille pas : taux, clientèle, travaux (le lot carrière y proposera l'embauche).
