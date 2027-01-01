@@ -13,6 +13,7 @@ func tests() -> Array:
 		["Parking des Pins : on y entre par les deux rues et on traverse chaque voie, haies garnies autour du joueur", _test_parking_pins],
 		["Terre-pleins du port : rien sur une chaussée, un trottoir, un bâtiment ni devant un quai de chargement", _test_terre_pleins],
 		["Cour de la longère et place de l'église : accès libre, rien de solide sur une rue ni contre un bâtiment", _test_places_valcombe],
+		["Sortie sud, Quai du Mistral et pelouses des Pins : rien de solide sur une rue, contre un bâtiment ou devant un accès", _test_bords_habites],
 		["Quartier qui arrive : rien de montré avant d'être regroupé", _test_arrivee],
 		["Matières des régions éveillées d'avance, hors de vue", _test_eveil],
 		["Voies dégagées sur toutes les routes des régions", _test_voies],
@@ -260,7 +261,28 @@ func _test_terre_pleins() -> Array:
 					erreurs.append("%s sur la rue en (%.0f, %.0f)" % [r, x, y])
 				y += 1.0
 			x += 1.0
-	return [erreurs.is_empty(), "%d emprises%s" % [l.size(), "" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 8))]]
+	# les semi-remorques garées : rien d'autre dans leur gabarit, à trente centimètres près
+	var forme := BoxShape3D.new()
+	var long := PoidsLourds.QUEUE + 3.0
+	forme.size = Vector3(3.0, 2.4, long + 0.6)
+	var requete := PhysicsShapeQueryParameters3D.new()
+	requete.shape = forme
+	requete.collision_mask = Outils3D.COUCHE_MURS
+	var camions := 0
+	for v: Dictionary in (Regions.instance.get_node("Garees") as GareesRegions).voitures:
+		if not v.get("lourd", false) or v.modele.id != "tracteur":
+			continue
+		camions += 1
+		var milieu := Vector3(v.x, 1.5, v.z) + Basis(Vector3.UP, v.ry) * Vector3(0, 0, 3.0 - long * 0.5)
+		requete.transform = Transform3D(Basis(Vector3.UP, v.ry), milieu)
+		for h: Dictionary in jeu.get_world_3d().direct_space_state.intersect_shape(requete, 16):
+			var c: CollisionObject3D = h.collider
+			var f := c.shape_owner_get_owner(c.shape_find_owner(h.shape)) as Node3D
+			if f.global_position.distance_to(milieu) > 0.5:
+				erreurs.append("camion en (%.0f, %.0f) touché par %s" % [v.x, v.z, f.global_position])
+	if camions != 5:
+		erreurs.append("%d semi-remorques" % camions)
+	return [erreurs.is_empty(), "%d emprises, %d semi-remorques%s" % [l.size(), camions, "" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 8))]]
 
 
 func _test_places_valcombe() -> Array:
@@ -291,6 +313,34 @@ func _test_places_valcombe() -> Array:
 		if not jeu.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 			erreurs.append("cour bloquée à z = %.0f" % (428.0 - i))
 	return [erreurs.is_empty(), "%d obstacles%s" % [PlacesValcombe.solides().size(), "" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 8))]]
+
+
+func _test_bords_habites() -> Array:
+	var reg := _regions()
+	var erreurs: Array[String] = []
+	var arbres := 0
+	for z: Array in [[BordsHabites.SUD, ""], [Rect2(930.0, -1582.0, 66.0, 42.0), "montagne"], [Rect2(7.0, 1226.0, 32.0, 28.0), "banlieue"], [Rect2(64.0, 1266.0, 84.0, 12.0), "banlieue"]]:
+		var zone: Rect2 = z[0]
+		await reg.preparer_autour(zone.get_center().x, zone.get_center().y, true)
+		await _images(3)
+		var solides: Array[Rect2] = BordsHabites.solides().filter(func(r: Rect2) -> bool: return zone.intersects(r))
+		# les troncs aussi, lus dans la scène
+		for c: CollisionShape3D in reg.find_children("*", "CollisionShape3D", true, false):
+			var p := Vector2(c.global_position.x, c.global_position.z)
+			if zone.has_point(p) and c.shape is BoxShape3D and (c.shape as BoxShape3D).size.is_equal_approx(Vector3(0.5, 2.6, 0.5)):
+				solides.append(Rect2(p, Vector2.ZERO).grow(0.25))
+				arbres += 1
+		for r in solides:
+			for p: Vector2 in [r.position, r.end, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.get_center()]:
+				if not reg.reseau.plus_proche(p.x, p.y, 0.3).is_empty():
+					erreurs.append("%s sur une rue" % r)
+					break
+			for b in reg.batis:
+				if b.intersects(r) and not BordsHabites.BOUTIQUE.intersects(b):
+					erreurs.append("%s contre un bâtiment %s" % [r, b])
+			if z[1] == "montagne" and Monde.gene_un_acces(z[1], r):
+				erreurs.append("%s devant un accès" % r)
+	return [erreurs.is_empty() and arbres > 40, "%d arbres%s" % [arbres, "" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 8))]]
 
 
 func _test_voies() -> Array:

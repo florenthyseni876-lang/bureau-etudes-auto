@@ -11,6 +11,7 @@ func tests() -> Array:
 		["Atelier à deux : l'invité cherche la panne, la trouve, la répare geste par geste, rend la voiture et est payé une fois", _test_panne],
 		["Atelier à deux : vidange par l'invité, voiture menée sur le pont, gestes tenus", _test_atelier_vidange],
 		["Atelier à deux : écrous de roue par l'invité : la première roue un par un, la suivante d'un seul geste, une demande répétée ne fait rien de plus", _test_ecrous],
+		["Atelier à deux : l'invité accepte une voiture qui attendait depuis trois heures : le délai part à cet instant, le même chez les deux", _test_delai],
 		["Atelier à deux : l'invité met deux fois la voiture de travers sur le pont, puis la fait placer : l'hôte la pose, les deux la voient droite", _test_placer],
 		["Atelier à deux : l'invité part ou est coupé, ses pièces reviennent, rien ne change chez l'hôte", _test_atelier_depart],
 		["Atelier à deux : la partie de l'invité n'est jamais remplacée par celle de l'hôte", _test_atelier_sauvegarde],
@@ -370,6 +371,26 @@ func _test_ecrous() -> Array:
 	r.d_un_coup = await _jusqua(func() -> bool: return roue.call(1).count(1) == n, 8.0)
 	await _images(30)
 	r.pas_deux_fois = roue.call(1).count(1) == n and roue.call(2).count(3) == n
+	b.queue_free()
+	return _bilan(r)
+
+
+func _test_delai() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	var a := jeu.atelier
+	r.uni = await _debut(b)
+	_s().atelier.faits_ami["batterie"] = 1
+	Partie.minute = 500.0
+	await _pied(b, a.garages["garage1"].comptoir.global_position + Vector3(1.0, 0, 0))
+	var o := await _client({"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	var permis := float(o.promis) - float(o.ot0)
+	Partie.minute = 680.0
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.minute >= 680.0)
+	await b.dire("agir", ["accepter", o.id, ""])
+	r.accepte = await _jusqua(func() -> bool: return o.etat == "travail")
+	r.hote = not o.has("premiere") and absf(float(o.promis) - a.t_ouvert() - permis) < 4.0
+	r.invite = not (await _vu(b, func(x: Dictionary) -> bool: return x.ordres[o.id].etat == "travail" and absf(float(x.ordres[o.id].promis) - float(o.promis)) < 0.01)).is_empty()
 	b.queue_free()
 	return _bilan(r)
 

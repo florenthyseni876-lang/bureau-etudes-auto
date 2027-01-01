@@ -184,6 +184,9 @@ func _libre(x: float, z: float, r: float) -> bool:
 	for b in ville.bateaux:
 		if c.intersects(b.grow(0.5)):
 			return false
+	for b in ArretsBus.emprises():
+		if c.intersects(b):
+			return false
 	for b in ville.seuils:
 		if c.intersects(b):
 			return false
@@ -224,7 +227,7 @@ func _lampadaires() -> void:
 		for b in ville.bateaux:
 			if b.grow(1.0).has_point(Vector2(p.x, p.z)):
 				gene = true
-		for b in ville.seuils:
+		for b in ville.seuils + ArretsBus.emprises():          # l'abri d'un arrêt de bus a son propre plafonnier
 			if b.has_point(Vector2(p.x, p.z)):
 				gene = true
 		if gene:
@@ -396,8 +399,11 @@ func _arbres() -> void:
 		if p.y > 0.01:
 			var rue := roundi(p.x / 141.0) * 3 + roundi(p.z / 150.0) * 5 + (1 if _pres(p.z, Monde.RZ, 9.0) else 0)
 			essence = [Arbres.Essence.PLATANE, Arbres.Essence.TILLEUL, Arbres.Essence.BOULEAU][posmod(rue, 3)]
+		var voulu: Array = CoeursIlot.choix_arbre(Vector2(p.x, p.z)) if p.y < 0.01 else []
+		if not voulu.is_empty():
+			essence = voulu[0]
 		arbres.append([essence, p])
-		var e := _rng.randf_range(0.85, 1.15)
+		var e := _rng.randf_range(0.85, 1.15) * (1.0 if voulu.is_empty() else float(voulu[1]))
 		if not par_essence.has(essence):
 			par_essence[essence] = [[], []]
 		par_essence[essence][0].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(e, e * _rng.randf_range(0.92, 1.1), e)), p))
@@ -466,9 +472,7 @@ func _bancs_et_abribus() -> void:
 	for b: Array in bancs:
 		if _libre(b[0], b[1], 0.9):
 			trottoir.banc(Vector2(b[0], b[1]), b[2])
-	for a: Array in [[-50, -9.1, 0.0], [38, 9.2, PI], [-9.2, 70, PI * 0.5], [9.2, -90, -PI * 0.5], [100, -9.1, 0.0]]:
-		if _libre(a[0], a[1], 1.6):
-			trottoir.abribus(Vector2(a[0], a[1]), a[2])
+	ArretsBus.poser(ville, self, _fixe, trottoir)
 
 
 ## Terrasses des cafés dont la façade donne sur un trottoir (et non sur le cœur d'un îlot).

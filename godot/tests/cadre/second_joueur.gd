@@ -168,7 +168,7 @@ func atelier() -> Dictionary:
 	for o: Dictionary in a.ordres:
 		var v := a.voiture_de(o)
 		var p := a.pont_de(v)
-		l[o.id] = {"etat": o.etat, "capot": o.st.capot, "av": o.st.av, "rem": o.rem.keys(), "done": o.done.keys(), "x": v.position.x if v else 0.0, "z": v.position.z if v else 0.0,
+		l[o.id] = {"etat": o.etat, "promis": o.promis, "capot": o.st.capot, "av": o.st.av, "rem": o.rem.keys(), "done": o.done.keys(), "x": v.position.x if v else 0.0, "z": v.position.z if v else 0.0,
 			"client": a._scene[o.id].client != null, "pont": p.hauteur if p and p.voiture == v else 0.0, "verrou": v.verrouillee if v else false,
 			"gestes": a.familles_de(o).map(func(g: GestesTravail) -> Dictionary: return g.ecrire())}
 	var t := TravailContinu.de(jeu)
