@@ -36,7 +36,8 @@ func _point(nom: String) -> Interactif:
 func _test_exposees() -> Array:
 	var v := _vitrines()
 	for i in 20000:
-		if v.tout_pose():
+		# une concession de région peut être en chantier : on attend qu'elle soit finie pour compter
+		if v.tout_pose() and Vitrines.VITRINES.keys().all(func(id: String) -> bool: return _concession(id) == null or _concession(id).construit):
 			break
 		await _images(1)
 	var ecarts: Array[String] = []
