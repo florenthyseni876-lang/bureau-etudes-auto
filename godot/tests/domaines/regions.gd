@@ -10,6 +10,7 @@ func tests() -> Array:
 		["Réseau de la version web : autoroute, nationales, échangeurs", _test_reseau],
 		["Limitations et route sous la voiture", _test_limites],
 		["Carrefours de rues : l'enrobé sans trou d'une bouche à l'autre", _test_carrefours],
+		["Giratoires : ni trait, ni trottoir, ni muret d'une route sur l'anneau", _test_bouches_giratoires],
 		["Les Pins construits à l'approche : garage, concessions, zones", _test_pins],
 		["Parking des Pins : on y entre par les deux rues et on traverse chaque voie, haies garnies autour du joueur", _test_parking_pins],
 		["Terre-pleins du port : rien sur une chaussée, un trottoir, un bâtiment ni devant un quai de chargement", _test_terre_pleins],
@@ -106,6 +107,28 @@ func _test_carrefours() -> Array:
 						trous += 1
 						exemple = "%s %s" % [id, p]
 	return [vus >= 13 and trous == 0, "%d carrefours de rues, %d points sans enrobé %s" % [vus, trous, exemple]]
+
+
+## Rien d'une route (trait, trottoir, muret, glissière) ne mord sur l'anneau d'un giratoire ; chaque entrée a son « cédez le passage ».
+func _test_bouches_giratoires() -> Array:
+	var r := Reseau.principal()
+	var vus := 0
+	var dedans := 0
+	var exemple := ""
+	for g in r.giratoires:
+		var c := Vector2(g.cx, g.cz)
+		for b: Dictionary in g.branches:
+			for id: String in r.noeuds[b.noeud].troncons:
+				vus += 1
+				var m := RouteMaillage.new()
+				m.surface(r.troncon_id(id))
+				for st: SurfaceTool in [m.st_route, m.st_metal, m.st_beton]:
+					for v: Vector3 in st.commit_to_arrays()[Mesh.ARRAY_VERTEX] if st.commit_to_arrays()[Mesh.ARRAY_VERTEX] else PackedVector3Array():
+						var base := RouteMaillage.Y_ROUTE + 0.005 if st == m.st_route else -1.0
+						if v.y > base and c.distance_to(Vector2(v.x, v.z)) < float(g.ro) - 0.3:
+							dedans += 1
+							exemple = "%s %s" % [id, v]
+	return [vus >= 15 and dedans == 0, "%d routes qui débouchent, %d points sur un anneau %s" % [vus, dedans, exemple]]
 
 
 func _couvert(sommets: PackedVector3Array, p: Vector2) -> bool:

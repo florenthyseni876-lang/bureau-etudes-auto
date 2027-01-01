@@ -293,6 +293,33 @@ func muret(ch: Chemin, o: float, h: float, larg: float, s0: float, s1: float, co
 
 # ═══════════ Surfaces des classes (js/45rn : SURF) ═══════════
 
+## Morceau [s0, s1] d'un tronçon au décalage o, arrêté au bord des giratoires : les routes y entrent de trois mètres sous
+## l'enrobé de l'anneau, mais ni un trait, ni un trottoir, ni un muret ne doit mordre dessus. `retrait` : marge (m).
+func _hors_anneau(e: Dictionary, s0: float, s1: float, o: float, retrait: float = 0.1) -> Vector2:
+	var ch: Chemin = e.chemin
+	for g in Reseau.principal().giratoires:
+		var c := Vector2(g.cx, g.cz)
+		var r: float = float(g.ro) + retrait
+		if (e.a.genre == "branche" and s0 < 20.0 and c.distance_to(Vector2(e.a.x, e.a.z)) < r):
+			while s0 < 20.0 and ch.pos(s0, o).distance_to(c) < r:
+				s0 += 0.1
+		if (e.b.genre == "branche" and s1 > ch.longueur - 20.0 and c.distance_to(Vector2(e.b.x, e.b.z)) < r):
+			while s1 > ch.longueur - 20.0 and ch.pos(s1, o).distance_to(c) < r:
+				s1 -= 0.1
+	return Vector2(s0, s1)
+
+
+## Traits continus [o0, o1] le long d'un tronçon.
+func _lignes(e: Dictionary, lignes: Array, s0: float, s1: float, pas: float = 10.0) -> void:
+	for l: Array in lignes:
+		var b := _hors_anneau(e, s0, s1, (float(l[0]) + float(l[1])) * 0.5)
+		ruban(e.chemin, [[l[0], l[1], Y_MARQUE, BLANC]], b.x, b.y, pas)
+
+
+func _axe_pointille(e: Dictionary, o: float, larg: float, periode: float, s0: float, s1: float) -> void:
+	var b := _hors_anneau(e, s0, s1, o, 0.6)
+	pointilles(e.chemin, o, larg, 3.0, periode, b.x, b.y)
+
 ## Chaussée d'un tronçon entre les abscisses s0 et s1.
 func surface(e: Dictionary, s0: float = 0.0, s1: float = -1.0) -> void:
 	if s1 < 0.0:
@@ -310,13 +337,13 @@ func surface(e: Dictionary, s0: float = 0.0, s1: float = -1.0) -> void:
 		"dep":
 			_deux_sens(e, ch, s0, s1, 3.0, 0.6)
 		"rue":
-			_rue(ch, s0, s1)
+			_rue(e, ch, s0, s1)
 		"chemin":
 			ruban(ch, [[-2.1, 2.1, Y_ROUTE, Color(0.68, 0.6, 0.48, 0.0)]], s0, s1)
 		"bretelle":
 			var une_voie := Color(ASPHALTE, SANS_VOIES)
 			ruban(ch, [[-3.6, 3.6, Y_ROUTE, une_voie], [3.6, 4.4, Y_ROUTE, ACCOTEMENT], [-4.4, -3.6, Y_ROUTE, ACCOTEMENT]], s0, s1, 8.0)
-			ruban(ch, [[-3.5, -3.38, Y_MARQUE, BLANC], [3.38, 3.5, Y_MARQUE, BLANC]], s0, s1, 8.0)
+			_lignes(e, [[-3.5, -3.38], [3.38, 3.5]], s0, s1, 8.0)
 
 
 func _autoroute(e: Dictionary, ch: Chemin, s0: float, s1: float) -> void:
@@ -329,19 +356,20 @@ func _autoroute(e: Dictionary, ch: Chemin, s0: float, s1: float) -> void:
 	ruban(ch, bandes, s0, s1)
 	var lignes: Array = []
 	for sd: float in [1.0, -1.0]:
-		lignes.append([sd * 2.6 - 0.1, sd * 2.6 + 0.1, Y_MARQUE, BLANC])
-		lignes.append([sd * 9.6 - 0.1, sd * 9.6 + 0.1, Y_MARQUE, BLANC])
-	ruban(ch, lignes, s0, s1)
+		lignes.append([sd * 2.6 - 0.1, sd * 2.6 + 0.1])
+		lignes.append([sd * 9.6 - 0.1, sd * 9.6 + 0.1])
+	_lignes(e, lignes, s0, s1)
 	for sd: float in [1.0, -1.0]:
-		pointilles(ch, sd * 6.1, 0.15, 3.0, 9.0, s0, s1)
+		_axe_pointille(e, sd * 6.1, 0.15, 9.0, s0, s1)
 	var debut := _est_debut(e, s0)
 	var fin := _est_fin(e, s1)
 	var beton := Color(0.5, 0.49, 0.46)
-	muret(ch, 0.0, 0.85, 0.55, s0 + (4.0 if debut else 0.0), s1 - (4.0 if fin else 0.0))
+	var m := _hors_anneau(e, s0, s1, 0.0, 1.0)
+	muret(ch, 0.0, 0.85, 0.55, m.x + (4.0 if debut else 0.0), m.y - (4.0 if fin else 0.0))
 	if debut:
-		_museau(ch.pos(s0 + 4.0, 0.0), ch.pos(s0 + 0.5, 0.0), 0.85, 0.55, beton)
+		_museau(ch.pos(m.x + 4.0, 0.0), ch.pos(m.x + 0.5, 0.0), 0.85, 0.55, beton)
 	if fin:
-		_museau(ch.pos(s1 - 4.0, 0.0), ch.pos(s1 - 0.5, 0.0), 0.85, 0.55, beton)
+		_museau(ch.pos(m.y - 4.0, 0.0), ch.pos(m.y - 0.5, 0.0), 0.85, 0.55, beton)
 	for sd: float in [1.0, -1.0]:
 		_glissiere_cote(e, ch, sd, 12.7, s0, s1)
 
@@ -357,6 +385,11 @@ func _est_fin(e: Dictionary, s1: float) -> bool:
 
 ## Glissière d'un côté, avec ses trouées (e.trous_glissieres[côté] = [Vector2(s0, s1)…]).
 func _glissiere_cote(e: Dictionary, ch: Chemin, sd: float, o: float, s0: float, s1: float) -> void:
+	var debut := _est_debut(e, s0)
+	var fin := _est_fin(e, s1)
+	var bouts := _hors_anneau(e, s0, s1, sd * o, 0.6)
+	s0 = bouts.x
+	s1 = bouts.y
 	var a := s0
 	var trous: Array = ((e.trous_glissieres as Dictionary).get(int(sd), []) as Array).duplicate()
 	for q in Monde.zones_du_type("garage"):              # l'entrée d'un garage : sans trouée, on ne pouvait ni y entrer ni en sortir
@@ -368,33 +401,39 @@ func _glissiere_cote(e: Dictionary, ch: Chemin, sd: float, o: float, s0: float, 
 		if t.y <= s0 or t.x >= s1:
 			continue
 		if t.x > a + 1.0:
-			glissiere(ch, sd * o, a, t.x, a > s0 or _est_debut(e, s0), true)
+			glissiere(ch, sd * o, a, t.x, a > s0 or debut, true)
 		a = maxf(a, t.y)
 	if s1 > a + 1.0:
-		glissiere(ch, sd * o, a, s1, a > s0 or _est_debut(e, s0), _est_fin(e, s1))
+		glissiere(ch, sd * o, a, s1, a > s0 or debut, fin)
 
 
 func _deux_sens(e: Dictionary, ch: Chemin, s0: float, s1: float, w: float, accot: float) -> void:
 	ruban(ch, [[-w, w, Y_ROUTE, ASPHALTE], [w, w + accot, Y_ROUTE, ACCOTEMENT], [-w - accot, -w, Y_ROUTE, ACCOTEMENT]], s0, s1, 8.0)
-	ruban(ch, [[-w + 0.15, -w + 0.27, Y_MARQUE, BLANC], [w - 0.27, w - 0.15, Y_MARQUE, BLANC]], s0, s1, 8.0)
-	pointilles(ch, 0.0, 0.14, 3.0, 9.0, s0, s1)
+	_lignes(e, [[-w + 0.15, -w + 0.27], [w - 0.27, w - 0.15]], s0, s1, 8.0)
+	_axe_pointille(e, 0.0, 0.14, 9.0, s0, s1)
 	if e.glissieres:
 		for sd: float in [1.0, -1.0]:
 			_glissiere_cote(e, ch, sd, w + accot + 0.8, s0, s1)
 
 
-func _rue(ch: Chemin, s0: float, s1: float) -> void:
+func _rue(e: Dictionary, ch: Chemin, s0: float, s1: float) -> void:
 	var bordure := Color(BETON, DALLES)
-	ruban(ch, [[-3.5, 3.5, Y_ROUTE, ASPHALTE], [3.55, 6.1, 0.13, TROTTOIR], [-6.1, -3.55, 0.13, TROTTOIR],
-		[3.5, 3.75, 0.15, bordure], [-3.75, -3.5, 0.15, bordure]], s0, s1, 12.0)
-	# faces verticales : bordure côté chaussée, chant du trottoir côté jardins
+	ruban(ch, [[-3.5, 3.5, Y_ROUTE, ASPHALTE]], s0, s1, 12.0)
 	for sd: float in [1.0, -1.0]:
-		_chant(ch, sd * 3.5, 0.15, -sd, s0, s1, BETON * 0.9)
-		_chant(ch, sd * 6.1, 0.13, sd, s0, s1, BETON * 0.8)
-		# bouts du trottoir (fermés par l'angle du carrefour quand il y en a un)
-		_face(ch.pos(s0, sd * 3.5), ch.pos(s0, sd * 6.1), 0.13, ch.pos(s0, sd * 3.5) - ch.tangente(s0), BETON * 0.8)
-		_face(ch.pos(s1, sd * 3.5), ch.pos(s1, sd * 6.1), 0.13, ch.pos(s1, sd * 3.5) + ch.tangente(s1), BETON * 0.8)
-	pointilles(ch, 0.0, 0.13, 3.0, 7.0, s0, s1)
+		var pres := _hors_anneau(e, s0, s1, sd * 3.5)
+		var loin := _hors_anneau(e, s0, s1, sd * 6.1)
+		ruban(ch, [[minf(sd * 3.55, sd * 6.1), maxf(sd * 3.55, sd * 6.1), 0.13, TROTTOIR],
+			[minf(sd * 3.5, sd * 3.75), maxf(sd * 3.5, sd * 3.75), 0.15, bordure]], pres.x, pres.y, 12.0)
+		# faces verticales : bordure côté chaussée, chant du trottoir côté jardins
+		_chant(ch, sd * 3.5, 0.15, -sd, pres.x, pres.y, BETON * 0.9)
+		_chant(ch, sd * 6.1, 0.13, sd, loin.x, loin.y, BETON * 0.8)
+		# bouts du trottoir, en biais le long d'un giratoire (fermés par l'angle du carrefour quand il y en a un)
+		for bout: Vector3 in [Vector3(pres.x, loin.x, -1.0), Vector3(pres.y, loin.y, 1.0)]:
+			var a := ch.pos(bout.x, sd * 3.5)
+			var b := ch.pos(bout.y, sd * 6.1)
+			_triangle(a, ch.pos(bout.x, sd * 6.1), b, 0.13, TROTTOIR)
+			_face(a, b, 0.13, a + ch.tangente(bout.x) * bout.z * 9.0, BETON * 0.8)
+	_axe_pointille(e, 0.0, 0.13, 7.0, s0, s1)
 
 
 ## Dalle plate d'un seul tenant (sol d'une cour, d'un quai).
@@ -591,7 +630,8 @@ func _face(p: Vector2, q: Vector2, h: float, vu: Vector2, col: Color) -> void:
 
 ## Giratoire (js/45rn : hubSurface) : anneau, marquages, bordure surélevée, îlot bombé, collider de l'îlot.
 func giratoire(h: Dictionary) -> void:
-	_couronne(h, float(h.ri), float(h.ro), Y_ROUTE, ASPHALTE, 0.0, TAU, 72)
+	# un rien plus haut que les routes, qui entrent dessous : deux enrobés au même niveau scintillaient
+	_couronne(h, float(h.ri), float(h.ro), Y_ROUTE + 0.004, ASPHALTE, 0.0, TAU, 72)
 
 
 ## Marquages et bordure intérieure de l'anneau.
@@ -599,13 +639,47 @@ func giratoire_marques(h: Dictionary) -> void:
 	var ri: float = h.ri
 	var ro: float = h.ro
 	var rr: float = h.rr
-	_couronne(h, ro - 0.6, ro - 0.45, Y_MARQUE, BLANC, 0.0, TAU, 72)
+	# ligne de rive, ouverte à chaque route : « cédez le passage » devant les voies qui entrent, rien devant celles qui sortent
+	const PAS := 480
+	var bouches := _bouches(h)
+	for i in PAS:
+		var a := TAU * (i + 0.5) / PAS
+		var devant := _devant(bouches, Vector2(h.cx, h.cz) + Vector2.from_angle(a) * (ro - 0.5))
+		if devant == 0:
+			_couronne(h, ro - 0.6, ro - 0.45, Y_MARQUE, BLANC, a - PI / PAS, a + PI / PAS, 1)
+		elif devant == 1 and i % 2 == 0:
+			_couronne(h, ro - 0.75, ro - 0.35, Y_MARQUE, BLANC, a - PI / PAS, a + PI / PAS, 1)
 	_couronne(h, ri + 0.45, ri + 0.6, Y_MARQUE, BLANC, 0.0, TAU, 72)
 	_couronne(h, ri - 1.0, ri, 0.14, BETON, 0.0, TAU, 48)
 	var n := roundi(TAU * rr / 5.0)
 	for i in n:
 		var a := TAU * i / n
 		_couronne(h, rr - 0.075, rr + 0.075, Y_MARQUE, BLANC, a, a + 2.5 / rr, 1)
+
+
+## Routes qui débouchent sur un giratoire : [point, direction qui s'en éloigne, demi-chaussée, demi-largeur sans voie qui entre].
+func _bouches(h: Dictionary) -> Array[Array]:
+	var l: Array[Array] = []
+	var r := Reseau.principal()
+	for b: Dictionary in h.branches:
+		var n: Dictionary = r.noeuds[b.noeud]
+		for id: String in n.troncons:
+			var e := r.troncon_id(id)
+			var debut: bool = e.a == n
+			var t := (e.chemin as Chemin).tangente(0.0 if debut else float(e.longueur)) * (1.0 if debut else -1.0)
+			l.append([Vector2(n.x, n.z), t, {"autoroute": 9.6, "nationale": 3.2, "dep": 2.8}.get(e.classe, 3.5), 2.6 if e.classe == "autoroute" else 0.0])
+	return l
+
+
+## Point du bord de l'anneau : 0 entre les routes, 1 devant une voie qui entre, 2 devant une voie qui sort ou un terre-plein.
+func _devant(bouches: Array[Array], p: Vector2) -> int:
+	for b in bouches:
+		var q: Vector2 = p - b[0]
+		var t: Vector2 = b[1]
+		var o := q.dot(Vector2(-t.y, t.x))         # > 0 : à droite en sortant de l'anneau
+		if q.dot(t) > -3.0 and absf(o) < float(b[2]):
+			return 1 if o < -float(b[3]) else 2
+	return 0
 
 
 ## Couronne plate autour du centre du giratoire, entre les rayons r0 et r1 et les angles a0 et a1.

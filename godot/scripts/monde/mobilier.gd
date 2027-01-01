@@ -562,7 +562,7 @@ func _panneaux_direction() -> void:
 				n.position = Vector3(pos.x, Ville.HAUTEUR_TROTTOIR, pos.y)
 				n.rotation.y = atan2(-dir.x, -dir.y)
 				_fixe.add_child(n)
-				Outils3D.cylindre(n, 0.05, 3.1, Vector3(0, 1.55, 0), gris, 6)
+				Outils3D.cylindre(n, 0.05, 3.1, Vector3(0, 1.55, -0.085), gris, 6)      # derrière le panneau : il barrait les noms
 				Outils3D.boite(n, Vector3(2.18, 0.86, 0.03), Vector3(0, 2.55, -0.02), gris)
 				Outils3D.boite(n, Vector3(2.1, 0.79, 0.02), Vector3(0, 2.55, 0.005), bleu)
 				Outils3D.boite(n, Vector3(1.96, 0.012, 0.01), Vector3(0, 2.83, 0.018), blanc)

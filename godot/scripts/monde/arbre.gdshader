@@ -17,6 +17,22 @@ vec3 lineaire(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
 
+float hasard(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+float bruit(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	vec4 bas = vec4(hasard(i), hasard(i + vec3(1, 0, 0)), hasard(i + vec3(0, 0, 1)), hasard(i + vec3(1, 0, 1)));
+	vec4 haut = vec4(hasard(i + vec3(0, 1, 0)), hasard(i + vec3(1, 1, 0)), hasard(i + vec3(0, 1, 1)), hasard(i + vec3(1, 1, 1)));
+	vec4 m = mix(bas, haut, f.y);
+	return mix(mix(m.x, m.y, f.x), mix(m.z, m.w, f.x), f.z);
+}
+
 void vertex() {
 	vec3 pied = MODEL_MATRIX[3].xyz;
 	vec3 p = VERTEX;
@@ -45,9 +61,12 @@ void fragment() {
 		NORMAL = -NORMAL;       // la normale suit la couronne, pas le côté de la carte
 	}
 	if (v_donnees.x > -0.5) {
-		float strie = sin(v_local.y * 9.0 + sin(v_local.x * 40.0) * 2.0) * 0.5 + 0.5;
+		// sillons allongés le long du tronc ; bouleau : lenticelles courtes, en travers. Au loin, le dessin se fond dans sa moyenne
+		bool bouleau = v_donnees.x > 0.9;
+		float net = 1.0 - smoothstep(0.03, 0.13, fwidth(v_local.y) + fwidth(v_local.x));
+		float grain = bouleau ? bruit(v_local * vec3(7.0, 19.0, 7.0)) : bruit(v_local * vec3(26.0, 2.6, 26.0)) * 0.65 + bruit(v_local * vec3(58.0, 7.0, 58.0)) * 0.35;
 		vec3 brun = mix(vec3(0.075, 0.05, 0.032), vec3(0.19, 0.15, 0.11), clamp(v_donnees.x * 1.6, 0.0, 1.0));
-		vec3 ecorce = v_donnees.x > 0.9 ? mix(vec3(0.62, 0.6, 0.55), vec3(0.08), step(0.9, strie)) : brun * (0.8 + 0.35 * strie);
+		vec3 ecorce = bouleau ? mix(vec3(0.6, 0.58, 0.53), vec3(0.09), mix(0.1, smoothstep(0.72, 0.8, grain), net)) : brun * mix(0.97, 0.45 + smoothstep(0.25, 0.7, grain) * 0.8, net);
 		ALBEDO = v_donnees.x > 1.5 ? v_teinte * 0.3 : ecorce;
 		ROUGHNESS = 0.95;
 		SPECULAR = 0.2;

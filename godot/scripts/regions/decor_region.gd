@@ -605,7 +605,7 @@ func panneau_autoroute(e: Dictionary, s: float, inverse: bool) -> void:
 	fixe.add_child(n)
 	var gris := Outils3D.materiau(Color(0.55, 0.57, 0.6), 0.4, 0.7)
 	for x: float in [-2.4, 2.4]:
-		Outils3D.cylindre(n, 0.1, 5.6, Vector3(x, 2.8, 0), gris, 8)
+		Outils3D.cylindre(n, 0.1, 5.6, Vector3(x, 2.8, -0.2), gris, 8)      # derrière le caisson, pas à travers
 	var km := roundf((s if inverse else float(e.longueur) - s) / 100.0) / 10.0
 	var p := Enseigne.creer(n, "%s · %s" % [e.nom, d[1] if inverse else d[0]], "%s km" % String.num(km, 1).replace(".", ","), Color("1d3f7a"), Color.WHITE, 5.2, 2.0, false, 260.0)
 	p.position = Vector3(0, 4.6, 0.06)
