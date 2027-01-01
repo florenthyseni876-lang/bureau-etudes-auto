@@ -49,6 +49,7 @@ func _ready() -> void:
 		var mur := Outils3D.mur(_murs, taille, p)
 		mur.rotation.y = ry, _libre, Ville.HAUTEUR_TROTTOIR)
 	_bancs_et_abribus()
+	places.append_array(ville.coeurs.places)
 	_terrasses()
 	_bouches_incendie()
 	_panneaux_direction()
