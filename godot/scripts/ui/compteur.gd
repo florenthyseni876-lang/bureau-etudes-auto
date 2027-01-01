@@ -6,6 +6,7 @@ var vitesse := 0.0
 var rpm := 0.0
 var rouge := 6500.0
 var rapport := "N"
+var pleins_phares := false       ## témoin bleu
 var limite := 0                 ## limitation de la route (km/h), rouge clair au-delà de 10 km/h de trop ; 0 : cachée
 const RPM_MAX := 7000.0
 
@@ -53,6 +54,16 @@ func _draw() -> void:
 		draw_circle(l, 19.0, Color("c4161c"), true, -1.0, true)
 		draw_circle(l, 14.5, Color.WHITE, true, -1.0, true)
 		draw_string(police, l + Vector2(-20, 5.5), str(limite), HORIZONTAL_ALIGNMENT_CENTER, 40, 15 if limite < 100 else 12, Color(0.06, 0.06, 0.06))
+	if pleins_phares:      # projecteur et rayons, à droite de la vitesse limite
+		var b := Color(0.25, 0.5, 1.0)
+		var o := c + Vector2(0, -rayon * 0.6)
+		var lampe := PackedVector2Array()
+		for k in 13:
+			var a := -PI * 0.5 + PI * k / 12.0
+			lampe.append(o + Vector2(cos(a) * 11.0, sin(a) * 9.0))
+		draw_colored_polygon(lampe, b)
+		for k in 4:
+			draw_line(o + Vector2(-16, -7.5 + 5.0 * k), o + Vector2(-4, -7.5 + 5.0 * k), b, 2.4, true)
 	draw_string(police, c + Vector2(-60, 38), "km/h", HORIZONTAL_ALIGNMENT_CENTER, 120, 15, Color(1, 1, 1, 0.65))
 	draw_string(police, c + Vector2(-60, rayon * 0.78), rapport, HORIZONTAL_ALIGNMENT_CENTER, 120, 26, Color(0.98, 0.72, 0.25))
 	draw_string(police, c + Vector2(-60, -rayon * 0.38), "× 1000 tr/min", HORIZONTAL_ALIGNMENT_CENTER, 120, 11, Color(1, 1, 1, 0.45))

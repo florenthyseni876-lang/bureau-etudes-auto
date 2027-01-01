@@ -563,6 +563,8 @@ func etape(dt: float) -> void:
 			if (_image + int(c.i)) % 4 == 0:
 				_reflechir(c)
 			_avancer(c, dt)
+			if not a_pied and jeu.voiture_conduite.phares_allumes:
+				LotsVrais.eblouir(c, jeu.voiture_conduite, dt)
 	_dessiner()
 	_publier()
 

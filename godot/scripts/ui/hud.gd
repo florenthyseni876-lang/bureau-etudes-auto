@@ -197,6 +197,7 @@ func regler_compteur(voiture: Voiture) -> void:
 	compteur.visible = voiture != null
 	if voiture:
 		var g := voiture.physique.gmp
+		compteur.pleins_phares = voiture.pleins_phares
 		compteur.regler(voiture.vitesse_kmh(), g.rpm, g.rouge, voiture.rapport_texte())
 
 

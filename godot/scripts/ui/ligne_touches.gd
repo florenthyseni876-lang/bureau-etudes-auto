@@ -9,7 +9,7 @@ const TOUCHES := {
 	"pieton": [["marcher", ["avancer", "gauche", "reculer", "droite"]], ["courir", ["courir"]], ["se baisser", ["accroupir"]], ["regarder", []], ["agir", ["interagir"]],
 		["monter", ["voiture"]], ["carte", ["carte"]], ["carnet", ["carnet"]]],
 	"volant": [["conduire", ["avancer", "gauche", "reculer", "droite"]], ["rapports", ["rapport_plus", "rapport_moins"]], ["frein à main", ["frein_main"]], ["vue", ["vue"]],
-		["descendre", ["voiture"]], ["klaxon", ["klaxon"]], ["carte", ["carte"]], ["carnet", ["carnet"]]]}
+		["descendre", ["voiture"]], ["klaxon", ["klaxon"]], ["pleins phares", ["pleins_phares"]], ["carte", ["carte"]], ["carnet", ["carnet"]]]}
 const ESSENTIELLES := {"pieton": ["marcher", "agir", "monter"], "volant": ["conduire", "descendre"]}
 
 
@@ -44,7 +44,8 @@ static func _dire(t: Array) -> String:
 
 static func texte(jeu: Jeu) -> String:
 	var mode := "volant" if jeu.mode == "volant" else "pieton"
-	var l: Array = (TOUCHES[mode] as Array).filter(func(t: Array) -> bool: return t[0] != "rapports" or Reglages.boite_manuelle)
+	var l: Array = (TOUCHES[mode] as Array).filter(func(t: Array) -> bool: 
+		return (t[0] != "rapports" or Reglages.boite_manuelle) and (t[0] != "pleins phares" or jeu.voiture_conduite and jeu.voiture_conduite.phares_allumes))
 	if not Reglages.touches_toutes and (ESSENTIELLES[mode] as Array).all(func(n: String) -> bool: return _sue(mode, n)):
 		var ici := _utiles(jeu, mode)
 		var tri := l.filter(func(t: Array) -> bool: return t[0] in ici)
@@ -60,6 +61,8 @@ static func _utiles(jeu: Jeu, mode: String) -> Array[String]:
 	if mode == "volant":
 		if Reglages.boite_manuelle:
 			l.append("rapports")
+		if jeu.voiture_conduite and jeu.voiture_conduite.phares_allumes and not jeu.voiture_conduite.pleins_phares and not _sue(mode, "pleins phares"):
+			l.append("pleins phares")
 		if jeu.voiture_conduite and jeu.voiture_conduite.vitesse_kmh() < 6.0:
 			l.append("descendre")
 	elif jeu.atelier and jeu.atelier.ordres.any(func(o: Dictionary) -> bool:

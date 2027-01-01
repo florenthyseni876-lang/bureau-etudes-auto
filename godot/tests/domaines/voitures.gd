@@ -55,6 +55,7 @@ func tests() -> Array:
 		["Client au début d'une partie : sa voiture passe devant dans le préchauffage, il arrive sans figer l'image", _test_client_prechauffage],
 		["Voiture attendue par le joueur : calculée avant toutes celles déjà en file, même demandées avant elle", _test_modele_presse],
 		["Phares du joueur : la route garde toute la lumière, les voitures n'en reçoivent qu'une douce, sur toutes leurs pièces", _test_phares_et_voitures],
+		["Pleins phares : touche libre, la nuit seulement, éteints au jour et en descendant ; la voiture de devant reste lisible", _test_pleins_phares],
 	]
 
 
@@ -854,3 +855,62 @@ func _test_phares_et_voitures() -> Array:
 				fautes[str(v.get_path_to(g))] = g.layers
 	r.pieces = fautes.is_empty()
 	return [r.values().all(func(x: bool) -> bool: return x), "%s ; voiture de devant : %.2f à 5 m, %.2f à 20 m ; %d pièces, hors couche : %s" % [r, pres, loin, c.find_children("*", "GeometryInstance3D", true, false).size(), fautes.keys().slice(0, 12)]]
+
+
+func _test_pleins_phares() -> Array:
+	var r := {}
+	r.touche = Reglages.conflits("pleins_phares").is_empty() and "pleins_phares" in Reglages.ACTIONS_MODIFIABLES and Reglages.nom_bouton("pleins_phares") != ""
+	var minute := Partie.minute
+	var v := jeu.voiture
+	var c := v.carrosserie
+	if jeu.mode == "volant":
+		jeu.descendre()
+	Partie.minute = 23.0 * 60.0
+	jeu.monter(v)
+	await _images(4)
+	var appuyer := func() -> void:
+		Input.action_press("pleins_phares")
+		await get_tree().process_frame
+		Input.action_release("pleins_phares")
+		await _images(3)
+	r.croisement = v.phares_allumes and not v.pleins_phares and is_equal_approx(c.phares[0].spot_range, 80.0)
+	var avant := [c.phares[0].light_energy, c.phares[0].spot_angle]
+	await appuyer.call()
+	r.allumes = v.pleins_phares and c.phares[0].spot_range > 120.0 and c.phares[0].light_energy > avant[0] and c.phares[0].spot_angle > avant[1]
+	# un blanc à 0,8 sur la voiture qui précède, à 5 m, reste sous 1
+	r.lisible = c.phares[2].light_energy * pow(5.0, -c.phares[2].spot_attenuation) * 0.8 < 1.0
+	r.ecran = jeu.hud.compteur.pleins_phares
+	r.touches = LigneTouches.TOUCHES.volant.any(func(t: Array) -> bool: return t[0] == "pleins phares")
+	await appuyer.call()
+	r.eteints = not v.pleins_phares and is_equal_approx(c.phares[0].light_energy, avant[0]) and is_equal_approx(c.phares[0].spot_angle, avant[1])
+	await appuyer.call()
+	jeu.descendre()
+	await _images(4)
+	r.descendu = not v.pleins_phares and not v.phares_allumes
+	jeu.monter(v)
+	await _images(4)
+	r.pas_gardes = not v.pleins_phares
+	await appuyer.call()
+	Partie.minute = 12.0 * 60.0
+	await _images(4)
+	r.au_jour = not v.pleins_phares
+	await appuyer.call()
+	r.appel = v.appel_phares > 0.0 and not v.pleins_phares
+	await _images(60)
+	r.appel_fini = v.appel_phares == 0.0 and not c.phares[0].visible
+	# en face, à 30 m : ébloui une fois, puis plus avant de s'être croisés
+	v.pleins_phares = true
+	var devant := Vector2(v.global_basis.z.x, v.global_basis.z.z)
+	var q := {"x": v.global_position.x + devant.x * 30.0, "z": v.global_position.z + devant.y * 30.0, "ry": atan2(-devant.x, -devant.y)}
+	LotsVrais.eblouir(q, v, 0.1)
+	r.appel_en_face = q.appel > 0.5
+	for k in 20:
+		LotsVrais.eblouir(q, v, 0.1)
+	r.une_fois = q.appel == 0.0
+	var suivie := {"x": q.x, "z": q.z, "ry": atan2(devant.x, devant.y)}
+	LotsVrais.eblouir(suivie, v, 0.1)
+	r.pas_devant = suivie.appel == 0.0
+	v.pleins_phares = false
+	Partie.minute = minute
+	jeu.descendre()
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]

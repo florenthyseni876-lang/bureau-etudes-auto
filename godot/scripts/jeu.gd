@@ -312,6 +312,7 @@ func _process(delta: float) -> void:
 	ciel.dedans = move_toward(ciel.dedans, 1.0 if ambiance.dedans else 0.0, delta * 2.0)
 	for v in voitures:
 		v.phares_allumes = ciel.nuit > 0.45 and (v.pilote or not v.commande_externe.is_empty())
+		v.pleins_phares = v.pleins_phares and v.phares_allumes
 	# commandes générales (lues à chaque image : elles marchent aussi avec les actions simulées des tests)
 	if not get_tree().paused and Interface.touches_libres():
 		if Input.is_action_just_pressed("voiture"):
@@ -323,6 +324,11 @@ func _process(delta: float) -> void:
 					monter(v)
 		if Input.is_action_just_pressed("performances"):
 			Reglages.modifier("afficher_performances", not Reglages.afficher_performances)
+		if Input.is_action_just_pressed("pleins_phares") and mode == "volant" and voiture_conduite:
+			if voiture_conduite.phares_allumes:
+				voiture_conduite.pleins_phares = not voiture_conduite.pleins_phares
+			else:
+				voiture_conduite.appel_phares = 0.35
 		if Input.is_action_just_pressed("vue") and mode == "volant":
 			camera.vue_suivante()
 	# interactions à pied
