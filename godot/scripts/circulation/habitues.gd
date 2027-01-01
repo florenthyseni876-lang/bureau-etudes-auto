@@ -10,8 +10,13 @@ const RAYON := 75.0
 const LOIN := 48.0              ## au-delà, une arrivée ou un départ ne se remarque pas
 ## genre de lieu → [ouverture, fermeture, part des places prises]
 const HEURES := {"terrasse": [8.0, 22.5, 0.62], "banc": [8.5, 20.0, 0.5], "abribus": [6.0, 23.0, 0.7],
-	"promenade": [8.5, 20.0, 0.55], "artisan": [7.8, 17.8, 0.8], "recreation": [0.0, 24.0, 0.85]}
-const RECREATIONS: Array[Vector2] = [Vector2(8.2, 8.6), Vector2(10.0, 10.5), Vector2(12.0, 13.6), Vector2(15.3, 15.8)]       ## la cour de l'école est vide le reste du temps
+	"promenade": [8.5, 20.0, 0.55], "artisan": [7.8, 17.8, 0.8], "recreation": [0.0, 24.0, 0.85], "voisin": [0.0, 24.0, 0.8]}
+## Genres présents à certaines heures seulement : la récréation, et les voisins du studio qui partent, déjeunent et rentrent.
+const PLAGES := {
+	"recreation": [Vector2(8.2, 8.6), Vector2(10.0, 10.5), Vector2(12.0, 13.6), Vector2(15.3, 15.8)],
+	"voisin": [Vector2(6.7, 9.3), Vector2(12.0, 13.5), Vector2(17.0, 20.5)],
+}
+const VIFS: Array[int] = [0, 1, 3, 4, 5, 7, 9]          ## hauts aux couleurs franches (Circulation.HAUTS) : jamais deux côte à côte
 enum Pose { DEBOUT = 0, DISCUTE = 1, ASSIS = 2, ASSIS_PARLE = 3 }
 
 var circ: Circulation
@@ -73,7 +78,7 @@ func occupee(place: Dictionary, heure: float) -> bool:
 	var h: Array = HEURES[place.genre]
 	if heure < h[0] or heure > h[1]:
 		return false
-	if place.genre == "recreation" and not RECREATIONS.any(func(r: Vector2) -> bool: return heure >= r.x and heure <= r.y):
+	if PLAGES.has(place.genre) and not (PLAGES[place.genre] as Array).any(func(r: Vector2) -> bool: return heure >= r.x and heure <= r.y):
 		return false
 	return float(absi(hash([place.id, Partie.jour, int(heure / 2.0)])) % 1000) / 1000.0 < float(h[2])
 
@@ -107,6 +112,11 @@ func _installer(p: Dictionary, place: Dictionary) -> void:
 	var ecolier: bool = place.genre == "recreation"
 	while ecolier != (p.k < 0.85):             # des enfants dans la cour de l'école, jamais seuls ailleurs
 		circ._habiller(p, tampon)
+	if p.haut in VIFS and gens.any(func(o: Dictionary) -> bool: return o.on and o.haut in VIFS and Vector2(o.x - place.pos.x, o.z - place.pos.z).length() < 4.0):
+		# un voisin proche porte déjà une couleur franche : un ton doux, et le reste de la tenue ne change pas
+		p.haut = [2, 6, 8, 10, 11, 12, 13][_rng.randi() % 7]
+		var g: int = p.i * Circulation.PAS_TAMPON + 13
+		tampon[g] = int(tampon[g]) / 16 * 16 + p.haut
 	circ._rng = rng
 	p.place = place
 	p.on = true

@@ -20,6 +20,7 @@ var _halls: Array[Dictionary] = []   ## lieux à façade vitrée, bâtis par tra
 var _garees: Array = []
 var _lourds: Array = []          ## camions garés : [genre de remorque, pose du tracteur, couleur, couleur de la remorque]
 var _haies: Array = []
+var _fleurs: Array = []
 var _seuils: Array = []
 var _appliques: Array = []       ## lampes de porche
 var _tetes: Array = []           ## têtes lumineuses des lampadaires (MultiMesh émissif)
@@ -104,6 +105,10 @@ func terminer() -> void:
 			return
 	for essence: int in _arbres:
 		await par_carres(Arbres.maillage(essence), _arbres[essence], Arbres.materiau(), portee_arbres, false, null if essence == Arbres.Essence.BUISSON else Arbres.maillage(essence + Arbres.OMBRE))
+		if Regions.ferme():
+			return
+	if not _fleurs.is_empty():
+		await par_carres(Arbres.maillage(Arbres.HERBE), _fleurs, Arbres.materiau(), 120.0, false)
 		if Regions.ferme():
 			return
 	if not _haies.is_empty():
@@ -450,6 +455,13 @@ func _planter(essence: int, p: Vector3, taille: Vector3) -> void:
 ## Buisson de haie.
 func buisson(x: float, z: float, r: float, h: float) -> void:
 	_planter(Arbres.Essence.BUISSON, Vector3(x, h * 0.45, z), Vector3(r, h, r))
+
+
+## Touffe d'un massif de fleurs (BordsHabites.massif) : la même que dans les jardins de la ville, en semis par carré.
+func fleurs_basses(p: Vector2, couleur: Color) -> void:
+	var c := couleur
+	c.a = 0.0
+	_fleurs.append([Transform3D(Basis(Vector3.UP, float(absi(hash(p)) % 628) * 0.01).scaled(Vector3.ONE * 0.42), Vector3(p.x, -0.02, p.y)), c])
 
 
 func fleur(p: Vector2, y: float, col: Color) -> void:

@@ -399,8 +399,11 @@ func _arbres() -> void:
 		if p.y > 0.01:
 			var rue := roundi(p.x / 141.0) * 3 + roundi(p.z / 150.0) * 5 + (1 if _pres(p.z, Monde.RZ, 9.0) else 0)
 			essence = [Arbres.Essence.PLATANE, Arbres.Essence.TILLEUL, Arbres.Essence.BOULEAU][posmod(rue, 3)]
+		var voulu: Array = CoeursIlot.choix_arbre(Vector2(p.x, p.z)) if p.y < 0.01 else []
+		if not voulu.is_empty():
+			essence = voulu[0]
 		arbres.append([essence, p])
-		var e := _rng.randf_range(0.85, 1.15)
+		var e := _rng.randf_range(0.85, 1.15) * (1.0 if voulu.is_empty() else float(voulu[1]))
 		if not par_essence.has(essence):
 			par_essence[essence] = [[], []]
 		par_essence[essence][0].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(e, e * _rng.randf_range(0.92, 1.1), e)), p))

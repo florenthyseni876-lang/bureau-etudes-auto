@@ -176,6 +176,9 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	await ParkingPins.amenager(m, dec, regions)
 	if Regions.ferme():
 		return
+	BordsHabites.pelouses_des_pins(m, dec)
+	if not await regions.tranche():
+		return
 	m.terminer(racine, Regions.VUE)
 	if not await regions.tranche():
 		return
