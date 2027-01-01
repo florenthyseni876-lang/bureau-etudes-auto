@@ -269,6 +269,47 @@ func fixer_prix(zid: String, t: Variant, m: Variant) -> bool:
 	return true
 
 
+const PERDUS := 3                 ## clients repartis faute de place…
+const PERDUS_JOURS := 3           ## … sur autant de jours
+const NOTES := 5                  ## les dernières voitures rendues, toutes à 4 ou 5 étoiles
+const CONSEIL_JOURS := 14         ## le conseil n'est redit qu'après ce temps ; à l'ordinateur il reste CONSEIL_VU jours
+const CONSEIL_VU := 3
+const DEJA_CHER := 1.1            ## indice de prix : au-delà, le joueur a compris, et monter encore coûterait des étoiles
+
+
+## Un client repart de l'accueil sans qu'un pont se soit libéré.
+func client_perdu(zid: String) -> void:
+	if mine(zid):
+		var j := _j(zid, _jour())
+		j.perdus = int(j.get("perdus", 0)) + 1
+
+
+## Plus de clients que de place, et des notes bonnes : les prix peuvent monter. Jamais avec une note sous 4 : monter les prix en ferait perdre.
+func peut_monter_ses_prix(zid: String) -> bool:
+	if not mine(zid) or indice(zid) >= DEJA_CHER:
+		return false
+	var jours: Dictionary = carriere.gestion.G(zid).jours
+	var perdus := 0
+	for d in range(_jour() - PERDUS_JOURS + 1, _jour() + 1):
+		perdus += int(jours.get(str(d), {}).get("perdus", 0))
+	var reg: Array = (carriere.gestion.G(zid).reg as Array).slice(-NOTES)
+	return perdus >= PERDUS and reg.size() == NOTES and reg.all(func(x: Dictionary) -> bool: return int(x.note) >= 4)
+
+
+## Au réveil : le garage dont les prix peuvent monter, ou "". Dit une fois par période, seulement chez soi.
+func conseil_des_prix() -> String:
+	for zid: String in carriere.garages_possedes():
+		if _jour() - int(G(zid).get("conseil_prix", -CONSEIL_JOURS)) >= CONSEIL_JOURS and peut_monter_ses_prix(zid):
+			G(zid).conseil_prix = _jour()
+			return zid
+	return ""
+
+
+## Le conseil du réveil se retrouve quelques jours à l'ordinateur du bureau, tant qu'il reste vrai.
+func conseil_au_bureau(zid: String) -> bool:
+	return _jour() - int(G(zid).get("conseil_prix", -CONSEIL_JOURS)) < CONSEIL_VU and peut_monter_ses_prix(zid)
+
+
 # ═══════════ Travaux acceptés ═══════════
 
 ## Famille d'un modèle de travaux (identifiant ou tuple js/41 TPL).
