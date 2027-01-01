@@ -110,6 +110,9 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 		_camion(dec, rng, p, conteneurs)
 		if not await regions.tranche():
 			return
+	var plus := await TerrePleinsPort.construire(m, racine, conteneurs, regions)
+	if Regions.ferme():
+		return
 	var boite := BoxMesh.new()
 	boite.size = Vector3(12.1, 2.55, 2.42)
 	var mat := ShaderMaterial.new()
@@ -155,6 +158,9 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	if not await regions.tranche():
 		return
 	await dec.terminer()
+	if Regions.ferme():
+		return
+	await plus.terminer()
 
 
 ## Volume uni ; la matière des bâtiments attend des couleurs linéaires, celles d'ici sont en sRGB (comme le web).

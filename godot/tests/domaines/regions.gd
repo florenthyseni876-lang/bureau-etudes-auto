@@ -13,6 +13,7 @@ func tests() -> Array:
 		["Limitations et route sous la voiture", _test_limites],
 		["Les Pins construits à l'approche : garage, concessions, zones", _test_pins],
 		["Parking des Pins : on y entre par les deux rues et on traverse chaque voie, haies garnies autour du joueur", _test_parking_pins],
+		["Terre-pleins du port : rien sur une chaussée, un trottoir, un bâtiment ni devant un quai de chargement", _test_terre_pleins],
 		["Quartier qui arrive : rien de montré avant d'être regroupé", _test_arrivee],
 		["Matières des régions éveillées d'avance, hors de vue", _test_eveil],
 		["Voies dégagées sur toutes les routes des régions", _test_voies],
@@ -224,6 +225,43 @@ func _test_parking_pins() -> Array:
 		erreurs.append("%d morceaux de haie garnis" % n)
 	return [erreurs.is_empty(), "%d positions sondées, %d morceaux de haie dont %d garnis autour du joueur%s" % [essais, reg.haies.size(), n,
 		"" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 8))]]
+
+
+func _test_terre_pleins() -> Array:
+	var reg := _regions()
+	await reg.preparer_autour(1760.0, 430.0, true)
+	await _images(4)
+	var erreurs: Array[String] = []
+	var l := TerrePleinsPort.emprises()
+	for i in l.size():
+		var r := l[i]
+		for j in range(i + 1, l.size()):
+			if r.intersects(l[j]):
+				erreurs.append("%s touche %s" % [r, l[j]])
+		for c in TerrePleinsPort.CUVES:
+			if r.intersects(c):
+				erreurs.append("%s dans les cuves %s" % [r, c])
+		for b: Array in RegionPort.ENTREPOTS:
+			# le bâtiment, et treize mètres de manœuvre devant ses portes
+			var f := 1.0 if float(b[0]) < 1760.0 else -1.0
+			var e := Rect2(b[0] - b[2] * 0.5, b[1] - b[3] * 0.5, b[2], b[3])
+			if r.intersects(e.merge(Rect2(e.position + Vector2(13.0 * f, 0), e.size))):
+				erreurs.append("%s contre un entrepôt %s" % [r, e])
+		for z in RegionPort.ZONES:
+			if r.intersects(Rect2(z.x - z.w * 0.5, z.z - z.d * 0.5, z.w, z.d).grow(6.0)):
+				erreurs.append("%s contre %s" % [r, z.id])
+		for p in RegionPort.PARCS:
+			if r.intersects(p.grow(3.0)):
+				erreurs.append("%s dans un parc à conteneurs" % r)
+		var x := r.position.x
+		while x <= r.end.x:
+			var y := r.position.y
+			while y <= r.end.y:
+				if not reg.reseau.plus_proche(x, y, 0.3).is_empty():
+					erreurs.append("%s sur la rue en (%.0f, %.0f)" % [r, x, y])
+				y += 1.0
+			x += 1.0
+	return [erreurs.is_empty(), "%d emprises%s" % [l.size(), "" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 8))]]
 
 
 func _test_voies() -> Array:
