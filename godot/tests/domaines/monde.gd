@@ -44,7 +44,7 @@ func tests() -> Array:
 		["Nuit : tous les garages, le commissariat et la circulation des régions la suivent", _test_nuit_partout],
 		["Ville : les mêmes immeubles à chaque partie", _test_meme_ville],
 		["Arrêts de bus : place pour se ranger et repartir, loin des carrefours, des garages et des portes ; trottoir dégagé, plan et attente", _test_arrets_bus],
-		["Cœurs d'îlot : à l'écart des bâtiments, des trottoirs, des entrées et des portes ; peu d'appels ; réduits en qualité Basse", _test_coeurs],
+		["Cœurs d'îlot et résidence du studio : à l'écart des bâtiments, des trottoirs, des entrées et des portes ; peu d'appels ; réduits en qualité Basse", _test_coeurs],
 		["Murs : garages, immeubles, concessions et cour vieillis, façade d'accueil propre, rien en qualité Basse", _test_murs],
 		["Verdure : trois appels en tout, basse, hors des sols, des portes et des trajets, sans image longue", _test_verdure],
 		["Ciel : des nuages à toute heure, qui n'entrent ni dans la lumière ni dans les reflets", _test_nuages],
@@ -427,6 +427,19 @@ func _test_coeurs() -> Array:
 	dessins = dessins.filter(func(n: Node) -> bool: return not str(n.get_path()).contains("/Garees"))          # comptées avec celles des régions
 	if dessins.size() > CoeursIlot.ILOTS.size() * 4:
 		faux.append("%d maillages" % dessins.size())
+	# le joueur entre toujours en voiture dans sa cour, derrière le studio, par l'avenue
+	var forme := BoxShape3D.new()
+	forme.size = Vector3(2.1, 1.0, 2.1)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = forme
+	q.collision_mask = Outils3D.COUCHE_MURS
+	var trajet: Array[Vector2] = [Vector2(-4.0, 30.0), Vector2(-29.5, 30.0), Vector2(-31.0, 44.0)]
+	for i in 2:
+		for d in int(trajet[i].distance_to(trajet[i + 1])):
+			var p := trajet[i].move_toward(trajet[i + 1], d)
+			q.transform = Transform3D(Basis(), Vector3(p.x, 0.9, p.y))
+			if not jeu.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+				faux.append("cour du joueur bloquée en %s" % p)
 	v.coeurs.regler_qualite(0)
 	for i in v.coeurs._par_ilot:
 		if i.decor and (i.decor.racine as Node3D).visible:
