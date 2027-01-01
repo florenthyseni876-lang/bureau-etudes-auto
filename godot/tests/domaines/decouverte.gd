@@ -9,6 +9,7 @@ func tests() -> Array:
 		["Guidage : la flèche ne regarde jamais en arrière et la distance ne fait que baisser", _test_fleche],
 		["Aide au placement sur chaque pont de chaque garage ; descendue mal placée, la voiture n'est pas dite « sur le pont »", _test_ponts],
 		["Voiture deux fois de travers sur le pont : sa commande propose de la placer, gratuitement ; jamais au premier essai, ni avec quelqu'un au volant, ni sur un pont occupé", _test_placer],
+		["Comptoir : « devenir mécanicien » en entier une fois, puis en petit et seulement s'il a changé ; « quitter ce poste » une fois ; la file en petit, sous les choix", _test_comptoir_court],
 		["Outil resté loin de la voiture : l'aide y mène sans dire de revenir", _test_bac],
 		["Premier client : une seule consigne à la fois, pas d'essai sur route pour aller au pont, jamais en retard", _test_premier],
 		["Première voiture garée droit devant la porte, client par la porte piétonne sans traverser le comptoir", _test_arrivee],
@@ -273,6 +274,38 @@ func _test_placer() -> Array:
 		a.fermer_a_moi(o, v)
 		p.regler_hauteur(0.0, null)
 		await _images(3)
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
+
+
+func _test_comptoir_court() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	var a := jeu.atelier
+	var r := {}
+	car.embaucher("apprenti")
+	car.c.stats.jobs = 1
+	a.file = [{"client": "Mme Essai", "ot": a.t_ouvert(), "zone": "garage1"}]
+	var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "golf7"}, "garage1")
+	o.etat = "accueil"
+	var lire := func() -> String:
+		var t := MotsBE.lu(PanneauxAtelier.comptoir(a, "garage1"))
+		Interface.fermer_tout()
+		return t
+	var un: String = lire.call()
+	r.une_fois = "Pour devenir mécanicien" in un and "Pour quitter ce poste" in un
+	r.file_dessous = un.find("Mme Essai (encore") > un.find("Accepter le travail") and un.find("Accepter le travail") > 0
+	var deux: String = lire.call()
+	r.plus_rien = not "écanicien" in deux and not "quitter" in deux and "Mme Essai (encore" in deux
+	car.c.stats.jobs = 2
+	var trois: String = lire.call()
+	r.change = "Mécanicien : 2 / " in trois and not "quitter" in trois
+	var lu: Dictionary = JSON.parse_string(JSON.stringify(car.c))      # partie rechargée : les nombres reviennent décimaux
+	car.c.poste_dit = lu.poste_dit
+	r.rechargee = not "écanicien" in lire.call()
+	car.embaucher("meca")
+	r.nouveau_poste = "Pour quitter ce poste" in lire.call()
+	r.reprise = "Reprendre le garage" in lire.call() and not "quitter ce poste" in lire.call()
+	a.file.clear()
+	a.fermer_a_moi(o, a.voiture_de(o))
 	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
 
 

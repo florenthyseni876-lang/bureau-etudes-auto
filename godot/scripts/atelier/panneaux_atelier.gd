@@ -65,6 +65,14 @@ static func _cartes(a: Atelier, p: Panneau, c: Container, zone: String) -> void:
 		f.call(p, c, zone)
 
 
+## Une ligne qui renseigne, sans rien à choisir : plus petite et plus pâle que le reste.
+static func petit(p: Panneau, dans: Container, texte: String) -> RichTextLabel:
+	var r := p.texte(dans, texte)
+	r.add_theme_font_size_override("normal_font_size", 13)
+	r.add_theme_color_override("default_color", Color("9aa0a8"))
+	return r
+
+
 static func comptoir(a: Atelier, zone: String) -> Panneau:
 	var g: GarageAtelier = a.garages.get(zone, a.garages["garage1"])
 	var p := Panneau.creer("Comptoir · " + g.nom, "%s · réputation %s / 100 · %d voiture(s) rendue(s)" % [Partie.heure_texte(), String.num(a.reputation, 1).replace(".", ","), int(a.stats.rendues)])
@@ -111,11 +119,14 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 		elif etat == "arrivee":
 			rien = false
 			p.carte(c, "%s arrive" % o.client, "%s · %s" % [a.nom_voiture(o), a.demande(o)])
+	var attente := []
 	for w: Dictionary in a.file.filter(func(x: Dictionary) -> bool: return str(x.get("zone", zone)) == zone):      # la file de l'employeur n'est pas celle de son garage
 		rien = false
 		var reste := maxf(0.0, ReglesAtelier.PATIENCE - (a.t_ouvert() - float(w.ot)))
-		p.carte(c, "%s attend à l'accueil" % w.client, "Patience : encore %d h %02d · un pont doit se libérer" % [int(reste) / 60, int(reste) % 60])
+		attente.append("%s (encore %d h %02d)" % [w.client, int(reste) / 60, int(reste) % 60])
 	_cartes(a, p, c, zone)
+	if not attente.is_empty():       # rien à y faire d'ici : en petit, sous ce qui se choisit
+		petit(p, c, "À l'accueil, en attente d'un pont : %s." % ", ".join(attente))
 	if rien:
 		p.texte(c, "Aucun client pour le moment. Les voitures arrivent de 8 h à 19 h." if a.ouvert() else "Le garage est fermé : les clients arrivent de 8 h à 19 h.")
 	p.bouton_pied("Carnet d'atelier", func() -> void: _rafraichir(p, func() -> void: carnet(a)))
