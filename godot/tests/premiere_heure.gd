@@ -17,6 +17,7 @@ var _etat_dit := 0
 var _de_memoire := {}
 var _derniere := ""
 var _fini := ""
+var _acceptes := {}               ## ordre → minute d'ouverture où il a été accepté
 var _debut := 0                   ## image où le travail en cours a été accepté
 
 
@@ -164,6 +165,8 @@ func _partie() -> bool:
 		if nom == "atelier:client_arrive":
 			for n: String in [str(d.ordre.client), a.nom_voiture(d.ordre)]:
 				_noms[RegEx.create_from_string("[0-9]+([.,][0-9]+)?").sub(n, "#", true)] = true
+		if nom == "atelier:travail_accepte":
+			_acceptes[d.ordre.id] = a.t_ouvert()
 		if nom == "atelier:voiture_rendue":
 			_fini = "%s, note %s" % [", ".join((d.travaux as Array).map(func(x: Variant) -> String: return str(x))), d.note])
 	await _images(60)
@@ -325,6 +328,11 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		Interface.fermer_tout()
 		return fait
 	if t.begins_with("Rendez la voiture") or pas.begins_with("rendez"):
+		for x: Dictionary in au_travail:
+			if a.pret_a_rendre(x) == "" and _acceptes.has(x.id):
+				var ev := a.evaluer(x)
+				dire("NOTE %d · %s · attente à l'accueil %d min · travail %d min · retard %d min%s · fautes %.1f · manque %d · inutiles %d · %s" % [int(ev.note), x.nom, int(_acceptes[x.id] - float(x.ot0)), int(a.t_ouvert() - _acceptes[x.id]),
+					int(maxf(0.0, a.t_ouvert() - float(x.promis))), " (première fois)" if x.has("premiere") else "", a.familles_de(x).reduce(func(s: float, g: GestesTravail) -> float: return s + g.malus(), 0.0), (ev.manque as Array).size(), (ev.inut as Array).size(), " ; ".join(ev.remarques)])
 		await _agir(comptoir)
 		await _images(15)
 		if not await _presser("Rendre la voiture"):
