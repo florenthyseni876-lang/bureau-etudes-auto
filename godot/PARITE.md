@@ -79,6 +79,7 @@ Plus rien.
 | Clients en file dès la première voiture (`41`) ; facture à arrondir dès la première (`49`) | Tant que la toute première voiture n'est pas rendue, personne n'attend à l'accueil et la facture reste simple |
 | Établi : jeter une pièce neuve d'un clic (`41`) | Une question avant : « Jeter » ou « Garder » ; rien pour les pièces usagées |
 | Garages des régions : 40 places de réserve, pleines dès l'achat (`59`) ; la file d'attente suit le joueur qui change de garage (`41`) | Même réserve que l'Atelier de la Rue Basse (70 places) ; ceux qui patientaient à l'ancien accueil ne suivent pas |
+| Fonder sa marque sans saisir de nom (`42`) ; voiture proposée au départ sans filtre à particules, donc invendable en 2026, et dit à la dernière étape seulement (`22`) ; actualité « Les pionniers » de 1900 lue en 2026 (`21`) ; le terrain reste « à vendre » une fois la marque installée | Un nom est demandé ; la voiture de départ respecte les normes de l'année, une norme oubliée se lit à l'étape où elle se corrige ; époque la plus proche ; panneau, porte et carte au nom de la marque |
 | Clients posés directement sur les ponts, une seule porte (`41`, `45c`) | Les clients arrivent par la rue, on conduit leur voiture sur le pont, chaque pont a sa porte |
 | Commandes tactiles, téléphone (`40`, `11`, `54-meca-gestion-telephone`, `52-meca-virage-tactile`) | Jeu Steam : clavier, souris et manette ; interface adaptée au Steam Deck |
 | Jeu à deux par PeerJS avec un code de 6 lettres (`56`) | Adresse et code, ou invitation Steam (préparée, jamais essayée avec le vrai Steam) |
@@ -286,6 +287,9 @@ Les douze manques relevés (E1 à E12) sont corrigés.
 | Embauche chez Ventoux : entretien niveau 5 et freinage niveau 5 (avec réputation 35 et CAP) | Entretien niveau 4, freinage niveau 3 (`ReglesCarriere.NIVEAUX_EMBAUCHE`), réputation et CAP inchangés, décidé par le joueur |
 | L'équipe d'un garage à soi peut occuper tous les ponts (`js/60`) | Un pont reste réservé au joueur quand il est patron de ce garage, présent ou non, s'il y a au moins deux ponts (`Employes.pont_reserve`) ; employé ailleurs, l'équipe garde tout, sauf la règle suivante. Décidé par le joueur |
 | L'équipe prend un client dès qu'un pont est libre (`js/60`) | Patron employé ailleurs, avec une voiture déposée qui l'attend : sur le dernier pont libre, l'équipe ne prend qu'une voiture qu'elle pense finir avant 19 h (`Employes.dernier_pont`). Les retours sous garantie n'attendent pas. Accepté par le joueur le 31 décembre |
+| Aide « étape suivante » pour les quatre premières voitures (`js/46`) | Les quatre premières, puis la première fois de chaque travail (`EtapeSuivante.nouveau`) ; une phrase dit quand elle s'arrête et où la remettre |
+| Fiche de travail entière dès la première voiture (`js/41`) | Quatre premières voitures : le titre, l'étape en cours et la suivante ; la touche de la fiche montre tout (`PanneauxAtelier._courte`) |
+| « Tout faire refaire » sa voiture au comptoir (`js/53`), proposition de travail au noir dite à la première paie (`js/43`) | Mêmes choses, plus tard : la carte après 4 voitures rendues, ou tout de suite si sa voiture est en panne ; la phrase après 5. Le panneau d'annonces, lui, s'ouvre toujours à la première paie |
 | Missions d'ingénieur à volonté ; la note qui compte pour la promotion est 12, 13 puis 14 selon le grade (`js/42`) | Une mission par jour, note de 15, 16 puis 17, et 10 jours au moins à chaque grade (`MissionsBE.NOTE_GRADE`, `JOURS_GRADE`). Un grade déjà obtenu est gardé ; une partie enregistrée avant n'attend pas les 10 jours. Accepté par le joueur le 31 décembre |
 
 ## Tableau par page
@@ -310,4 +314,5 @@ Les douze manques relevés (E1 à E12) sont corrigés.
 | Constructeurs rivaux | `29` | fait | `rivaux_be.gd` | bureau : entreprise = web |
 | Compétition et course vue du dessus | `30` | fait | `competition_be.gd`, `course_be.gd` | bureau : marque jouée |
 | Publicité, réseau, salons, décisions | `31` | fait | `marketing_be.gd` | bureau : entreprise = web |
+| Usine de la marque sur le terrain industriel (nouveau : le web n'y montre qu'un panneau) | — | fait | `siege_marque.gd` | bureau : marque installée ; reseau : usine de l'hôte |
 | Accueil : nouvelle carrière, continuer | `22` | fait | `constructeur_be.gd` | constructeur |

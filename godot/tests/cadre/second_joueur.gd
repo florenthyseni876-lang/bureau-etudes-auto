@@ -6,6 +6,10 @@ extends Node
 var jeu: Jeu
 var fil := StreamPeerTCP.new()
 var _recu := ""
+var _occupe := false
+var _dits := {}                    ## journal des messages : texte → {recu, vu, parti} en ms (0 : pas encore)
+var _ensemble := 0                 ## le plus de messages vus en même temps
+var _lenteur := 0                  ## ms perdues à chaque image (machine chargée)
 
 
 func _ready() -> void:
@@ -27,11 +31,16 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _lenteur > 0:
+		OS.delay_msec(_lenteur)
+	_noter_messages()
 	fil.poll()
 	if fil.get_status() == StreamPeerTCP.STATUS_CONNECTING:
 		return
 	if fil.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		Fermeture.quitter(get_tree())        # la suite de tests a disparu : on ne reste pas seul
+		return
+	if _occupe:
 		return
 	var n := fil.get_available_bytes()
 	if n > 0:
@@ -40,7 +49,9 @@ func _process(_delta: float) -> void:
 		var ligne := _recu.get_slice("\n", 0)
 		_recu = _recu.substr(ligne.length() + 1)
 		var o: Array = JSON.parse_string(ligne)
-		var r: Variant = callv(o[0], o.slice(1))
+		_occupe = true                       # un ordre long rend la main à chaque image : le jeu, et sa liaison, continuent
+		var r: Variant = await callv(o[0], o.slice(1))
+		_occupe = false
 		fil.put_data((JSON.stringify(r) + "\n").to_utf8_buffer())
 
 
@@ -48,7 +59,42 @@ func _s() -> PartieADeux:
 	return jeu.get_node("PartieADeux") as PartieADeux
 
 
+## Un message ne reste que quelques secondes : on le note à chaque image, la suite de tests peut demander après coup.
+func _noter_messages() -> void:
+	var t := Time.get_ticks_msec()
+	var vus := Interface.notifications_visibles()
+	_ensemble = maxi(_ensemble, vus.size())
+	for x: String in vus + Interface._en_attente.map(func(m: Dictionary) -> String: return m.texte):
+		if not _dits.has(x):
+			_dits[x] = {"recu": t, "vu": 0, "parti": 0}
+	for x: String in _dits:
+		if vus.has(x):
+			if _dits[x].vu == 0:
+				_dits[x].vu = t
+			_dits[x].parti = 0
+		elif _dits[x].vu > 0 and _dits[x].parti == 0:
+			_dits[x].parti = t
+
+
 # ═══════════ Ordres ═══════════
+
+## Tous les messages depuis le début, et le plus grand nombre à la fois.
+func messages() -> Dictionary:
+	return {"dits": _dits, "ensemble": _ensemble}
+
+
+## Écran et journal vidés : ce qui suit ne dépend pas des messages de la connexion.
+func effacer_messages() -> bool:
+	Interface.effacer_notifications()
+	_dits.clear()
+	_ensemble = 0
+	return true
+
+
+func ralentir(ms: int) -> bool:
+	_lenteur = ms
+	return true
+
 
 func rejoindre(adresse: String, code: String, prenom: String) -> bool:
 	_s().rejoindre(adresse, code, prenom)
@@ -97,6 +143,20 @@ func conduire(gaz: float) -> bool:
 		jeu.monter(jeu.voiture)
 	jeu.voiture.commande_externe = {"gaz": gaz, "volant": 0.0, "frein": false} if gaz != 0.0 else {}
 	return true
+
+
+## Marque installée sur le terrain industriel de ce jeu (`nom` : la fonder ; "-" : faillite), et l'usine qu'on y voit.
+func siege(nom := "") -> Dictionary:
+	var car := jeu.get_meta("carriere") as Carriere
+	if nom == "-":
+		car.clore_marque()
+	elif nom != "":
+		Partie.argent = 90000.0
+		jeu.atelier.reputation = 85.0
+		car.c.emp = "ing"
+		car.c.grade = 1
+		car.fonder_marque(nom)
+	return {"vue": car.immo.usine.marque if car.immo.usine else "", "nom": Monde.zone("terrain").nom, "chantier": (jeu.ville.get_node("ChantierTerrain") as Node3D).visible}
 
 
 # ── atelier ──
@@ -462,10 +522,16 @@ func gyrophares(x: float, z: float, kmh: float) -> float:
 		jeu.voiture.physique.u = kmh / 3.6
 		u.x = x + 12.0
 		u.z = 3.2
+		if u.phys:                           # son corps et sa physique avec elle : sinon l'écart doublait à chaque pas, jusqu'à l'infini
+			u.phys.x = u.x
+			u.phys.z = u.z
+		u.poser()
 		p.affaire.vu = true
 		p.affaire._t_regard = 9.0
 		p.affaire._poursuivre(1.0 / 60.0, p.joueur())
 		t += 1.0 / 60.0
+		if int(t * 60.0) % 30 == 0:          # d'une traite, le calcul figeait ce jeu plusieurs secondes et coupait la partie à deux
+			await get_tree().process_frame
 	var refus: bool = p.affaire != null and p.affaire.phase == "poursuite"
 	p.reinitialiser()
 	jeu.descendre()

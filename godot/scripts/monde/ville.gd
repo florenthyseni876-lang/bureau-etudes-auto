@@ -25,6 +25,7 @@ const STATIONNEMENT := 5.4
 const COUR := Rect2(-90.0, 4.0, 28.0, 8.0)
 ## Emprise du Garage du Coin (x0, z0, largeur, profondeur) : compatibilité avec le prototype (préférer Monde.emprise).
 const GARAGE := Rect2(-85.0, 12.0, 26.0, 20.0)
+const DEMI_PORTAIL := 4.0        ## portail du terrain industriel (m)
 const LARGEUR_BATEAU := 4.6     ## entrée de garage : trottoir abaissé sur 4,6 m devant chaque porte de pont
 
 var materiau_sol: ShaderMaterial
@@ -218,6 +219,12 @@ func _entrees_garages() -> void:
 				r = Rect2(minf(bord_chaussee, mur), c.y - LARGEUR_BATEAU * 0.5, absf(mur - bord_chaussee), LARGEUR_BATEAU)
 			bateaux.append(r)
 			dalles.append(r)
+	# portail du terrain industriel : les camions entrent par là
+	var t := Monde.zone("terrain")
+	var chaussee: float = float(_rue_devant(t).axe) - DEMI_CHAUSSEE
+	var portail := Rect2((t.entree as Vector2).x, float(t.z) - DEMI_PORTAIL, chaussee - (t.entree as Vector2).x, DEMI_PORTAIL * 2.0)
+	bateaux.append(portail)
+	dalles.append(portail)
 
 
 ## Rue devant la porte d'une zone (à moins de 8 m du trottoir) : {axe, horizontal} ou {}.
@@ -473,7 +480,7 @@ func _construire_zones() -> void:
 			continue
 		var devant := _devant(q)
 		if q.type == "terrain":
-			_terrain(q, murs, enseignes)
+			_terrain(q, murs)
 			continue
 		var h := _habillage(q.id)
 		var o := {"x": q.x, "z": q.z, "w": q.w, "d": q.d, "H": q.H, "devant": devant}
@@ -560,7 +567,7 @@ func _bord_rue(v: float, axes: Array[float], sens: int) -> float:
 
 
 ## Terrain industriel à vendre : clôture, panneau sur deux poteaux, citernes et conteneur (js/40 et js/45b).
-func _terrain(q: Dictionary, murs: Node3D, enseignes: Node3D) -> void:
+func _terrain(q: Dictionary, murs: Node3D) -> void:
 	var r := Monde.emprise(q)
 	dalles.append(r)
 	var poteaux: Array = []
@@ -573,7 +580,7 @@ func _terrain(q: Dictionary, murs: Node3D, enseignes: Node3D) -> void:
 	var z := r.position.y + 3.0
 	while z < r.end.y:
 		poteaux.append(Transform3D(Basis(), Vector3(r.position.x, 0.9, z)))
-		if absf(z - float(q.z)) > 4.0:   # portail ouvert côté rue (est)
+		if absf(z - float(q.z)) > DEMI_PORTAIL:   # portail ouvert côté rue (est)
 			poteaux.append(Transform3D(Basis(), Vector3(r.end.x, 0.9, z)))
 		z += 3.0
 	var pm := CylinderMesh.new()
@@ -588,15 +595,20 @@ func _terrain(q: Dictionary, murs: Node3D, enseignes: Node3D) -> void:
 		Outils3D.mur(murs, Vector3(r.size.x, 1.8, 0.1), Vector3(r.get_center().x, 0.9, zz))
 	batiments.uni(Vector3(r.position.x, 1.5, r.get_center().y), Vector3(0.05, 0.05, r.size.y), Color(0.45, 0.47, 0.5))
 	Outils3D.mur(murs, Vector3(0.1, 1.8, r.size.y), Vector3(r.position.x, 0.9, r.get_center().y))
-	# conteneur de chantier et citernes
+	# conteneur de chantier et citernes : à part, l'usine d'une marque prend leur place (SiegeMarque)
+	var chantier := Node3D.new()
+	chantier.name = "ChantierTerrain"
+	add_child(chantier)
 	var p := Monde.loc(q, 8.0, 10.0)
-	batiments.uni(p + Vector3(0, 1.3, 0), Vector3(2.4, 2.6, 6.0), Monde.couleur(0x8a3a2a))
-	Outils3D.mur(murs, Vector3(2.4, 2.6, 6.0), p + Vector3(0, 1.3, 0))
+	Outils3D.boite(chantier, Vector3(2.4, 2.6, 6.0), p + Vector3(0, 1.3, 0), Outils3D.materiau(Monde.couleur(0x8a3a2a), 0.8))
+	Outils3D.mur(chantier, Vector3(2.4, 2.6, 6.0), p + Vector3(0, 1.3, 0))
 	for uv: Vector2 in [Vector2(-12, 10), Vector2(-10, 12), Vector2(14, 22)]:
 		var c := Monde.loc(q, uv.x, uv.y)
-		Outils3D.cylindre(self, 0.5, 1.0, c + Vector3(0, 0.5, 0), Outils3D.materiau(Monde.couleur(0x3a5a8a), 0.5, 0.3), 12)
+		Outils3D.cylindre(chantier, 0.5, 1.0, c + Vector3(0, 0.5, 0), Outils3D.materiau(Monde.couleur(0x3a5a8a), 0.5, 0.3), 12)
+	Outils3D.fusionner(chantier)
 	# panneau « À vendre » sur deux poteaux, tourné vers la rue
-	var en := Enseigne.creer(enseignes, String(q.nom).to_upper(), "Renseignements : agence du quartier", Monde.couleur(q.enseigne), Monde.couleur(q.texte), 9.0, 1.7, false)
+	var en := Enseigne.creer(self, "TERRAIN INDUSTRIEL À VENDRE", "Renseignements : agence du quartier", Monde.couleur(q.enseigne), Monde.couleur(q.texte), 9.0, 1.7, false)
+	en.name = "EnseigneTerrain"               # à part : Immobilier la remplace par celle de la marque qui s'y installe
 	_poser_sur_facade(en, q, float(q.H) + 1.6, 0.3)
 	for s: float in [-1.0, 1.0]:
 		var pied := en.position + Vector3(0, -en.position.y * 0.5, s * 4.4)

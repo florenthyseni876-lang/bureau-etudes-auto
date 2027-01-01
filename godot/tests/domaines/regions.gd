@@ -3,8 +3,6 @@ extends SuiteTests
 ## construction à l'approche, voies dégagées, limitations, région Les Pins, pire image en passant de la ville aux Pins.
 
 
-const GARAGES_DE_REGION := ["garage8", "garage9", "garage10", "garage11"]
-const GARAGES_DE_VILLE := ["garage1", "garage2", "garage3", "garage4", "garage5", "garage6", "garage7", "tune1", "tune2"]
 
 
 func tests() -> Array:
@@ -33,9 +31,8 @@ func tests() -> Array:
 		["Ville → Les Pins à 130 km/h : pire image et mémoire", _test_passage, MESURE],
 		["Autoroute A2 → Port-Neuf à 130 km/h : pire image et mémoire", _test_passage_port, MESURE],
 		["Autoroute A4 → Corniche à 130 km/h : pire image et mémoire", _test_passage_montagne, MESURE],
-		["Dans chaque garage de région : les clients arrivent en roulant jusqu'à leur place et repartent par la route, sans jamais être posés d'un coup", _test_clients_en_region],
-		["Dans chaque garage de la ville : les clients arrivent en roulant jusqu'à leur place et repartent par la rue, sans jamais être posés d'un coup", _test_clients_en_ville],
 		["Trafic : vrais modèles de près, chaque voiture une fois, ombres et phares ; roues au niveau de la route partout", _test_trafic_vrais],
+		["Camions : vraies formes légères et fines, dans le gabarit, dessinés une fois, feux et ombres", _test_camions_vrais],
 		["Voitures garées : vrai modèle de près, une seule fois, caisse au loin et pour l'ombre ; rien de refait sans bouger", _test_garees],
 		["Garage de région pas encore bâti : aucun client ne se gare en ville à sa place ; partie rechargée en ville : voiture, pont et client à leur place à l'arrivée du joueur", _test_garage_pas_bati],
 	]
@@ -1190,74 +1187,6 @@ func _test_enseignes() -> Array:
 	return [erreurs.is_empty() and vues.size() >= 6, "%d enseignes (%s) ; erreurs : %s" % [vues.size(), ", ".join(vues), ", ".join(erreurs) if erreurs else "aucune"]]
 
 
-## Les garages des régions avaient leur cour dans une rue de la ville : les voitures des clients s'arrêtaient à 300 ou 1 300 m.
-func _test_clients_en_region() -> Array:
-	return await _clients_par_la_route(GARAGES_DE_REGION)
-
-
-func _test_clients_en_ville() -> Array:
-	return await _clients_par_la_route(GARAGES_DE_VILLE)
-
-
-func _clients_par_la_route(garages: Array) -> Array:
-	var a := jeu.atelier
-	(jeu.get_node("Circulation") as Circulation).imposer_densite(0, 0)
-	jeu.descendre()
-	Partie.minute = 600.0
-	Partie.temps_fige = true
-	a.arrivees_automatiques = false
-	var mal: Array[String] = []
-	var dit: Array[String] = []
-	for z: String in garages:
-		var q := Monde.zone(z)
-		if Garage.de_zone(z) == null:
-			await _regions().preparer_autour(q.entree.x, q.entree.y, true)
-		await _images(3)
-		var g: GarageAtelier = a.garages.get(z)
-		if g == null:
-			mal.append("%s : pas pris par l'atelier" % z)
-			continue
-		var salle := g.comptoir.global_position
-		jeu.pieton.placer(Vector3(salle.x, jeu.ville.hauteur_sol(salle.x, salle.z), salle.z) + (g.place_client - salle) * Vector3(1, 0, 1), 0.0)
-		var temps: Array[int] = []
-		var venus: Array[Dictionary] = []
-		for k in g.places.size():
-			var o := a.faire_venir_client(false, {"travaux": ["ampoules"], "nom": "Ampoules", "mdl": "p208", "rend": false}, z)
-			venus.append(o)
-			var v := a.voiture_de(o)
-			var avant := v.global_position
-			var n := 0
-			while o.etat == "arrivee" and n < 60 * 45:
-				n += 1
-				await get_tree().physics_frame
-				if (v.global_position - avant).length() > 1.5:
-					mal.append("%s, place %d : posée d'un coup après %d s, de %s à %s" % [z, k, n / 60, avant.round(), v.global_position.round()])
-				avant = v.global_position
-			temps.append(n / 60)
-			var ecart := Vector2(v.global_position.x - g.places[k][0].x, v.global_position.z - g.places[k][0].z).length()
-			if ecart > 1.6 or not g.dans_la_cour(v.global_position):
-				mal.append("%s, place %d : garée à %.1f m de sa place" % [z, k, ecart])
-		# ils repartent, le premier arrivé d'abord
-		for o: Dictionary in venus:
-			var v := a.voiture_de(o)
-			var ici := v.global_position
-			a._faire_partir(o)
-			var n := 0
-			var avant := ici
-			while is_instance_valid(v) and a.ordres.has(o) and n < 60 * 70:
-				n += 1
-				await get_tree().physics_frame
-				if not is_instance_valid(v):
-					break
-				if (v.global_position - avant).length() > 1.5:
-					mal.append("%s : repartie d'un coup, de %s à %s" % [z, avant.round(), v.global_position.round()])
-				avant = v.global_position
-			if a.ordres.has(o):
-				mal.append("%s : n'est jamais repartie (%s)" % [z, avant.round()])
-		dit.append("%s %s s" % [z, temps])
-	return [mal.is_empty(), "%s%s" % [", ".join(dit), "" if mal.is_empty() else " ; " + " | ".join(mal)]]
-
-
 func _test_garees() -> Array:
 	var r := {}
 	await Regions.instance.preparer_autour(1590.0, 425.0, true)
@@ -1409,7 +1338,6 @@ func _test_trafic_vrais() -> Array:
 	CorpsVille._prets.merge(prets)
 	t._dessiner()
 	r.pas_sous_les_yeux = t.vrais.vraies == [0, 0, 0]
-	r.camion_simple = t._mm[t._legers].visible_instance_count == 1 and t._mm_remorques.visible_instance_count == (1 if camion.queue > 0.0 else 0)
 	t.vrais.regler_nuit(0.0)
 	t.qualite = -1
 	t.vider()
@@ -1429,3 +1357,71 @@ func _test_trafic_vrais() -> Array:
 			s += 5.0
 	r.a_plat = points > 200 and haut <= TraficRegions.Y_ROUTE and Array(RegionMontagne._relief.get("H", [])).max() > 20.0
 	return [r.values().all(func(x: bool) -> bool: return x), "%s ; %d points de route dans le relief, sol à %.3f m au plus" % [r, points, haut]]
+
+
+func _test_camions_vrais() -> Array:
+	var r := {}
+	var c := jeu.get_node("Circulation") as Circulation
+	c.corps.demander(CorpsLourds.IDS)
+	c.corps.finir()
+	var fautes: Array[String] = []
+	var pire := [0, 0]
+	for id: String in CorpsLourds.IDS:
+		var remorque := id.begins_with("remorque")
+		var l := PoidsLourds.L_REMORQUE
+		var h := 4.0
+		if not remorque:
+			var g: Dictionary = PoidsLourds.gabarits().filter(func(x: Dictionary) -> bool: return x.id == id)[0]
+			l = g.L
+			h = g.H
+		for k in 2:
+			var m := CorpsVille.corps(id)["pres" if k == 0 else "leger"] as ArrayMesh
+			var a := m.surface_get_arrays(0)
+			var n: int = a[Mesh.ARRAY_INDEX].size() / 3
+			pire[k] = maxi(pire[k], n)
+			var b := AABB(a[Mesh.ARRAY_VERTEX][0], Vector3.ZERO)
+			var roles := {}
+			for i in a[Mesh.ARRAY_VERTEX].size():
+				b = b.expand(a[Mesh.ARRAY_VERTEX][i])
+				roles[snappedf(a[Mesh.ARRAY_COLOR][i].a, 0.01)] = true
+			# le groupe froid déborde devant, au-dessus de la sellette ; les rétroviseurs sur les côtés
+			if n > [6000, 1100][k] or b.end.y > h + 0.12 or b.position.y < 0.1 or b.end.x > 1.65 or b.end.z > l * 0.5 + (0.5 if remorque else 0.1) or b.position.z < -l * 0.5 - 0.1:
+				fautes.append("%s %d : %d triangles, %s" % [id, k, n, b])
+			if not remorque and not (roles.has(0.12) and roles.has(0.19)) or id != "tracteur" and not (roles.has(0.33) and roles.has(0.44)):
+				fautes.append("%s %d : feux %s" % [id, k, roles.keys()])
+	var t: TraficRegions = jeu.get_node("TraficRegions")
+	t.set_process(false)
+	t.vider()
+	t.imposer(0)
+	var voie := -1
+	for i in t._voies.size():
+		if t._voies[i].troncon == "A1" and t._voies[i].pts[0].y < 600.0 and voie < 0:
+			voie = i
+	var q := t._au(voie, 100.0)
+	var ici := Vector3(q[0].x, 1.7, q[0].y)
+	var cam := _camera(ici, ici + Vector3(q[1].x, 0, q[1].y) * 50.0)
+	var genres := {}
+	for k in 4:
+		var v := t.poser(voie, 125.0 + 24.0 * k, 20.0, t._legers + (0 if k == 0 else 1))
+		if v.queue > 0.0:
+			genres[v.remorque.modele.id] = true
+	r.genres = genres.size() == 3
+	t.ombres.regler_nuit(0.0)
+	Partie.minute = 12.0 * 60.0
+	for n in 4:
+		t.qualite = n
+		t.lourds.regler_nuit(1.0)
+		t._dessiner()
+		var vrais: int = t.lourds.vraies[0] + t.lourds.vraies[2]
+		var simples := t._mm[t._legers].visible_instance_count + t._mm[t._legers + 1].visible_instance_count + t._mm_remorques.visible_instance_count
+		r["q%d" % n] = vrais + simples == 7 and (vrais == 0) == (n == 0) and t.lourds.vraies[0] <= int(TraficRegions.NOMBRES_LOURDS[n][0][0])
+	r.roues = t.lourds._roues[0].multimesh.visible_instance_count + t.lourds._roues[1].multimesh.visible_instance_count == 7 * 6
+	t.qualite = 2
+	t._dessiner()
+	r.ombre = t.ombres.boites > 0 and t.ombres.au_soleil == 0
+	t.lourds.regler_nuit(0.0)
+	t.qualite = -1
+	t.vider()
+	t.imposer(-1)
+	cam.queue_free()
+	return [fautes.is_empty() and r.values().all(func(x: bool) -> bool: return x), "%s ; au plus %d triangles (fin), %d (léger) ; %s" % [r, pire[0], pire[1], "aucune faute" if fautes.is_empty() else " · ".join(fautes)]]

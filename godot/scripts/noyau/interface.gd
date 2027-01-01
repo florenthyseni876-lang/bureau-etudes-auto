@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## Interface commune (autochargée sous le nom « Interface ») : thème du jeu, notifications, pile de panneaux.
 ##
-##  · `Interface.notifier(texte, genre)` : message qui s'efface seul ; genre = "info", "bien", "attention".
+##  · `Interface.notifier(texte, genre)` : message qui s'efface seul ; genre = "info", "bien", "attention", "alerte".
 ##  · `Interface.ouvrir(panneau)` / `Interface.fermer()` : fenêtres génériques (voir panneau.gd) ; une seule à la fois au
 ##    premier plan, les autres restent dessous (pile). Pendant qu'un panneau est ouvert, la souris est libre et les
 ##    commandes du jeu ne réagissent plus (`Interface.bloque_le_jeu()`).
@@ -22,6 +22,8 @@ var theme_jeu: Theme
 var _racine: Control
 var _notifications: VBoxContainer
 var _devant: VBoxContainer         ## messages montrés par-dessus la fenêtre ouverte
+var _signe: Label
+var _signe_tw: Tween
 var _pile: Array[Control] = []
 var _en_pause := false          ## pause demandée par un panneau ouvert (Panneau.pause_jeu)
 var _pause_avant := false
@@ -74,48 +76,144 @@ func _notification(quoi: int) -> void:
 
 ## Retire les messages affichés (une consigne qui vient d'être suivie).
 func effacer_notifications() -> void:
+	_en_attente.clear()
 	for n in _notifications.get_children() + _devant.get_children():
+		n.get_parent().remove_child(n)
 		n.queue_free()
 
 
+const LETTRES_PAR_S := 15.0       ## un message reste le temps de le lire…
+const DUREE_MIN := 3.6             ## … au moins, en secondes
+const DUREE_MAX := 9.0             ## … au plus
+const SUITE_MAX := 14.0            ## … ou plus si d'autres se lisent avant lui : en tout, au plus
+const MESSAGES_MAX := 3            ## à l'écran en même temps ; deux devant une fenêtre, dont le titre reste lisible
+const RANGS := {"bien": 1, "attention": 2, "alerte": 3}      ## une information : 0
+const VU_MS := 1000                ## moins longtemps à l'écran : personne ne l'a vu
+const PATIENCE := 10.0             ## s : une information qui n'a pas trouvé de place d'ici là n'est plus dite
+
+var _en_attente: Array[Dictionary] = []      ## messages sans place : {texte, genre, cle, a}
+
+
+static func duree_message(texte: String) -> float:
+	return clampf(texte.length() / LETTRES_PAR_S, DUREE_MIN, DUREE_MAX)
+
+
 ## Réponse à un bouton : elle se montre devant la fenêtre ouverte (derrière, le bouton semblait ne rien faire).
-func notifier(texte: String, genre: String = "info") -> void:
+## `cle` : le message remplace celui de même clé (« 2 clients attendent », puis « 3 clients attendent »).
+## Un message important (« attention », « alerte ») n'est jamais chassé par les autres : il prend la place d'une information, ou attend la sienne.
+func notifier(texte: String, genre: String = "info", cle := "") -> void:
 	texte = accorder(texte)
 	if detournees is Array:
-		(detournees as Array).append([texte, genre])
+		(detournees as Array).append([texte, genre, cle])
 		return
 	for deja in _notifications.get_children() + _devant.get_children():      # la même phrase quatre fois de suite : la dernière suffit
-		if (deja.get_child(0) as Label).text == texte:
+		if (deja.get_child(0) as Label).text == texte or cle != "" and deja.get_meta("cle") == cle:
 			deja.get_parent().remove_child(deja)
 			deja.queue_free()
+	_en_attente = _en_attente.filter(func(m: Dictionary) -> bool: return m.texte != texte and (cle == "" or m.cle != cle))
+	_placer({"texte": texte, "genre": genre, "cle": cle, "a": Time.get_ticks_msec()})
+
+
+## Montre ce message s'il y a de la place, ou à la place du moins important ; sinon il attend.
+func _placer(m: Dictionary) -> void:
+	var colonne := _notifications if _pile.is_empty() else _devant
+	var rang := int(RANGS.get(m.genre, 0))
+	if colonne.get_child_count() >= (MESSAGES_MAX if colonne == _notifications else 2):
+		var ancien := _moins_important(colonne.get_children())
+		if _rang(ancien) > rang or _rang(ancien) == rang and rang >= 2:
+			_en_attente.append(m)
+			return
+		_chasser(ancien)
+	# on lit un message après l'autre : celui-ci commence quand ceux d'avant sont lus
+	var maintenant := Time.get_ticks_msec()
+	var avant := maintenant
+	for n: Control in colonne.get_children():
+		avant = maxi(avant, int(n.get_meta("lu_a")))
+	var duree := minf((avant - maintenant) / 1000.0 + duree_message(m.texte), SUITE_MAX)
 	var p := PanelContainer.new()
 	var sb := style_panneau(0.9 if _pile.is_empty() else 1.0)
-	sb.border_color = {"bien": Color(0.4, 0.85, 0.45), "attention": Color(0.95, 0.6, 0.2)}.get(genre, Color(0.5, 0.7, 0.95))
+	sb.border_color = {"bien": Color(0.4, 0.85, 0.45), "attention": Color(0.95, 0.6, 0.2), "alerte": Color(0.95, 0.35, 0.28)}.get(m.genre, Color(0.5, 0.7, 0.95))
 	sb.border_width_left = 4
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := Label.new()
-	l.text = texte
+	l.text = m.texte
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_size_override("font_size", 17)
 	p.add_child(l)
-	p.set_meta("genre", genre)
-	p.set_meta("a", Time.get_ticks_msec())
-	var colonne := _notifications if _pile.is_empty() else _devant
+	p.set_meta("genre", m.genre)
+	p.set_meta("cle", m.cle)
+	p.set_meta("a", maintenant)
+	p.set_meta("lu_a", maintenant + roundi(duree * 1000.0))
 	colonne.add_child(p)
-	while colonne.get_child_count() > (4 if colonne == _notifications else 2):          # devant une fenêtre : son titre reste lisible
-		var ancien := colonne.get_child(0)
-		for n in colonne.get_children().slice(0, -1):          # une nouvelle importante reste plus longtemps qu'une information
-			if n.get_meta("genre") == "info":
-				ancien = n
-				break
-		colonne.remove_child(ancien)
-		ancien.queue_free()
 	var tw := p.create_tween()
-	tw.tween_interval(3.6)
+	tw.tween_interval(duree)
 	tw.tween_property(p, "modulate:a", 0.0, 0.6)
-	tw.tween_callback(p.queue_free)
+	tw.tween_callback(func() -> void:
+		p.get_parent().remove_child(p)
+		p.queue_free()
+		_au_suivant.call_deferred())
+
+
+func _rang(message: Node) -> int:
+	return int(RANGS.get(message.get_meta("genre"), 0))
+
+
+## Le moins important, le plus ancien d'abord.
+func _moins_important(l: Array[Node]) -> Node:
+	var m := l[0]
+	for n in l:
+		if _rang(n) < _rang(m):
+			m = n
+	return m
+
+
+## Laisse sa place. Il reviendra dès qu'il y en aura une s'il est important, si `garder`, ou si personne n'a pu le voir : deux messages
+## arrivés ensemble, le second chassait le premier avant même la première image.
+func _chasser(n: Node, garder := false) -> void:
+	var depuis := int(n.get_meta("a"))
+	var pas_vu := Time.get_ticks_msec() - depuis < VU_MS
+	if garder or pas_vu or _rang(n) >= 2:
+		_en_attente.push_front({"texte": (n.get_child(0) as Label).text, "genre": n.get_meta("genre"), "cle": n.get_meta("cle"), "a": depuis if pas_vu else Time.get_ticks_msec()})
+	n.get_parent().remove_child(n)
+	n.queue_free()
+
+
+## Une place s'est libérée : le plus important de ceux qui attendent, le plus ancien d'abord.
+func _au_suivant() -> void:
+	_en_attente = _en_attente.filter(func(m: Dictionary) -> bool: return int(RANGS.get(m.genre, 0)) >= 2 or Time.get_ticks_msec() - int(m.a) < PATIENCE * 1000.0)
+	if _en_attente.is_empty():
+		return
+	var i := 0
+	for k in _en_attente.size():
+		if int(RANGS.get(_en_attente[k].genre, 0)) > int(RANGS.get(_en_attente[i].genre, 0)):
+			i = k
+	_placer(_en_attente.pop_at(i))
+
+
+## Petit signe en bas à gauche, qui ne prend la place d'aucun message (partie enregistrée).
+func signaler(texte: String) -> void:
+	if _signe == null:
+		_signe = Label.new()
+		_signe.name = "Signe"
+		_signe.add_theme_font_size_override("font_size", 14)
+		_signe.add_theme_color_override("font_color", Color(0.75, 0.9, 0.78))
+		_signe.add_theme_constant_override("outline_size", 4)
+		_signe.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+		_signe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_signe.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		_signe.offset_left = 16
+		_signe.offset_top = -64
+		_signe.offset_bottom = -42
+		_racine.add_child(_signe)
+	_signe.text = texte
+	_signe.modulate.a = 0.8
+	if _signe_tw:
+		_signe_tw.kill()
+	_signe_tw = _signe.create_tween()
+	_signe_tw.tween_interval(1.6)
+	_signe_tw.tween_property(_signe, "modulate:a", 0.0, 0.6)
 
 
 ## Laisse libres les `hauteur` premiers pixels de l'écran (rétroviseur de la poursuite…) ; 0 : place normale.
@@ -141,10 +239,10 @@ func ouvrir(p: Control) -> void:
 		_pile[-1].visible = false
 	_pile.append(p)
 	_racine.add_child(p)
-	for n in _notifications.get_children().slice(-2):          # message qui vient de partir : la fenêtre ne le cache pas
-		if Time.get_ticks_msec() - int(n.get_meta("a", 0)) < 700:
-			n.reparent(_devant)
-			((n as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat).bg_color.a = 1.0      # le titre de la fenêtre ne se lit pas à travers
+	# message qui vient de partir, ou important : la fenêtre ne le cache pas
+	for n in _notifications.get_children().filter(func(x: Node) -> bool: return _rang(x) >= 2 or Time.get_ticks_msec() - int(x.get_meta("a", 0)) < 700).slice(-2):
+		n.reparent(_devant)
+		((n as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat).bg_color.a = 1.0      # le titre de la fenêtre ne se lit pas à travers
 	_racine.move_child(_devant, -1)
 	_regler_pause()
 	if DisplayServer.get_name() != "headless":
@@ -169,6 +267,8 @@ func fermer(p: Control = null) -> void:
 	else:
 		for n in _devant.get_children():
 			n.reparent(_notifications)
+		while _notifications.get_child_count() > MESSAGES_MAX:
+			_chasser(_moins_important(_notifications.get_children()), true)
 		avaler_touches()
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = _souris_avant

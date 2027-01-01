@@ -122,7 +122,8 @@ func avancer() -> void:
 		match int(e[0]):
 			ENetConnection.EVENT_CONNECT:
 				var p := e[1] as ENetPacketPeer
-				p.set_timeout(32, 5000, COUPURE_MS)
+				# même patience au plus court et au plus long : avec 5 s au plus court, un ordinateur lent figé 6 s perdait la partie
+				p.set_timeout(32, COUPURE_MS, COUPURE_MS)
 				var n := _suivant
 				_suivant += 1
 				_pairs[n] = p

@@ -68,7 +68,7 @@ func _test_commande_invite() -> Array:
 	r.commandee = await _jusqua(func() -> bool: return a.stock.cmd.size() == 1)
 	var c: Dictionary = a.stock.cmd[0] if not a.stock.cmd.is_empty() else {}
 	r.employeur = c.get("payer") == "emp" and c.get("cout") == 0.0 and c.get("mode") == "next" and c.get("items") == {"batterie": 2} and Partie.argent == argent
-	r.annoncee = Interface.notifications_visibles().any(func(t: String) -> bool: return t.begins_with("Tom a commandé"))
+	r.annoncee = await _jusqua(func() -> bool: return Interface.notifications_visibles().any(func(t: String) -> bool: return t.begins_with("Tom a commandé")), 12.0)
 	r.vue = not (await _vu(b, func(x: Dictionary) -> bool: return x.cmd.size() == 1 and x.cmd[0].items == {"batterie": 2.0} and x.argent == 777.0)).is_empty()
 	# la même demande deux fois sur le fil, puis des paniers truqués
 	var brut := func(n: int, panier: String, fois := 1) -> void:
@@ -85,6 +85,7 @@ func _test_commande_invite() -> Array:
 	car.c.coin = true
 	car.embaucher("patron")
 	car.societe("garage1").compte = 5000.0
+	await b.dire("effacer_messages")          # les refus des sept paniers truqués, en trois secondes, feraient attendre celui-ci
 	await brut.call(590, "{\"batterie\": 1}")
 	r.compte = a.payeur("garage1") == "biz" and a.stock.cmd.size() == 2 and float(car.societe("garage1").compte) == 5000.0 and await dits.call("Le compte du garage paie")
 	car.embaucher("meca")

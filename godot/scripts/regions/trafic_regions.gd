@@ -54,8 +54,12 @@ var _camera := Vector2.ZERO
 var _regard := Vector2.DOWN      ## direction horizontale de la caméra
 ## Comme CorpsVille.NOMBRES, pour le trafic des régions (les voitures garées ont les leurs : GareesRegions).
 const NOMBRES := [[[0, 0.0], [0, 0.0], [0, 0.0]], [[0, 0.0], [1, 14.0], [6, 45.0]], [[1, 12.0], [3, 32.0], [16, 140.0]], [[2, 14.0], [5, 40.0], [24, 175.0]]]
+## Camions (tracteur et remorque comptent chacun pour un) : fins, puis légers jusqu'au bout de la vue. En Basse, les caisses simples.
+const NOMBRES_LOURDS := [[[0, 0.0], [0, 0.0], [0, 0.0]], [[0, 0.0], [0, 0.0], [12, 200.0]], [[2, 35.0], [0, 0.0], [24, 400.0]], [[4, 50.0], [0, 0.0], [32, 400.0]]]
+const TOILES := ["2b4f86", "8a2f2b", "c9ccc8", "3d6b4a", "b9862e", "5a5f66"]      ## bâches
 var qualite := -1                ## ≥ 0 : imposée (essais, captures) ; sinon celle des réglages
 var vrais: LotsVrais             ## vrais modèles des voitures proches, phares et halos
+var lourds: LotsVrais
 var ombres: OmbresVille
 var _roues: MultiMesh
 var _materiau: ShaderMaterial
@@ -66,6 +70,7 @@ var _legers := 0                ## _modeles : les voitures d'abord, puis les poi
 var _file_gauche := {}          ## voie d'autoroute de droite → sa voisine de gauche, et l'inverse
 var _file_droite := {}
 var _mm_remorques: MultiMesh
+var _nb_remorques := 0
 var _corps_remorques := {}      ## indice de la voiture → corps (créé au besoin)
 var _portes := {}               ## indice de voie → {o, dir, sortie (la voie quitte la ville), point}
 var _impose := -1
@@ -131,6 +136,7 @@ func _rendu() -> void:
 	mr.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_instance(_roues, mr, MAX * 8)
 	vrais = LotsVrais.new(self, _materiau, mr)
+	lourds = LotsVrais.new(self, _materiau, mr, true, true)
 	ombres = OmbresVille.new(self, MAX * 2)
 	_mm_remorques = MultiMesh.new()
 	_mm_remorques.transform_format = MultiMesh.TRANSFORM_3D
@@ -311,6 +317,7 @@ func _brancher_ville(c: Circulation) -> void:
 		_modeles.assign(c._flotte)
 		_ajouter_lourds()
 		_caisses()
+	c.corps.demander(CorpsLourds.IDS)
 
 
 ## Une voiture de la ville arrive à une porte : elle continue sur la nationale.
@@ -441,7 +448,7 @@ func poser(voie: int, s: float, v: float = -1.0, gab: int = -1) -> Dictionary:
 		var q := _au(voie, s)
 		c.merge({"on": true, "voie": voie, "s": s, "modele": g, "gab": gab if gab >= 0 else _modeles.find(g), "queue": float(g.get("queue", 0.0)), "change": _temps - 2.0, "L": g.L, "W": g.W, "allure": _rng.randf_range(0.82, 0.98),
 			"couleur": Color(Circulation.COULEURS_VOITURES[_rng.randi() % Circulation.COULEURS_VOITURES.size()]).srgb_to_linear(), "x": q[0].x, "z": q[0].y,
-			"ry": atan2(q[1].x, q[1].y), "cible": 0.0, "roule": 0.0, "bloque": 0.0, "immobile": 0.0, "force": 0.0, "attente": 0.0, "frein": false, "suite": -1, "engage": false, "obstacle": INF, "decal": 0.0, "courtoisie": 0.0, "corps": 0, "attend": false}, true)
+			"ry": atan2(q[1].x, q[1].y), "cible": 0.0, "roule": 0.0, "bloque": 0.0, "immobile": 0.0, "force": 0.0, "attente": 0.0, "frein": false, "suite": -1, "engage": false, "obstacle": INF, "decal": 0.0, "courtoisie": 0.0, "corps": 0, "attend": false, "lourd": g.body == "camion", "simple": false}, true)
 		# déjà en train de ralentir si elle apparaît près d'un giratoire ou d'un carrefour
 		c.v = v if v >= 0.0 else minf(float(_voies[voie].limite) / 3.6 * c.allure * 0.9, sqrt(25.0 + 2.0 * FREIN * maxf(0.0, _longueur(voie) - s - 12.0)))
 		if g.body == "camion":
@@ -452,6 +459,11 @@ func poser(voie: int, s: float, v: float = -1.0, gab: int = -1) -> Dictionary:
 		if c.queue > 0.0:
 			var att := (q[0] as Vector2) - (q[1] as Vector2) * PoidsLourds.ATTELAGE
 			c.essieu = att - (q[1] as Vector2) * PoidsLourds.EMPATTEMENT
+			# le genre de remorque change d'un camion à l'autre, sans toucher au hasard du trafic
+			_nb_remorques += 1
+			var genre: String = CorpsLourds.REMORQUES[_nb_remorques % 3]
+			var teinte: String = {"remorque_frigo": "e4e6e6", "remorque_citerne": "b9bcc0"}.get(genre, TOILES[_nb_remorques % TOILES.size()])
+			c.remorque = {"lourd": true, "modele": {"id": genre}, "couleur": Color(teinte).srgb_to_linear(), "L": PoidsLourds.L_REMORQUE, "W": c.W, "y": Y_ROUTE, "corps": 0, "attend": false, "simple": false}
 			_poser_remorque(c)
 		var corps := _corps[c.i]
 		(corps.get_child(0) as CollisionShape3D).position = Vector3(0, float(g.H) * 0.5, 0)
@@ -517,6 +529,7 @@ func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_materiau.set_shader_parameter("nuit", clampf((Partie.nuit - 0.3) / 0.5, 0.0, 1.0))
 	vrais.regler_nuit(Partie.nuit)
+	lourds.regler_nuit(Partie.nuit)
 	ombres.regler_nuit(Partie.nuit)
 	etape(minf(delta, 0.05))
 	cout_ms = lerpf(cout_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
@@ -904,20 +917,20 @@ func _dessiner_proches() -> Array:
 	var proches := []
 	var vues := []
 	var simples := []
+	var gros := []
 	for c in voitures:
 		if not c.on:
 			continue
 		c.y = Y_ROUTE
 		var p := Vector3(c.x, 0.8, c.z)
 		var d := p.distance_to(oeil)
-		if c.modele.body == "camion":
-			simples.append(c)
-			c.sans_soleil = true
-			vues.append([d, c])
+		if c.lourd:
+			_trier_lourd(c, d, q, gros, vues, champ)
 			if c.queue > 0.0:
-				vues.append([Vector3(c.rx, 0.8, c.rz).distance_to(oeil), {"x": c.rx, "y": Y_ROUTE, "z": c.rz, "ry": c.rry, "L": PoidsLourds.L_REMORQUE, "W": c.W, "sans_soleil": true}])
+				var m: Dictionary = c.remorque
+				m.merge({"x": c.rx, "z": c.rz, "ry": c.rry, "frein": c.frein, "roule": c.roule}, true)
+				_trier_lourd(m, Vector3(m.x, 0.8, m.z).distance_to(oeil), q, gros, vues, champ)
 			continue
-		c.sans_soleil = false
 		if not GareesRegions.dans(champ, p):
 			c.attend = false      # hors de vue : pas dessinée, elle peut changer de corps sans qu'on le voie
 			continue
@@ -931,7 +944,27 @@ func _dessiner_proches() -> Array:
 	vues.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	ombres.ecrire(vues if q > 0 else [], q, Partie.nuit)
 	simples.append_array(vrais.ecrire(proches, limites))
+	for m: Dictionary in lourds.ecrire(gros, NOMBRES_LOURDS[q]):
+		m.simple = true
+	for c in voitures:
+		if c.on and c.lourd and c.simple:
+			simples.append(c)
 	return simples
+
+
+## Un tracteur, un porteur ou une remorque : vrai modèle, caisse simple, ou rien s'il est hors du champ.
+func _trier_lourd(m: Dictionary, d: float, q: int, gros: Array, vues: Array, champ: Array[Plane]) -> void:
+	m.simple = false      # à dessiner en caisse simple
+	if not GareesRegions.dans(champ, Vector3(m.x, 2.0, m.z), 7.0):
+		m.attend = false
+		return
+	vues.append([d, m])
+	var dv := LotsVrais.retenue(m, d, NOMBRES_LOURDS[q])
+	if dv < 0.0:
+		m.corps = 0
+		m.simple = true
+	else:
+		gros.append([dv, m])
 
 
 func _dessiner() -> void:
@@ -954,7 +987,9 @@ func _dessiner() -> void:
 				_roues.set_instance_transform(r, Transform3D(b * Basis(Vector3.RIGHT, fmod(c.roule, TAU)) * Basis().scaled(Vector3(rr * 0.7, rr, rr)),
 					o + b * Vector3(sx * (float(c.W) * 0.5 - 0.13), rr, sz * float(c.modele.WB) * 0.5)))
 				r += 1
-		if c.queue > 0.0:
+	for c in voitures:
+		if c.on and c.queue > 0.0 and c.remorque.simple:
+			var rr: float = c.modele.rayon_roue
 			var br := Basis(Vector3.UP, c.rry)
 			_mm_remorques.set_instance_transform(nr, Transform3D(br, Vector3(c.rx, Y_ROUTE, c.rz)))
 			_mm_remorques.set_instance_custom_data(nr, Color(0.72, 0.72, 0.7, 1.0 if c.frein else 0.0))

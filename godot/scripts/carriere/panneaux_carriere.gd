@@ -239,6 +239,8 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 				Interface.effacer_notifications()
 				Interface.notifier("Bon retour au Garage du Coin." if retour else "Vous voilà apprenti au Garage du Coin. Un client ne devrait pas tarder.", "bien"), true, true]], ORANGE)
 		return
+	if c.emp == "apprenti" and int(c.stats.jobs) == 0 and car.jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.etat == "accueil"):
+		return                       # la toute première cliente attend : son devis, rien d'autre
 	var texte := "Vous travaillez ici : %s." % car.employeur().nom
 	var boutons := []
 	if c.emp == "apprenti":

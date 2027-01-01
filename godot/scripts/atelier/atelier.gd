@@ -49,6 +49,7 @@ var solde_caisse: Callable
 var alimenter: Callable               ## Callable(zone, montant) → bool : verse de l'argent du joueur au compte de ce garage (lot carrière)
 ## Lignes ajoutées en bas de la fiche à l'écran par d'autres domaines (carrière : objectif) : Callable() → String.
 var textes_fiche: Array[Callable] = []
+var fiche_entiere := false        ## premières voitures : toutes les étapes, demandées par le joueur
 ## Cartes ajoutées au comptoir d'un garage par d'autres domaines (carrière : embauche, poste…) : Callable(panneau, conteneur, zone).
 var cartes_comptoir: Array[Callable] = []
 var essai: EssaiRoute                 ## essai sur route (lot 4c)
@@ -529,7 +530,7 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	_scene[ordre.id].conducteur = conducteur
 	conducteur.demarrer(v, chemin.slice(1), cap)
 	conducteur.termine.connect(_client_descend.bind(ordre), CONNECT_ONE_SHOT)
-	Interface.notifier("%s arrive %s avec sa %s : %s" % [ordre.client, StockAtelier.au(g.nom), nom_voiture(ordre), demande_dite(ordre)], "info")
+	Interface.notifier("%s arrive %s : %s" % [ordre.client, StockAtelier.au(g.nom), demande_dite(ordre)], "info", cle_client(ordre.client))      # la voiture se voit, et son nom est au comptoir
 	return ordre
 
 
@@ -934,7 +935,6 @@ func accepter(o: Dictionary = {}) -> void:
 	confier(o)
 	jeu.bruitages.jouer("fait")
 	Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
-	Interface.notifier("%s vous confie sa %s : %s" % [o.client, nom_voiture(o), demande_dite(o)], "info")
 
 
 ## Le client a donné ses clés : gestes, portières, et il va attendre dans la cour.
@@ -1201,6 +1201,8 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 	elif total > 0.0:
 		mouvement(total, "Voiture rendue : %s" % nom_voiture(o), compte)
 	stats.rendues = int(stats.rendues) + 1
+	if qui != "g":                      # travaux déjà faits une fois : l'aide ne les accompagne plus (EtapeSuivante.nouveau)
+		(stats.get_or_add("faits", {}) as Dictionary).merge(o.done)
 	if o.get("symp") is Dictionary:
 		stats.pannes = int(stats.get("pannes", 0)) + 1
 	stats.note = int(stats.note) + int(ev.note)
@@ -1329,7 +1331,9 @@ func avancer() -> void:
 func _process(delta: float) -> void:
 	avancer()
 	if Input.is_action_just_pressed("fiche") and (jeu.mode == "pieton" or jeu.hud.interieur) and not get_tree().paused and Interface.touches_libres() and not Interface.bloque_le_jeu():
-		if jeu.mode == "pieton":
+		if jeu.mode == "pieton" and PanneauxAtelier.fiche_debutant(self):      # la fiche courte des premières voitures : on la voit entière, puis courte
+			fiche_entiere = not fiche_entiere
+		elif jeu.mode == "pieton":
 			Reglages.modifier("fiche_repliee", not Reglages.fiche_repliee)
 		else:                          # en vue intérieure : l'aide complète, même en roulant
 			jeu.hud.aide_entiere = not jeu.hud.aide_entiere
@@ -1379,10 +1383,10 @@ func _minute() -> void:
 		if att > ReglesAtelier.PATIENCE:
 			file.erase(w)
 			reputation = clampf(ReglesAtelier.r2(reputation - 1.0), 0.0, 100.0)
-			Interface.notifier(ReglesAtelier.accord(w.client, "%s est reparti(e) : trop d'attente à l'accueil.") % w.client, "attention")
+			_annoncer(ReglesAtelier.accord(w.client, "%s est reparti(e) : trop d'attente à l'accueil.") % w.client, "attention", cle_client(w.client))
 		elif att > ReglesAtelier.PATIENCE * 0.66 and not w.get("warn", false):
 			w["warn"] = true
-			Interface.notifier("%s s'impatiente à l'accueil : libérez un pont rapidement." % w.client, "attention")
+			_annoncer("%s s'impatiente à l'accueil : libérez un pont rapidement." % w.client, "attention", cle_client(w.client))
 	if Partie.minute >= ReglesAtelier.FERMETURE and not file.is_empty() and not _file_nuit:
 		_file_nuit = true
 		Interface.notifier("Fermeture : %s demain à l'ouverture." % ("les clients en attente laissent leurs clés, ils reviendront" if file.size() > 1 else "le client en attente laisse ses clés, il reviendra"), "info")
@@ -1411,7 +1415,7 @@ func _minute() -> void:
 			var noms: Array = Catalogues.donnees("travaux").get("noms_clients", ["Dupuis"])
 			var w := {"client": "%s %s" % [ReglesAtelier.CIVILITES[_rng.randi() % 5], noms[_rng.randi() % noms.size()]], "ot": t_ouvert(), "zone": zone}
 			file.append(w)
-			Interface.notifier("%s attend à l'accueil (%d en attente)." % [w.client, file.size()], "info")
+			_dire_la_file(w.client)
 		return
 	if _voiture_prete({}, zone):
 		faire_venir_client(false, {}, zone)
@@ -1419,6 +1423,26 @@ func _minute() -> void:
 		_en_chemin = zone
 
 
+## Un client de plus attend : dit quand la file s'allonge, puis au plus toutes les deux heures. La fiche et le comptoir la montrent toujours.
+func _dire_la_file(client: String) -> void:
+	var t := t_abs()
+	if file.size() == 1 or file.size() > int(_file_dite[0]) or t - float(_file_dite[1]) >= 120.0 or t < float(_file_dite[1]):
+		_file_dite = [file.size(), t]
+		_annoncer("%s attend à l'accueil." % client if file.size() == 1 else "%d clients attendent à l'accueil." % file.size(), "info", "file")
+
+
+## Les messages d'un même client se remplacent : il s'impatiente, puis arrive ou s'en va. Celui qui attendait sa place n'est plus dit.
+static func cle_client(client: String) -> String:
+	return "c%x" % client.hash()
+
+
+## Message qui concerne tout le garage : à deux, l'autre joueur le reçoit aussi (AtelierADeux).
+func _annoncer(texte: String, genre: String, cle := "") -> void:
+	Interface.notifier(texte, genre, cle)
+	Partie.emettre("atelier:annonce", {"texte": texte, "genre": genre, "cle": cle})
+
+
+var _file_dite := [0, -1e9]      ## [clients dans la file, heure] la dernière fois qu'elle a été dite
 var _file_nuit := false          ## les clients de la file ont laissé leurs clés pour la nuit : dit une fois par soir (js/41 fileNuit)
 var _en_chemin := ""             ## garage dont le prochain client attend que sa voiture soit calculée
 
@@ -2156,7 +2180,7 @@ func ecrire() -> Dictionary:
 		if not par_famille.is_empty():
 			gestes[o.id] = par_famille
 	return {"v": 2, "ordres": Sauvegarde.copie(ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not sur_route(o))),
-		"file": Sauvegarde.copie(file), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": Sauvegarde.copie(hist),
+		"file": Sauvegarde.copie(file), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(true), "hist": Sauvegarde.copie(hist),
 		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "valise_vue": valise_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(), "occ": occasion.ecrire(),
 		"scene": scene, "gestes": gestes, "mains_ami": mains_ami.ecrire().objets if mains_ami else []}
 
@@ -2208,9 +2232,16 @@ func lire(d: Dictionary) -> void:
 	file = (d.get("file", []) as Array).duplicate(true)
 	prochain = (d.get("prochain", {}) as Dictionary).duplicate()
 	stats = {"rendues": 0, "note": 0, "gain": 0.0}
-	stats.merge(d.get("stats", {}), true)
+	stats.merge((d.get("stats", {}) as Dictionary).duplicate(true), true)
 	hist = (d.get("hist", []) as Array).duplicate(true)
 	xp = (d.get("xp", {}) as Dictionary).duplicate()
+	if not stats.has("faits"):          # partie d'avant : ce qui a déjà rapporté de l'expérience n'est plus nouveau
+		stats.faits = {}
+		for p: Dictionary in Catalogues.pieces():
+			if float(xp.get(p.comp, 0.0)) > 0.0:
+				stats.faits[p.id] = 1
+		if int(stats.rendues) >= EtapeSuivante.PREMIERS:
+			stats.aide_dite = true
 	reputation = float(d.get("rep", 0.0))
 	vidange_vue = bool(d.get("vidange_vue", false))
 	valise_vue = bool(d.get("valise_vue", false))

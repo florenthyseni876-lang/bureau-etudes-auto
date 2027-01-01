@@ -8,7 +8,7 @@ extends RefCounted
 ## Ajouter un message = une ligne dans TYPES : `de` = "hote", "invite" ou "deux" ; `champs` = nom → règle :
 ##   ["d", taille] dictionnaire (taille de son texte JSON) · ["l", nombre] liste · ["n", min, max] nombre fini · ["i", min, max] entier · ["t", longueur] texte sans caractère de contrôle · ["b"] oui / non
 
-const VERSION := 13                 ## à monter dès que les messages ou les règles à deux changent
+const VERSION := 14                 ## à monter dès que les messages ou les règles à deux changent
 const TAILLE_MAX := 64 * 1024
 const MONDE := 6000.0               ## m : bornes des positions (Regions.MONDE et ses abords)
 
@@ -34,6 +34,7 @@ const TYPES := {
 	"associe": {"de": "invite", "champs": {"n": ["i", 1, 1 << 40], "zone": ["t", 24], "k": ["t", 4], "x": ["n", 0.0, 1e8], "pour": ["t", 1], "prop": ["i", 0, 1 << 40]}},
 	"dodo": {"de": "deux", "champs": {"oui": ["b"]}},          # veut dormir, ou n'attend plus
 	"nuit": {"de": "hote", "champs": {}},                      # les deux dorment : la nuit passe
+	"siege": {"de": "hote", "champs": {"nom": ["t", 40]}},     # marque installée sur le terrain industriel ("" : aucune), son usine se voit chez l'invité
 	"mot": {"de": "deux", "champs": {"txt": ["t", 80]}},
 	# atelier (AtelierADeux) : l'invité demande (n = numéro de la demande), l'hôte décide et montre le résultat
 	"capacites": {"de": "invite", "champs": {"xp": ["d", 1000], "outils": ["d", 500]}},
@@ -42,7 +43,7 @@ const TYPES := {
 	"lacher": {"de": "invite", "champs": {}},
 	"action": {"de": "invite", "champs": {"n": ["i", 1, 1 << 40], "f": ["t", 16], "o": ["t", 24], "a": ["t", 4000]}},      # `a` : un panier (JSON) pour « commander »
 	"reponse": {"de": "hote", "champs": {"n": ["i", 0, 1 << 40], "f": ["t", 80], "r": ["t", 300]}},
-	"note": {"de": "hote", "champs": {"txt": ["t", 400], "genre": ["t", 12]}},
+	"note": {"de": "hote", "champs": {"txt": ["t", 400], "genre": ["t", 12]}, "facultatif": {"cle": ["t", 12]}},
 	"heure": {"de": "hote", "champs": {"j": ["i", 0, 1000000], "mn": ["n", 0.0, 1440.0]}},
 	"garage": {"de": "hote", "champs": {"rep": ["n", 0.0, 100.0], "zone": ["t", 24], "emploi": ["d", 2000],
 		"mains": ["l", 40], "outils": ["d", 500], "xp": ["d", 1000], "stock": ["d", 8000],

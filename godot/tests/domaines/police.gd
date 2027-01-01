@@ -17,6 +17,7 @@ func tests() -> Array:
 		["Accrochage et piéton : témoin, appel, choc contre la police", _test_chocs],
 		["Dossier du conducteur : sauvegarde", _test_dossier],
 		["Contrôle : sommation, arrêt, policier, dialogue, amende, départ", _test_controle],
+		["Journée au volant, écran plein de messages du garage : contrôle de police puis panne de sa voiture ; chaque alerte paraît dans la demi-seconde, trois messages au plus, rien d'important perdu", _test_alertes_du_jour],
 		["La voiture d'un client touche une patrouille ou une voiture de la ville : le joueur n'y est pour rien", _test_choc_client],
 		["Une voiture de la ville fonce sur le joueur : il n'est pas fautif ; il en percute une à l'arrêt : il l'est", _test_choc_faute],
 		["Pendant une affaire aussi : un contact au pas, devant le garage, n'est pas un refus de s'arrêter", _test_manoeuvre_affaire],
@@ -344,6 +345,70 @@ func _piloter_a(kmh: float, duree: float, fin: Callable) -> float:
 
 func _phase(p: Police, nom: String) -> Callable:
 	return func() -> bool: return p.affaire != null and p.affaire.phase == nom
+
+
+func _test_alertes_du_jour() -> Array:
+	var p := _police()
+	var a := jeu.atelier
+	var ma := MaVoiture.de(jeu)
+	var r := {}
+	var garde := JSON.stringify(ma.etat())
+	Interface.fermer_tout()
+	Interface.effacer_notifications()
+	var vus := {}                       # message → image où il paraît
+	var stats := [0, 0]                 # image courante, plus grand nombre de messages à la fois
+	var regarder := func() -> void:
+		stats[0] += 1
+		var l := Interface.notifications_visibles()
+		stats[1] = maxi(stats[1], l.size())
+		for x: String in l:
+			if not vus.has(x):
+				vus[x] = stats[0]
+	get_tree().process_frame.connect(regarder)
+	# le garage parle sans arrêt : arrivées, file, et trois clients qui s'impatientent au même moment
+	var bruit := func(k: int) -> void:
+		for i in 3:
+			a._annoncer("Client %d.%d s'impatiente à l'accueil : libérez un pont rapidement." % [k, i], "attention")
+			Interface.notifier("Mme Rey arrive au Garage du Coin : Vidange %d.%d." % [k, i], "info")
+			Interface.notifier("Livraison reçue (Garage du Coin) : %d.%d filtre à huile." % [k, i], "bien")
+	_derriere(p, 70.0)
+	bruit.call(1)
+	await _images(2)
+	r.plein = Interface.notifications_visibles().size() == 3
+	var debut := [0]
+	Partie.evenement.connect(func(nom: String, _d: Dictionary) -> void:
+		if nom == "ma_voiture:panne":
+			debut[0] = stats[0])
+	await _piloter_a(70.0, 6.0, func() -> bool: return p.affaire != null)
+	r.controle = p.affaire != null
+	var police_a: int = stats[0]
+	await _piloter_a(70.0, 0.5, func() -> bool: return false)
+	var de_police := vus.keys().filter(func(x: String) -> bool: return x.begins_with("Police :"))
+	var d1: float = (int(vus[de_police[0]]) - police_a) / 60.0 if not de_police.is_empty() else 99.0
+	r.police_vite = d1 <= 0.5
+	# il s'arrête, l'affaire est close ; plus loin dans la journée, la batterie le lâche, l'écran de nouveau plein
+	jeu.voiture.commande_externe = {}
+	p.reinitialiser()
+	Interface.fermer_tout()
+	Partie.minute += 120.0
+	bruit.call(2)
+	await _images(2)
+	r.plein_encore = Interface.notifications_visibles().size() == 3
+	ma.regler({"batt": 1.5})
+	ma.verifier()
+	await _images(30)
+	var de_panne := vus.keys().filter(func(x: String) -> bool: return x.begins_with("Panne :"))
+	var d2: float = (int(vus[de_panne[0]]) - int(debut[0])) / 60.0 if not de_panne.is_empty() else 99.0
+	r.panne_vite = d2 <= 0.5
+	r.trois_au_plus = stats[1] == 3
+	for i in 60 * 120:                  # tout ce qui est important finit par être lu
+		if Interface._en_attente.is_empty() and Interface.notifications_visibles().is_empty():
+			break
+		await _images(1)
+	r.rien_perdu = range(1, 3).all(func(k: int) -> bool: return range(3).all(func(i: int) -> bool: return vus.keys().any(func(x: String) -> bool: return x.begins_with("Client %d.%d " % [k, i]))))
+	get_tree().process_frame.disconnect(regarder)
+	ma.regler(JSON.parse_string(garde))
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; police en %.2f s, panne en %.2f s" % [r, d1, d2]]
 
 
 func _test_controle() -> Array:

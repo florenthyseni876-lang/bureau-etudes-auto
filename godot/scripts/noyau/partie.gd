@@ -73,7 +73,7 @@ func gagner(montant: float, raison: String = "") -> void:
 
 func depenser(montant: float) -> bool:
 	if invite:
-		Interface.notifier("Vous êtes chez l'autre joueur : gardez votre argent, vos achats se font dans votre propre partie.", "attention")
+		Interface.notifier("Chez l'autre joueur, votre argent et vos achats restent dans votre partie.", "attention")
 		return false
 	if montant > argent:
 		return false

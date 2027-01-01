@@ -265,18 +265,20 @@ func nettoyer_flaque(i: int) -> String:
 
 # ═══════════ Demandes de clients ═══════════
 
+const DIT_APRES := 5              ## voitures rendues avant d'en parler : à la première paie, c'était trop tôt (le panneau marche déjà)
+
 ## Annonces débloquées (js/43 unlocked) : une première paie, ou une clé dynamométrique / une valise à soi.
 func debloque() -> bool:
 	if n.unlocked:
+		if not n.hinted and int(carriere.c.stats.jobs) >= DIT_APRES:
+			n.hinted = true
+			Interface.notifier("Réparer chez soi, non déclaré et payé en liquide (« au noir ») ? Déposez une petite annonce au panneau devant Pièces Auto Express. C'est interdit : gare aux voisins.", "info")
 		return true
 	var ok := int(carriere.c.stats.paid) >= 1
 	if _a() and (_a().inventaire.a_outil("cle_dyn") or _a().inventaire.a_outil("valise")):
 		ok = true
 	if ok:
 		n.unlocked = true
-		if not n.hinted:
-			n.hinted = true
-			Interface.notifier("Réparer chez soi, non déclaré et payé en liquide (« au noir ») ? Déposez une petite annonce au panneau devant Pièces Auto Express. C'est interdit : gare aux voisins.", "info")
 	return bool(n.unlocked)
 
 
@@ -499,7 +501,7 @@ func rendue(job: Dictionary) -> void:
 		if cot > 0.0:
 			Partie.argent -= cot
 			Partie.argent_change.emit(Partie.argent)
-			Interface.notifier("Cotisations auto-entrepreneur (22 %%) : −%s" % Partie.euros(cot), "info")
+			Interface.notifier("Cotisations auto-entrepreneur (22 %%) : −%s" % Partie.euros(cot), "attention")
 	var note := int(job.get("note", 3))
 	n.bouche = clampf(float(n.bouche) + (1.0 if note >= 4 else (0.3 if note == 3 else -1.0)), 0.0, 10.0)
 	if note <= 2:

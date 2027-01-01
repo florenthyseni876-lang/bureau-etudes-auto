@@ -14,6 +14,8 @@ extends RefCounted
 ## processeur, et l'ami qui joue avec nous doit savoir tout de suite que l'on s'en va.
 const EN_PREMIER := "quitter_en_premier"
 
+const SONS_MAX := 1000      ## ms
+
 static var en_cours := false
 
 
@@ -28,7 +30,24 @@ static func quitter(arbre: SceneTree, code := 0) -> void:
 	for i in 2:
 		await arbre.process_frame
 	vider_les_taches()
+	await _rendre_les_sons(arbre)
 	arbre.quit(code)
+
+
+## Un son arrêté n'est rendu que par le fil audio, à son prochain tour ; quitter avant laissait ses lectures en mémoire (projet minimal :
+## 6 fermetures sur 100). On compte ses tours plutôt qu'un temps fixe : ce fil gelé 0,3 s,
+## rien n'est perdu.
+## SONS_MAX au plus (carte son muette ou débranchée).
+static func _rendre_les_sons(arbre: SceneTree) -> void:
+	var limite := Time.get_ticks_msec() + SONS_MAX
+	var avant := AudioServer.get_time_since_last_mix()
+	var tours := 0
+	while tours < 2 and Time.get_ticks_msec() < limite:
+		await arbre.process_frame
+		var depuis := AudioServer.get_time_since_last_mix()
+		if depuis < avant:
+			tours += 1
+		avant = depuis
 
 
 ## Attend que toutes les tâches de fond déjà demandées aient commencé (file d'attente : premier arrivé, premier servi) ; une

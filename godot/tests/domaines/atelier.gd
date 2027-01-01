@@ -387,6 +387,8 @@ func _test_valise_et_fiche() -> Array:
 	entretien.etat = "travail"
 	jeu.pieton.global_position = a.voiture_de(entretien).global_position + Vector3(1.8, 0.0, 0.0)
 	await _images(15)
+	a.stats.rendues = 9            # la fiche courte des premières voitures a son essai (decouverte)
+	await _images(2)
 	var entiere := PanneauxAtelier.fiche(a)
 	await _appuyer("fiche")
 	await _images(3)

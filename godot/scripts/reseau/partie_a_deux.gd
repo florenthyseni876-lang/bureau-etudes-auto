@@ -59,6 +59,7 @@ var _codes_faux := 0
 var _reprise_codes := 0.0
 var _version_dite := 0.0            ## pas deux fois le même avertissement de version en 30 s
 var _voiture_dite := []
+var _siege_dit := "?"            ## hôte : marque annoncée à l'invité ("?" : rien encore)
 var _mot_dit := -10.0
 var _mot_recu := -10.0
 
@@ -333,6 +334,7 @@ func _reunir(nom_ami: String) -> void:
 	_credit = MESSAGES_PAR_S
 	_illisibles = 0
 	_voiture_dite = []
+	_siege_dit = "?"
 	_t_envoi = 0.0
 	Partie.a_deux = true
 	get_tree().paused = false           # le menu n'arrête plus que nos commandes
@@ -360,6 +362,7 @@ func _separer() -> void:
 	atelier = null
 	sommeil.finir()
 	associes.finir()
+	_siege_hote("")
 	Partie.a_deux = false
 	if is_instance_valid(presence):
 		presence.partir()
@@ -381,10 +384,22 @@ func _message(m: Dictionary) -> void:
 			sommeil.message(m)
 		"voiture":
 			presence.choisir_voiture(m.id, m.couleur, m.tuning)
+		"siege":
+			_siege_hote(str(m.nom).strip_edges())
 		"mot":
 			if _t - _mot_recu > REPOS_MOT * 0.5 and str(m.txt).strip_edges() != "":
 				_mot_recu = _t
 				Interface.notifier("%s : %s" % [ami, m.txt], "bien")
+
+
+## Invité : usine de l'hôte sur le terrain industriel ("" : aucune) ; en rentrant, la nôtre revient.
+func _siege_hote(nom: String) -> void:
+	var car := jeu.get_meta("carriere") as Carriere if jeu.has_meta("carriere") else null
+	if car == null:
+		return
+	car.immo.marque_hote = nom
+	if jeu.is_inside_tree():
+		car.immo.maj_monde()
 
 
 ## Message court à l'autre joueur (js/56 sendChat) ; faux s'il est vide, trop rapproché ou si l'on joue seul.
@@ -437,6 +452,11 @@ func _dire_ou_je_suis() -> void:
 	if dite != _voiture_dite:
 		_voiture_dite = dite
 		envoyer("voiture", {"id": dite[0], "couleur": dite[1], "tuning": dite[2]})
+	var car := jeu.get_meta("carriere") as Carriere if jeu.has_meta("carriere") else null
+	var siege := str(car.marque.G.co).left(40) if car and car.siege("") else ""
+	if _hote and siege != _siege_dit:
+		_siege_dit = siege
+		envoyer("siege", {"nom": siege})
 	var p := v.physique
 	var pos := v.global_position if vo else jeu.pieton.global_position
 	envoyer("pos", {"t": int(_t * 1000.0), "vo": vo, "oc": oc,
