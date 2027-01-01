@@ -288,6 +288,8 @@ func _suivre(t: String, but: Dictionary) -> bool:
 	var a := jeu.atelier
 	var z := a.zone_travail() if a.zone_travail() != "" else "garage1"
 	var comptoir := _point("atelier:%s:comptoir" % z)
+	if comptoir == null:                       # les autres garages : l'accueil du lieu
+		comptoir = _point("monde:porte:" + z)
 	var etape := jeu.get_node("EtapeSuivante") as EtapeSuivante
 	var pas := etape.phrase.to_lower()
 	var monter := t.begins_with("Montez la voiture") or pas.begins_with("montez la voiture") or pas.contains("marquage jaune")
@@ -298,10 +300,11 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			var v := jeu.voiture_conduite
 			var ch: Array[Vector3] = []
 			var n := 0                     # le pont que l'anneau montre : l'équipe peut occuper l'autre
-			for i in jeu.garage.ponts.size():
-				if etape.repere.is_finite() and jeu.garage.ponts[i].global_position.distance_to(etape.repere) < jeu.garage.ponts[n].global_position.distance_to(etape.repere):
+			var g: Garage = Garage.par_zone.get(z, jeu.garage)
+			for i in g.ponts.size():
+				if etape.repere.is_finite() and g.ponts[i].global_position.distance_to(etape.repere) < g.ponts[n].global_position.distance_to(etape.repere):
 					n = i
-			ch.assign(jeu.garage.chemin_vers_pont(n))
+			ch.assign(g.chemin_vers_pont(n))
 			await _lire("au volant")
 			await _conduire(v, ch)
 		await _lire("au volant")
@@ -468,6 +471,10 @@ func _suivre(t: String, but: Dictionary) -> bool:
 					if _trouver(debut):
 						await _presser(debut)
 						break
+			elif "valise" in etape.phrase and _trouver("Valise de diagnostic"):
+				await _presser("Valise de diagnostic")
+				await _images(20)
+				await _lire("valise de diagnostic")
 			elif "inspecter" in etape.phrase or "contrôler" in etape.phrase:
 				await _inspecter(etape)
 			Interface.fermer_tout()

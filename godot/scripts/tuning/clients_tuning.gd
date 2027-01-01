@@ -274,7 +274,7 @@ func accepter(o: Dictionary) -> bool:
 	for s: Dictionary in o.steps:
 		if s.has("piece"):
 			var id := Catalogues.TUNE + str(s.piece)
-			if jeu.atelier.stock.qte(o.zone, id) + jeu.atelier.stock.en_commande(o.zone, id) < 1:
+			if _pieces_prevues(o.zone, id) < _pieces_voulues(o.zone, str(s.piece)):
 				besoin[id] = 1
 	if not besoin.is_empty():
 		var r := _commander(o.zone, besoin, "next")
@@ -288,6 +288,37 @@ func _commander(zone: String, items: Dictionary, mode: String) -> Dictionary:
 		func(m: float, motif: String) -> void: Societe.op(s, -m, motif, "ch"))
 
 
+## Dans ce lieu : pièces en stock ou en route.
+func _pieces_prevues(zone: String, id: String) -> int:
+	return jeu.atelier.stock.qte(zone, id) + jeu.atelier.stock.en_commande(zone, id)
+
+
+## … et pièces que les commandes acceptées doivent encore monter : deux clients qui veulent la même en demandent deux (le web n'en commandait
+## qu'une, et le deuxième attendait un jour de plus).
+func _pieces_voulues(zone: String, piece: String) -> int:
+	var n := 0
+	for o: Dictionary in de_zone(zone):
+		if o.status == "wip":
+			for i in range(int(o.step), (o.steps as Array).size()):
+				if str(o.steps[i].get("piece", "")) == piece:
+					n += 1
+	return n
+
+
+## Cette voiture attend une pièce déjà en route : quand elle arrive (minute absolue), sinon -1 (il y a quelque chose à faire, ou rien en route).
+func livraison(o: Dictionary) -> int:
+	if Partie.invite or o.get("status", "") != "wip" or finie(o) or not (o.steps[int(o.step)] as Dictionary).has("piece"):
+		return -1
+	var id := Catalogues.TUNE + str(o.steps[int(o.step)].piece)
+	if jeu.atelier.stock.qte(o.zone, id) > 0:
+		return -1
+	var due := -1
+	for cm: Dictionary in jeu.atelier.stock.cmd:
+		if cm.lieu == o.zone and int(cm.items.get(id, 0)) > 0 and (due < 0 or int(cm.due) < due):
+			due = int(cm.due)
+	return due
+
+
 ## La pièce d'une étape sort du stock de l'atelier ; sinon elle est commandée et le client attend (js/58 takePiece).
 func _prendre_piece(o: Dictionary, piece: String) -> String:
 	var id := Catalogues.TUNE + piece
@@ -297,7 +328,7 @@ func _prendre_piece(o: Dictionary, piece: String) -> String:
 		if payeur(o.zone) == "biz":
 			o.spent = float(o.spent) + ReglesTuning.rond(ReglesTuning.prix_piece(o.mdl, piece) * 0.72)
 		return ""
-	if stock.en_commande(o.zone, id) > 0:
+	if stock.en_commande(o.zone, id) >= _pieces_voulues(o.zone, piece):
 		return "Pièce « %s » déjà commandée : en attente de livraison. %s patiente." % [nom, o.client]
 	var r := _commander(o.zone, {id: 1}, "express" if payeur(o.zone) == "biz" else "next")
 	return "Pièce « %s » absente du stock : commandée, livraison %s. %s patiente." % [nom, StockAtelier.texte_echeance(int(r.ord.due), jeu.atelier.t_abs()), o.client] if r.ok else str(r.why)
@@ -451,7 +482,8 @@ func texte_fiche() -> String:
 	if l.is_empty():
 		return ""
 	return "[b]Commandes de tuning[/b]\n" + "\n".join(l.map(func(o: Dictionary) -> String:
-		return "%s · %s%s : %s" % [o.client, o.nom, jeu.atelier.etiquette(o), "à accepter (sa voiture est dans la cour)" if o.status == "new" else ("à rendre" if finie(o) else "étape %d/%d" % [int(o.step) + 1, (o.steps as Array).size()])]))
+		return "%s · %s%s : %s" % [o.client, o.nom, jeu.atelier.etiquette(o), "à accepter (sa voiture est dans la cour)" if o.status == "new" else ("à rendre" if finie(o) else "étape %d/%d%s" % [int(o.step) + 1, (o.steps as Array).size(),
+			", pièce livrée %s" % StockAtelier.texte_echeance(livraison(o), jeu.atelier.t_abs()) if livraison(o) >= 0 else ""])]))
 
 
 # ═══════════ Voitures des clients ═══════════

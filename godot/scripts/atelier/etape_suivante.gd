@@ -11,6 +11,7 @@ extends Node3D
 
 const PREMIERS := 4                ## premières voitures : aidées quoi qu'il arrive ; ensuite, la première fois de chaque travail (`nouveau`)
 const PANNES := 2                  ## premières pannes à chercher : l'aide revient, même après les premiers travaux
+const PREPARATIONS := 2            ## premières voitures à préparer (tuning) : un métier nouveau, même pour qui a déjà rendu cent voitures
 const AU_GARAGE := 45.0            ## m : plus loin du comptoir, l'aide se tait
 
 var jeu: Jeu
@@ -51,7 +52,7 @@ func active() -> bool:
 			return true
 		2:
 			return false
-	return int(jeu.atelier.stats.rendues) < PREMIERS or _premiere_panne() or jeu.atelier.ordres.any(func(o: Dictionary) -> bool:
+	return int(jeu.atelier.stats.rendues) < PREMIERS or _premiere_panne() or _premiere_preparation() or jeu.atelier.ordres.any(func(o: Dictionary) -> bool:
 		return o.get("etat", "") == "travail" and _a_moi(o) and nouveau(jeu.atelier, o))
 
 
@@ -84,6 +85,11 @@ func _evenement(nom: String, d: Dictionary) -> void:
 func _premiere_panne() -> bool:
 	return int(jeu.atelier.stats.get("pannes", 0)) < PANNES and jeu.atelier.ordres.any(func(o: Dictionary) -> bool:
 		return o.get("symp") is Dictionary and o.get("etat", "") == "travail" and not o.has("noir") and not o.has("staff") and _a_moi(o))
+
+
+## Les premières commandes de tuning, devant la voiture à préparer.
+func _premiere_preparation() -> bool:
+	return outils._travail.has("commande") and int(Tuning.de(jeu).etat.stats.done) < PREPARATIONS
 
 
 func _process(delta: float) -> void:
@@ -165,7 +171,8 @@ func _chercher() -> void:
 	suivie = ""
 	if jeu.mode != "pieton" or outils.voiture == null or not is_instance_valid(outils.voiture):
 		return
-	if not outils.manquants().is_empty() and outils.chariot.visible:
+	var pas_livree := Tuning.de(jeu).clients.livraison(outils._travail.commande) >= 0 if outils._travail.has("commande") else false
+	if not pas_livree and not outils.manquants().is_empty() and outils.chariot.visible:
 		cible = _nomme("outils:servante")
 		phrase = "prenez les outils au chariot rouge, juste à côté de la voiture."
 	elif outils._travail.has("commande"):
@@ -209,12 +216,9 @@ func _preparer(o: Dictionary) -> void:
 		phrase = "la voiture est prête : %s à son poste, puis « Rendre la voiture »." % Reglages.nom_touche("interagir")
 		return
 	_tuning(o)
-	if cible:
+	if cible or phrase != "":
 		return
-	var points := jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom.begins_with("%s%s:" % [GestesTuning.PREFIXE, o.id]) and i.est_visible())
-	if not points.is_empty():
-		phrase = (points[0] as Interactif).pourquoi_pas()
-	elif v.global_position.distance_to(jeu.pieton.global_position) > 5.0:
+	if v.global_position.distance_to(jeu.pieton.global_position) > 5.0:
 		repere = v.global_position + Vector3(0, 1.0, 0)
 		phrase = "rejoignez la %s à son poste de travail." % o.nom
 
@@ -558,6 +562,9 @@ func _tuning(o: Dictionary) -> void:
 		if it.nom.begins_with("%s%s:" % [GestesTuning.PREFIXE, o.id]) and it.est_visible() and it.pourquoi_pas() == "":
 			_montrer(it)
 			return
+	var points := jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom.begins_with("%s%s:" % [GestesTuning.PREFIXE, o.id]) and i.est_visible())
+	if not points.is_empty():
+		phrase = (points[0] as Interactif).pourquoi_pas()      # pièce pas encore livrée, voiture en mouvement
 
 
 func _atelier(o: Dictionary) -> void:
