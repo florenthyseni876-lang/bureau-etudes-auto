@@ -4,7 +4,7 @@ extends RefCounted
 ## ou citerne. Dessin inventé, sans marque. Deux finesses : fine (≤ 6 000 triangles) et légère (≤ 1 100). Couleurs et rôles de
 ## CarrosseriesVille ; construits dans un fil par CorpsVille, dessinés par LotsVrais. Les roues sont à part (roue()).
 
-const IDS := ["porteur", "tracteur", "remorque_bache", "remorque_frigo", "remorque_citerne"]
+const IDS := ["porteur", "tracteur", "remorque_bache", "remorque_frigo", "remorque_citerne", "remorque_plateau"]      ## plateau : porte-conteneur, garé au port
 const REMORQUES := ["remorque_bache", "remorque_frigo", "remorque_citerne"]
 const R_ROUE := 0.5
 const PEINTURE := Color(1, 1, 1, 1)
@@ -23,6 +23,7 @@ const COIN := 0.3
 const YP := 1.85
 const FUITE := 0.15
 
+static var _legers := {}
 static var _roue: ArrayMesh
 static var _roue_legere: ArrayMesh
 
@@ -61,6 +62,15 @@ static func boites_ombre(id: String) -> Array:
 			return [AABB(Vector3(-1.15, 0.5, 0.95), Vector3(2.3, 2.9, 1.95)), AABB(Vector3(-1.0, 0.35, -2.9), Vector3(2.0, 0.65, 3.8))]
 	var a := PoidsLourds.L_REMORQUE * 0.5
 	return [AABB(Vector3(-1.2, 0.95, -a + 0.06), Vector3(2.4, 2.9, a * 2.0 - 0.12))]
+
+
+## Corps léger d'un camion garé (GareesRegions), fait une fois : 1 à 3 ms, pendant la construction du lieu.
+static func maillage_leger(id: String) -> ArrayMesh:
+	if not _legers.has(id):
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, construire(id, false))
+		_legers[id] = m
+	return _legers[id]
 
 
 static func construire(id: String, fin: bool) -> Array:
@@ -422,6 +432,8 @@ static func _remorque(g: GeoVoiture, id: String, fin: bool) -> void:
 			_citerne(g, a, fin)
 		"remorque_frigo":
 			_frigo(g, a, fin)
+		"remorque_plateau":
+			_plateau(g, a, fin)
 		_:
 			_caisse_bachee(g, -a, a, 1.12, 4.0, PEINTURE, fin)
 
@@ -457,6 +469,16 @@ static func _frigo(g: GeoVoiture, a: float, fin: bool) -> void:
 		for k in 9:      # contour réfléchissant
 			var z := lerpf(-a + 0.5, a - 0.5, k / 8.0)
 			_paire(g, GeoVoiture.bxg(0.004, 0.05, 0.5, Vector3(w + 0.013, bas + 0.06, z)).colorer(Color(0.75, 0.7, 0.55, 0.0)))
+
+
+## Porte-conteneur : deux longerons, traverses et verrous d'angle ; le conteneur est posé dessus par le lieu.
+static func _plateau(g: GeoVoiture, a: float, fin: bool) -> void:
+	for k in (7 if fin else 3):
+		g.ajouter(GeoVoiture.bxg(2.4, 0.1, 0.14, Vector3(0, 1.08, lerpf(-a + 0.1, a - 0.1, k / (6.0 if fin else 2.0)))).colorer(CHASSIS))
+	_paire(g, GeoVoiture.bxg(0.06, 0.12, a * 2.0, Vector3(1.2, 1.08, 0)).colorer(CHASSIS))
+	if fin:
+		for z: float in [-a + 0.12, a - 0.12]:
+			_paire(g, GeoVoiture.bxg(0.2, 0.06, 0.2, Vector3(1.12, 1.15, z)).colorer(ALU))
 
 
 ## Cuve à section ovale, fonds bombés, cerclages, passerelle et trous d'homme.
