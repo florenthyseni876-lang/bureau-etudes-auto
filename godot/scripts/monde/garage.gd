@@ -163,6 +163,8 @@ func _construire() -> void:
 		return
 	for gi: Node in find_children("*", "GeometryInstance3D", true, false):
 		if (gi as GeometryInstance3D).visibility_range_end == DISTANCE_INTERIEUR:
+			(gi as GeometryInstance3D).visibility_range_end_margin = 6.0
+			(gi as GeometryInstance3D).visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			# un petit objet (outil, boîte) garde l'ombre de contact du SSAO, pas une ombre portée
 			if (gi as GeometryInstance3D).get_aabb().size.length() > 0.7:
 				_ombres_interieur.append(gi)

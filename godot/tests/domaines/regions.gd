@@ -17,6 +17,7 @@ func tests() -> Array:
 		["Cour de la longère et place de l'église : accès libre, rien de solide sur une rue ni contre un bâtiment", _test_places_valcombe],
 		["Sortie sud, Quai du Mistral et pelouses des Pins : rien de solide sur une rue, contre un bâtiment ou devant un accès", _test_bords_habites],
 		["Quartier qui arrive : rien de montré avant d'être regroupé", _test_arrivee],
+		["Quartier qui arrive : bâti dans la brume, avant qu'on le voie", _test_surgissement],
 		["Matières des régions éveillées d'avance, hors de vue", _test_eveil],
 		["Voies dégagées sur toutes les routes des régions", _test_voies],
 		["Port-Neuf : quai, conteneurs, lieux, mer infranchissable", _test_port],
@@ -547,6 +548,16 @@ func _test_arrivee() -> Array:
 		construit = construit and (c.is_visible_in_tree() or not c.construit or not c.progressif)      # celles de la ville sont masquées, au loin
 	cam.queue_free()
 	return [construit and calmes >= 20 and pire <= fin + 60, "Les Pins en %d images : %d maillages montrés au plus pendant l'arrivée, %d une fois finie ; garage et concessions montrés : %s" % [images, pire, fin, construit]]
+
+
+## À 130 km/h, un quartier (283 images mesurées, 400 au pire) est bâti avant de sortir de la brume : il ne surgit pas d'un coup.
+func _test_surgissement() -> Array:
+	await _nouveau_jeu()
+	_regions()
+	jeu.ciel.regler_brume(1.0)
+	var bati := Regions.CHARGE - 400.0 / 60.0 * 130.0 / 3.6
+	var brume: float = jeu.ciel.brume_a(bati)
+	return [brume > 0.93, "bâti à %.0f m au plus tard : la brume en cache %.0f %%" % [bati, brume * 100.0]]
 
 
 ## Une matière qui n'apparaît qu'en région fige l'image à sa première pièce : chacune doit être éveillée d'avance (EveilMatieres).
