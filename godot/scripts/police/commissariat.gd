@@ -22,7 +22,7 @@ func _ready() -> void:
 	var x1 := CENTRE.x + LARGEUR * 0.5
 	var z0 := CENTRE.y - PROFONDEUR * 0.5
 	var z1 := CENTRE.y + PROFONDEUR * 0.5
-	_boite(st, "3b3e42", x0 - 1, x1 + 1, 0, 0.06, 5.0, z0)
+	_boite(st, "3b3e42", x0 - 1, x1 + 1, 0, 0.06, 4.2, z0)          # jusqu'à l'accotement de la nationale
 	for p: Vector2 in PLACES:
 		_boite(st, "e8e6dc", p.x - 4.1, p.x - 3.95, 0.06, 0.075, 8, 15.6)
 		_boite(st, "e8e6dc", p.x + 3.95, p.x + 4.1, 0.06, 0.075, 8, 15.6)

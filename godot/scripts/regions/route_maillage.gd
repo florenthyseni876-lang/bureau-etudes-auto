@@ -172,16 +172,27 @@ func _poutre(st: SurfaceTool, a: Vector2, b: Vector2, y0: float, y1: float, larg
 		return
 	var c := (a + b) * 0.5
 	var xf := Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3(c.x, (y0 + y1) * 0.5, c.y))
-	# sommets écrits directement (des milliers de poteaux : un maillage intermédiaire par poutre coûtait trop cher)
+	_pave(st, xf.origin, xf.basis.x * larg * 0.5, xf.basis.y * (y1 - y0) * 0.5, xf.basis.z * l * 0.5, col)
+
+
+## Boîte penchée dans sa longueur : de la hauteur ya au-dessus de a à yb au-dessus de b.
+func _poutre_penchee(st: SurfaceTool, a: Vector2, b: Vector2, ya: float, yb: float, haut: float, larg: float, col: Color) -> void:
+	var p := Vector3(a.x, ya, a.y)
+	var q := Vector3(b.x, yb, b.y)
+	var z := (q - p).normalized()
+	var x := Vector3.UP.cross(z).normalized()
+	_pave(st, (p + q) * 0.5, x * larg * 0.5, z.cross(x) * haut * 0.5, (q - p) * 0.5, col)
+
+
+## Six faces d'un pavé de demi-axes x, y, z. Sommets écrits directement (des milliers de poteaux : un maillage intermédiaire par poutre
+## coûtait trop cher).
+func _pave(st: SurfaceTool, centre: Vector3, x: Vector3, y: Vector3, z: Vector3, col: Color) -> void:
 	st.set_color(col)
-	var x := xf.basis.x * larg * 0.5
-	var y := xf.basis.y * (y1 - y0) * 0.5
-	var z := xf.basis.z * l * 0.5
 	for f: Array in [[x, y, z], [-x, z, y], [y, z, x], [-y, x, z], [z, x, y], [-z, y, x]]:
 		var n: Vector3 = f[0]
 		var u: Vector3 = f[1]
 		var v: Vector3 = f[2]
-		var m := xf.origin + n
+		var m := centre + n
 		st.set_normal(n.normalized())
 		for p: Vector3 in [m - u - v, m + u + v, m + u - v, m - u - v, m - u + v, m + u + v]:
 			st.add_vertex(p)
@@ -223,19 +234,51 @@ func _collision(a: Vector2, b: Vector2, h: float, larg: float) -> void:
 
 
 ## Glissière métallique (js/45rt : rail) au décalage o : lisse, poteaux tous les 4 m, collider.
-func glissiere(ch: Chemin, o: float, s0: float, s1: float) -> void:
-	var st := ch.stations(8.0, s0, s1)
+## `debut`, `fin` : bouts libres, abaissés jusqu'au sol (une lisse coupée net flottait au bord de la route).
+func glissiere(ch: Chemin, o: float, s0: float, s1: float, debut: bool = false, fin: bool = false) -> void:
 	var gris := Color(0.72, 0.74, 0.76)
+	var pente := minf(6.0, (s1 - s0) * 0.3)
+	var a0 := s0 + (pente if debut else 0.0)
+	var a1 := s1 - (pente if fin else 0.0)
+	if debut:
+		_poutre_penchee(st_metal, ch.pos(s0, o), ch.pos(a0, o), 0.05, 0.7, 0.3, 0.08, gris)
+		_collision(ch.pos(s0, o), ch.pos(a0, o), 1.0, 0.3)
+	if fin:
+		_poutre_penchee(st_metal, ch.pos(a1, o), ch.pos(s1, o), 0.7, 0.05, 0.3, 0.08, gris)
+		_collision(ch.pos(a1, o), ch.pos(s1, o), 1.0, 0.3)
+	var st := ch.stations(8.0, a0, a1)
 	for i in st.size() - 1:
 		var a := ch.pos(st[i], o)
 		var b := ch.pos(st[i + 1], o)
 		_poutre(st_metal, a, b, 0.55, 0.85, 0.08, gris)
 		_collision(a, b, 1.0, 0.3)
-	var s := s0
-	while s < s1:
+	var s := a0
+	while s < a1:
 		var p := ch.pos(s, o + (0.1 if o > 0.0 else -0.1))
 		_poutre(st_metal, p - Vector2(0.06, 0), p + Vector2(0.06, 0), 0.0, 0.8, 0.1, Color(0.5, 0.52, 0.55))
 		s += 4.0
+
+
+## Bout de muret en biseau, de a (pleine hauteur) à b (au sol).
+func _museau(a: Vector2, b: Vector2, h: float, larg: float, col: Color) -> void:
+	var t := (b - a).normalized().orthogonal() * larg * 0.5
+	var a0 := Vector3(a.x - t.x, 0.0, a.y - t.y)
+	var a1 := Vector3(a.x + t.x, 0.0, a.y + t.y)
+	var haut := Vector3(0, h, 0)
+	var b0 := Vector3(b.x - t.x * 0.4, 0.05, b.y - t.y * 0.4)
+	var b1 := Vector3(b.x + t.x * 0.4, 0.05, b.y + t.y * 0.4)
+	var centre := Vector3((a.x + b.x) * 0.5, 0.1, (a.y + b.y) * 0.5)
+	st_beton.set_color(col)
+	for tri: Array in [[a0 + haut, a1 + haut, b1], [a0 + haut, b1, b0], [a0, a0 + haut, b0], [a1, a1 + haut, b1]]:
+		var n := ((tri[1] - tri[0]) as Vector3).cross(tri[2] - tri[0]).normalized()
+		var ordre: Array = tri
+		if n.dot((tri[0] + tri[1] + tri[2]) / 3.0 - centre) < 0.0:
+			n = -n
+			ordre = [tri[0], tri[2], tri[1]]
+		st_beton.set_normal(n)
+		for p: Vector3 in [ordre[0], ordre[2], ordre[1]]:          # sens horaire vu de dehors
+			st_beton.add_vertex(p)
+	_collision(a, b, h * 0.6, larg)
 
 
 ## Muret de béton (js/45rt : wall) centré sur o.
@@ -291,9 +334,25 @@ func _autoroute(e: Dictionary, ch: Chemin, s0: float, s1: float) -> void:
 	ruban(ch, lignes, s0, s1)
 	for sd: float in [1.0, -1.0]:
 		pointilles(ch, sd * 6.1, 0.15, 3.0, 9.0, s0, s1)
-	muret(ch, 0.0, 0.85, 0.55, s0, s1)
+	var debut := _est_debut(e, s0)
+	var fin := _est_fin(e, s1)
+	var beton := Color(0.5, 0.49, 0.46)
+	muret(ch, 0.0, 0.85, 0.55, s0 + (4.0 if debut else 0.0), s1 - (4.0 if fin else 0.0))
+	if debut:
+		_museau(ch.pos(s0 + 4.0, 0.0), ch.pos(s0 + 0.5, 0.0), 0.85, 0.55, beton)
+	if fin:
+		_museau(ch.pos(s1 - 4.0, 0.0), ch.pos(s1 - 0.5, 0.0), 0.85, 0.55, beton)
 	for sd: float in [1.0, -1.0]:
 		_glissiere_cote(e, ch, sd, 12.7, s0, s1)
+
+
+## Le tronçon est construit par tranches : celle-ci touche-t-elle le premier, ou le dernier, de ses bouts ?
+func _est_debut(e: Dictionary, s0: float) -> bool:
+	return s0 <= maxf(float(e.coupe_a), float(e.surface_a)) + 0.5
+
+
+func _est_fin(e: Dictionary, s1: float) -> bool:
+	return s1 >= float(e.longueur) - float(e.coupe_b) - 0.5
 
 
 ## Glissière d'un côté, avec ses trouées (e.trous_glissieres[côté] = [Vector2(s0, s1)…]).
@@ -309,10 +368,10 @@ func _glissiere_cote(e: Dictionary, ch: Chemin, sd: float, o: float, s0: float, 
 		if t.y <= s0 or t.x >= s1:
 			continue
 		if t.x > a + 1.0:
-			glissiere(ch, sd * o, a, t.x)
+			glissiere(ch, sd * o, a, t.x, a > s0 or _est_debut(e, s0), true)
 		a = maxf(a, t.y)
 	if s1 > a + 1.0:
-		glissiere(ch, sd * o, a, s1)
+		glissiere(ch, sd * o, a, s1, a > s0 or _est_debut(e, s0), _est_fin(e, s1))
 
 
 func _deux_sens(e: Dictionary, ch: Chemin, s0: float, s1: float, w: float, accot: float) -> void:
@@ -511,6 +570,6 @@ func giratoire_ilot(h: Dictionary) -> void:
 		if nrm.y < 0.0:
 			nrm = -nrm
 		for p: Vector3 in [A, C, B] if (C - A).cross(B - A).dot(nrm) < 0.0 else [A, B, C]:
-			st_route.set_color(Color(0.36, 0.5, 0.25, 0.0))
+			st_route.set_color(HERBE)
 			st_route.set_normal(nrm)
 			st_route.add_vertex(p)
