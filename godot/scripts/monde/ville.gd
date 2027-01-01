@@ -225,6 +225,8 @@ func _entrees_garages() -> void:
 	var portail := Rect2((t.entree as Vector2).x, float(t.z) - DEMI_PORTAIL, chaussee - (t.entree as Vector2).x, DEMI_PORTAIL * 2.0)
 	bateaux.append(portail)
 	dalles.append(portail)
+	bateaux.append_array(CoeursIlot.SORTIES)
+	dalles.append_array(CoeursIlot.SORTIES)
 
 
 ## Rue devant la porte d'une zone (à moins de 8 m du trottoir) : {axe, horizontal} ou {}.

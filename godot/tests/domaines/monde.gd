@@ -32,6 +32,7 @@ const REFERENCE_WEB := [
 
 func tests() -> Array:
 	return [
+		["Objets fondus en un maillage : mêmes places dans la scène et hors d'elle (aperçu de voiture)", _test_fusion_hors_scene],
 		["Zones et garages de la version web", _test_zones],
 		["Rues dégagées (aucune voie bloquée)", _test_voies_degagees],
 		["Garages : ponts, établi, étagère, comptoir, portes", _test_garages],
@@ -43,7 +44,8 @@ func tests() -> Array:
 		["Réglages inchangés : le moteur ne recompile rien", _test_filtre_ombres],
 		["Nuit : tous les garages, le commissariat et la circulation des régions la suivent", _test_nuit_partout],
 		["Ville : les mêmes immeubles à chaque partie", _test_meme_ville],
-		["Cœurs d'îlot : à l'écart des bâtiments, des trottoirs, des entrées et des portes ; peu d'appels ; réduits en qualité Basse", _test_coeurs],
+		["Arrêts de bus : place pour se ranger et repartir, loin des carrefours, des garages et des portes ; trottoir dégagé, plan et attente", _test_arrets_bus],
+		["Cœurs d'îlot et résidence du studio : à l'écart des bâtiments, des trottoirs, des entrées et des portes ; peu d'appels ; réduits en qualité Basse", _test_coeurs],
 		["Murs : garages, immeubles, concessions et cour vieillis, façade d'accueil propre, rien en qualité Basse", _test_murs],
 		["Verdure : trois appels en tout, basse, hors des sols, des portes et des trajets, sans image longue", _test_verdure],
 		["Ciel : des nuages à toute heure, qui n'entrent ni dans la lumière ni dans les reflets", _test_nuages],
@@ -328,6 +330,71 @@ func _test_meme_ville() -> Array:
 
 
 ## Rien de solide ailleurs que derrière les façades : chaque collision est loin des trottoirs, des entrées de garage et des portes.
+func _test_arrets_bus() -> Array:
+	var v := jeu.ville
+	var erreurs: Array[String] = []
+	var gares: Array[Vector2] = []
+	for g: Garage in v.garages.values():
+		for p in g.places_clients:
+			gares.append(Vector2(p.x, p.z))
+	for i in 12:
+		var g := jeu.get_node_or_null("Garee%d" % i) as Node3D
+		if g:
+			gares.append(Vector2(g.global_position.x, g.global_position.z))
+	var par_ligne := {}
+	for a in ArretsBus.ARRETS:
+		var nom: String = a.nom
+		par_ligne[a.ligne] = int(par_ligne.get(a.ligne, 0)) + 1
+		var sens: Vector2 = a.sens
+		# l'avant du bus sur la file de stationnement, à droite de son sens de marche
+		var axe := ArretsBus.point(a, 0.0, 0.0)
+		var pos: float = axe.y if absf(sens.x) > 0.5 else axe.x
+		if not (Monde.RZ if absf(sens.x) > 0.5 else Monde.RX).any(func(r: float) -> bool: return absf(r - pos) < 0.01):
+			erreurs.append("%s : pas sur la file de stationnement" % nom)
+		for d in int(ArretsBus.LONG_BUS) + 1:
+			var p := ArretsBus.point(a, d, Ville.STATIONNEMENT)
+			for r: float in (Monde.RX if absf(sens.x) > 0.5 else Monde.RZ):
+				if absf((p.x if absf(sens.x) > 0.5 else p.y) - r) < 25.0:
+					erreurs.append("%s : carrefour à moins de 25 m" % nom)
+			for b in v.bateaux + v.seuils:
+				if b.grow(0.5).has_point(ArretsBus.point(a, d, 8.5)):
+					erreurs.append("%s : entrée de garage ou portail" % nom)
+			for q in Monde.zones():
+				if (q.porte as Vector2).distance_to(ArretsBus.point(a, d, 10.0)) < 3.0:
+					erreurs.append("%s : devant la porte de %s" % [nom, q.id])
+		var debut := ArretsBus.point(a, -ArretsBus.DEVANT, 4.0)
+		var file := Rect2(debut, Vector2.ZERO).expand(ArretsBus.point(a, ArretsBus.LONG_BUS + ArretsBus.DERRIERE, 7.0))
+		for g in gares:
+			if file.grow(1.0).has_point(g):
+				erreurs.append("%s : voiture garée en %s" % [nom, g])
+		# le trottoir : rien d'autre que l'arrêt
+		var e := ArretsBus.emprise(a)
+		for b in v.emprises:
+			if b.intersects(e):
+				erreurs.append("%s : contre un bâtiment" % nom)
+		for l in v.mobilier.lampadaires:
+			if l.y < 7.0 and e.grow(0.2).has_point(Vector2(l.x, l.z)):
+				erreurs.append("%s : lampadaire" % nom)
+		var attente := 0
+		for p in v.mobilier.places:
+			if e.grow(0.6).has_point(Vector2(p.pos.x, p.pos.z)):
+				if p.genre == "abribus":
+					attente += 1
+				else:
+					erreurs.append("%s : %s sur l'arrêt" % [nom, p.genre])
+		if attente < 4:
+			erreurs.append("%s : %d places pour attendre" % [nom, attente])
+	# chaque ligne tourne toujours à gauche
+	for ligne: int in par_ligne:
+		var l := ArretsBus.ARRETS.filter(func(a: Dictionary) -> bool: return a.ligne == ligne)
+		for i in l.size():
+			var s0: Vector2 = l[i].sens
+			var s1: Vector2 = l[(i + 1) % l.size()].sens
+			if s0 != s1 and s1 == Vector2(-s0.y, s0.x):
+				erreurs.append("ligne %d : virage à droite après %s" % [ligne + 1, l[i].nom])
+	return [erreurs.is_empty() and ArretsBus.ARRETS.size() >= 8, "%d arrêts, par ligne %s%s" % [ArretsBus.ARRETS.size(), par_ligne, "" if erreurs.is_empty() else " ; " + "; ".join(erreurs.slice(0, 10))]]
+
+
 func _test_coeurs() -> Array:
 	var faux: Array[String] = []
 	var v := jeu.ville
@@ -361,6 +428,19 @@ func _test_coeurs() -> Array:
 	dessins = dessins.filter(func(n: Node) -> bool: return not str(n.get_path()).contains("/Garees"))          # comptées avec celles des régions
 	if dessins.size() > CoeursIlot.ILOTS.size() * 4:
 		faux.append("%d maillages" % dessins.size())
+	# le joueur entre toujours en voiture dans sa cour, derrière le studio, par l'avenue
+	var forme := BoxShape3D.new()
+	forme.size = Vector3(2.1, 1.0, 2.1)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = forme
+	q.collision_mask = Outils3D.COUCHE_MURS
+	var trajet: Array[Vector2] = [Vector2(-4.0, 30.0), Vector2(-29.5, 30.0), Vector2(-31.0, 44.0)]
+	for i in 2:
+		for d in int(trajet[i].distance_to(trajet[i + 1])):
+			var p := trajet[i].move_toward(trajet[i + 1], d)
+			q.transform = Transform3D(Basis(), Vector3(p.x, 0.9, p.y))
+			if not jeu.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+				faux.append("cour du joueur bloquée en %s" % p)
 	v.coeurs.regler_qualite(0)
 	for i in v.coeurs._par_ilot:
 		if i.decor and (i.decor.racine as Node3D).visible:
@@ -976,3 +1056,21 @@ func _test_places_des_garages() -> Array:
 		Garage.par_zone.erase(g.zone_id)
 		g.free()
 	return [mal.is_empty() and n >= 20, "%d places, %d garages%s" % [n, Monde.zones_du_type("garage").size(), "" if mal.is_empty() else " ; " + " | ".join(mal)]]
+
+
+func _test_fusion_hors_scene() -> Array:
+	var boites: Array[AABB] = []
+	for dedans: bool in [true, false]:
+		var racine := Node3D.new()
+		racine.position = Vector3(50, 3, -20)
+		if dedans:
+			add_child(racine)
+		var pivot := Node3D.new()
+		pivot.position = Vector3(4, 1, 0)
+		pivot.rotation.y = PI * 0.5
+		racine.add_child(pivot)
+		Outils3D.boite(pivot, Vector3(1, 1, 3), Vector3(0, 0, 2), Outils3D.materiau(Color.RED))
+		Outils3D.fusionner(racine)
+		boites.append((racine.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.get_aabb())
+		racine.free()
+	return [boites[0].is_equal_approx(boites[1]) and absf(boites[1].get_center().x - 6.0) < 0.01, str(boites)]

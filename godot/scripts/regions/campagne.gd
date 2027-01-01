@@ -55,6 +55,7 @@ static func _boite_hameau(reseau: Reseau, h: Dictionary) -> Rect2:
 ## Terrains où la campagne ne s'installe pas : aire, péage, concession, hameaux, remblais des ponts, abords des lieux « route ».
 static func _calculer_reserves(reseau: Reseau) -> void:
 	_reserves.assign(EquipementsAutoroute.RESERVES)
+	_reserves.append(BordsHabites.SUD)
 	for h in HAMEAUX:
 		_reserves.append(_boite_hameau(reseau, h))
 	for id: String in PONTS:
