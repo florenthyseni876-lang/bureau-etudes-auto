@@ -23,6 +23,8 @@ const COIN := 0.3
 const YP := 1.85
 const FUITE := 0.15
 
+const BASSE := 2.52              ## m : toit de la cabine du porteur, qui a aussi sa propre face
+
 static var _legers := {}
 static var _roue: ArrayMesh
 static var _roue_legere: ArrayMesh
@@ -57,7 +59,7 @@ static func halos(id: String) -> Array:
 static func boites_ombre(id: String) -> Array:
 	match id:
 		"porteur":
-			return [AABB(Vector3(-1.15, 0.5, 2.35), Vector3(2.3, 2.3, 1.85)), AABB(Vector3(-1.2, 0.75, -4.2), Vector3(2.4, 2.75, 6.3))]
+			return [AABB(Vector3(-1.15, 0.5, 2.35), Vector3(2.3, 1.95, 1.85)), AABB(Vector3(-1.2, 0.75, -4.2), Vector3(2.4, 2.75, 6.3))]
 		"tracteur":
 			return [AABB(Vector3(-1.15, 0.5, 0.95), Vector3(2.3, 2.9, 1.95)), AABB(Vector3(-1.0, 0.35, -2.9), Vector3(2.0, 0.65, 3.8))]
 	var a := PoidsLourds.L_REMORQUE * 0.5
@@ -77,8 +79,8 @@ static func construire(id: String, fin: bool) -> Array:
 	var g := GeoVoiture.new()
 	match id:
 		"porteur":
-			_cabine(g, 4.3, 2.0, 2.78, fin)
-			_deflecteur(g, 4.3, 2.0, 2.78, 3.42, fin)
+			_cabine(g, 4.3, 2.0, BASSE, fin)
+			_deflecteur(g, 4.3, 2.0, BASSE, 3.42, fin)
 			_chassis(g, -4.2, 2.6, fin)
 			_flancs_chassis(g, -1.7, 1.7, fin)
 			_garde_boue(g, -2.6, fin)
@@ -175,8 +177,8 @@ static func _cabine(g: GeoVoiture, zf: float, l: float, h: float, fin: bool) -> 
 	g.ajouter(GeoVoiture.bxg(LARGE * 1.93, h - seuil - 0.05, 0.06, Vector3(0, (h + seuil) * 0.5, zd + 0.02)).colorer(PEINTURE))
 	g.ajouter(GeoVoiture.bxg(LARGE * 1.9, 0.12, l - 0.2, Vector3(0, seuil - 0.02, zf - l * 0.5 - 0.05)).colorer(NOIR))
 	# pare-brise, son encadrement, casquette
-	var bas := 1.72
-	var haut := 2.6
+	var bas := 1.72 if h > BASSE else 1.58
+	var haut := minf(2.6, h - 0.2)
 	var vue := plat + COIN * 0.95
 	for q: Array in [[0.05, 0.02, NOIR], [0.0, 0.03, CarrosseriesVille.VITRE]]:
 		if fin:
@@ -185,17 +187,17 @@ static func _cabine(g: GeoVoiture, zf: float, l: float, h: float, fin: bool) -> 
 			g.ajouter(_peau(zf, -plat, plat, bas - q[0], haut + q[0], q[1] + 0.01, q[2], 2))
 			_paire(g, _peau(zf, plat, vue + q[0], bas - q[0], haut + q[0], q[1] + 0.01, q[2], 2))
 	g.ajouter(GeoVoiture.nappe(14 if fin else 6, 2 if fin else 1, func(u: float, v: float) -> Vector3:
-		return _tour(zf, lerpf(-vue, vue, u), haut + 0.13 - 0.12 * v, 0.02 + 0.2 * v), Vector3(0, 0.6, 1)).colorer(PLASTIQUE))
+		return _tour(zf, lerpf(-vue, vue, u), haut + 0.13 - 0.12 * v, 0.02 + (0.2 if h > BASSE else 0.16) * v), Vector3(0, 0.6, 1)).colorer(PLASTIQUE))
 	# vitres des portes : bas plongeant vers l'avant
 	var v0 := coin + 0.12
 	var v1 := coin + 0.98
 	for q: Array in [[0.05, 0.008, NOIR], [0.0, 0.016, CarrosseriesVille.VITRE]]:
 		_paire(g, GeoVoiture.nappe(4 if fin else 1, 1, func(u: float, v: float) -> Vector3:
-			var y0 := lerpf(1.7, 1.88, smoothstep(0.2, 0.75, u)) - float(q[0])
+			var y0 := lerpf(1.7, 1.88, smoothstep(0.2, 0.75, u)) - 1.72 + bas - float(q[0])
 			return _tour(zf, lerpf(v0 - float(q[0]), v1 + float(q[0]), u), lerpf(y0, haut - 0.02 + float(q[0]), v), q[1]), Vector3.RIGHT).colorer(q[2]))
-	_face(g, zf, plat, coin, fin)
+	_face(g, zf, plat, coin, h <= BASSE, fin)
 	_bas_de_cabine(g, zf, l, plat, coin, bout, fin)
-	_retroviseurs(g, zf, fin)
+	_retroviseurs(g, zf, haut - 2.6, fin)
 	if not fin:
 		return
 	# portes : joints et poignées
@@ -215,18 +217,26 @@ static func _cabine(g: GeoVoiture, zf: float, l: float, h: float, fin: bool) -> 
 
 
 ## Calandre en lames, optiques dans les coins du bouclier.
-static func _face(g: GeoVoiture, zf: float, plat: float, coin: float, fin: bool) -> void:
-	# calandre : bouche large, resserrée en haut et en bas, trois filets fins ; au-dessus, une fente sous le pare-brise
-	var demi := func(y: float) -> float: return 0.6 + 0.24 * sin(PI * clampf((y - 1.12) / 0.38, 0.0, 1.0))
-	g.ajouter(GeoVoiture.nappe(6 if fin else 2, 6 if fin else 2, func(u: float, v: float) -> Vector3:
-		var y := lerpf(1.12, 1.5, v)
-		return _tour(zf, lerpf(-1.0, 1.0, u) * demi.call(y), y, 0.014), Vector3(0, 0, 1)).colorer(NOIR))
-	g.ajouter(_peau(zf, -0.8, 0.8, 1.575, 1.615, 0.012, NOIR, 6 if fin else 2))
-	for k in (3 if fin else 1):
-		var y := 1.21 + 0.1 * k if fin else 1.31
-		var e := 0.011 if fin else 0.02
-		var dl: float = demi.call(y) - 0.04
-		g.ajouter(_peau(zf, -dl, dl, y - e, y + e, 0.03, ALU, 6 if fin else 2))
+static func _face(g: GeoVoiture, zf: float, plat: float, coin: float, basse: bool, fin: bool) -> void:
+	if basse:      # porteur : trois fentes de plus en plus courtes, un bandeau de la couleur de la cabine entre elles
+		for k in 3:
+			var demi_f := 0.82 - 0.14 * k
+			var y := 1.38 - 0.115 * k
+			g.ajouter(_peau(zf, -demi_f, demi_f, y, y + 0.06, 0.014, NOIR, 6 if fin else 2))
+			if fin:
+				g.ajouter(_peau(zf, -demi_f, demi_f, y - 0.012, y, 0.026, ALU, 6))
+	else:
+		# calandre : bouche large, resserrée en haut et en bas, trois filets fins ; au-dessus, une fente sous le pare-brise
+		var demi := func(y: float) -> float: return 0.6 + 0.24 * sin(PI * clampf((y - 1.12) / 0.38, 0.0, 1.0))
+		g.ajouter(GeoVoiture.nappe(6 if fin else 2, 6 if fin else 2, func(u: float, v: float) -> Vector3:
+			var y := lerpf(1.12, 1.5, v)
+			return _tour(zf, lerpf(-1.0, 1.0, u) * demi.call(y), y, 0.014), Vector3(0, 0, 1)).colorer(NOIR))
+		g.ajouter(_peau(zf, -0.8, 0.8, 1.575, 1.615, 0.012, NOIR, 6 if fin else 2))
+		for k in (3 if fin else 1):
+			var y := 1.21 + 0.1 * k if fin else 1.31
+			var e := 0.011 if fin else 0.02
+			var dl: float = demi.call(y) - 0.04
+			g.ajouter(_peau(zf, -dl, dl, y - e, y + e, 0.03, ALU, 6 if fin else 2))
 	# bouclier : plus avancé que la cabine, prise d'air, marchepied
 	var lb := 6 if fin else 2
 	g.ajouter(_peau(zf, -plat, plat, 0.36, 1.04, 0.03, PEINTURE, lb, 3 if fin else 1))
@@ -236,16 +246,16 @@ static func _face(g: GeoVoiture, zf: float, plat: float, coin: float, fin: bool)
 	_paire(g, _peau(zf, plat, coin + 0.42, 1.035, 1.075, 0.034, PLASTIQUE, 8 if fin else 3))
 	# optiques : bloc sombre qui tourne sur le coin, deux lampes, filet de jour
 	_paire(g, GeoVoiture.nappe(8 if fin else 3, 2 if fin else 1, func(u: float, v: float) -> Vector3:
-		return _tour(zf, lerpf(0.7, coin - 0.02, u), lerpf(0.72, 0.94 + 0.04 * u, v), 0.045 if fin else 0.075), Vector3(0.4, 0, 1)).colorer(Color(NOIR, CarrosseriesVille.BLOC_AVANT)))
+		return _tour(zf, lerpf(0.9 if basse else 0.7, coin - 0.02, u), lerpf(0.58 if basse else 0.72, 0.94 + 0.04 * u, v), 0.045 if fin else 0.075), Vector3(0.4, 0, 1)).colorer(Color(NOIR, CarrosseriesVille.BLOC_AVANT)))
 	if fin:
-		for x: float in [0.82, 1.02]:
-			var c := _tour(zf, x, 0.83, 0.052)
+		for q: Vector2 in ([Vector2(1.04, 0.85), Vector2(1.04, 0.67)] if basse else [Vector2(0.82, 0.83), Vector2(1.02, 0.83)]):
+			var c := _tour(zf, q.x, q.y, 0.052)
 			_paire(g, GeoVoiture.cyz(0.07, 0.02, 14, c).colorer(ALU))
 			_paire(g, GeoVoiture.cyz(0.048, 0.03, 12, c).colorer(LAMPE))
-		_paire(g, _peau(zf, 0.72, coin - 0.05, 0.925, 0.943, 0.055, LAMPE, 8))
+		_paire(g, _peau(zf, 0.92 if basse else 0.72, coin - 0.05, 0.925, 0.943, 0.055, LAMPE, 8))
 		_paire(g, _peau(zf, 0.74, 0.9, 0.46, 0.58, 0.044, NOIR, 2))
 	else:
-		_paire(g, _peau(zf, 0.78, 1.08, 0.78, 0.89, 0.095, LAMPE, 2))
+		_paire(g, _peau(zf, 0.96 if basse else 0.78, 1.12 if basse else 1.08, 0.64 if basse else 0.78, 0.89, 0.095, LAMPE, 2))
 	# plaque
 	g.ajouter(_peau(zf, -0.26, 0.26, 0.67, 0.78, 0.05, Color(0.8, 0.8, 0.76, 0.0), 2))
 
@@ -276,16 +286,16 @@ static func _bas_de_cabine(g: GeoVoiture, zf: float, l: float, plat: float, coin
 	g.ajouter(GeoVoiture.bxg(plat * 2.0, 0.05, coin * 0.4, Vector3(0, 0.37, zf - 0.32)).colorer(NOIR))
 
 
-static func _retroviseurs(g: GeoVoiture, zf: float, fin: bool) -> void:
+static func _retroviseurs(g: GeoVoiture, zf: float, dy: float, fin: bool) -> void:
 	var z := zf - 0.28
 	if fin:
-		_paire(g, GeoVoiture.tube(PackedVector3Array([Vector3(LARGE - 0.05, 2.58, z - 0.12), Vector3(LARGE + 0.2, 2.6, z), Vector3(LARGE + 0.24, 2.5, z)]), 0.022, 5).colorer(NOIR))
-		_paire(g, GeoVoiture.tube(PackedVector3Array([Vector3(LARGE - 0.03, 1.8, z - 0.12), Vector3(LARGE + 0.2, 1.78, z), Vector3(LARGE + 0.24, 1.86, z)]), 0.022, 5).colorer(NOIR))
-		_paire(g, GeoVoiture.ellipsoide(0.12, 0.31, 0.075, Vector3(LARGE + 0.24, 2.26, z), 0.0, 10).colorer(PLASTIQUE))
-		_paire(g, GeoVoiture.ellipsoide(0.115, 0.12, 0.07, Vector3(LARGE + 0.24, 1.9, z), 0.0, 8).colorer(PLASTIQUE))
-		_paire(g, GeoVoiture.bxg(0.17, 0.44, 0.01, Vector3(LARGE + 0.24, 2.26, z - 0.072)).colorer(Color(0.3, 0.36, 0.42, 0.75)))
+		_paire(g, GeoVoiture.tube(PackedVector3Array([Vector3(LARGE - 0.05, 2.58 + dy, z - 0.12), Vector3(LARGE + 0.2, 2.6 + dy, z), Vector3(LARGE + 0.24, 2.5 + dy, z)]), 0.022, 5).colorer(NOIR))
+		_paire(g, GeoVoiture.tube(PackedVector3Array([Vector3(LARGE - 0.03, 1.8 + dy, z - 0.12), Vector3(LARGE + 0.2, 1.78 + dy, z), Vector3(LARGE + 0.24, 1.86 + dy, z)]), 0.022, 5).colorer(NOIR))
+		_paire(g, GeoVoiture.ellipsoide(0.12, 0.31, 0.075, Vector3(LARGE + 0.24, 2.26 + dy, z), 0.0, 10).colorer(PLASTIQUE))
+		_paire(g, GeoVoiture.ellipsoide(0.115, 0.12, 0.07, Vector3(LARGE + 0.24, 1.9 + dy, z), 0.0, 8).colorer(PLASTIQUE))
+		_paire(g, GeoVoiture.bxg(0.17, 0.44, 0.01, Vector3(LARGE + 0.24, 2.26 + dy, z - 0.072)).colorer(Color(0.3, 0.36, 0.42, 0.75)))
 	else:
-		_paire(g, GeoVoiture.bxg(0.2, 0.78, 0.1, Vector3(LARGE + 0.22, 2.17, z)).colorer(PLASTIQUE))
+		_paire(g, GeoVoiture.bxg(0.2, 0.78, 0.1, Vector3(LARGE + 0.22, 2.17 + dy, z)).colorer(PLASTIQUE))
 
 
 ## Déflecteur : du haut du pare-brise au toit de la remorque.
