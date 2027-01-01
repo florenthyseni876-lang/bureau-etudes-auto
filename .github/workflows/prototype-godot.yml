@@ -36,7 +36,7 @@ jobs:
         uses: ./.github/actions/godot
 
       - name: Tests automatiques (sans fenêtre)
-        run: LIMITE_TESTS=1200 PARTIE=${{ matrix.partie }}/3 godot/outils/tests.sh      # « regions » prend près de 600 s sur ces machines
+        run: PARTIE=${{ matrix.partie }}/3 godot/outils/tests.sh
 
       - name: Résultats des tests
         if: always()

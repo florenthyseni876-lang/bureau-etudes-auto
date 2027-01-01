@@ -56,8 +56,6 @@ func _test_atelier_etat() -> Array:
 	await _images(30)
 	var siennes: Array = (await b.dire("agir", ["vues", "garage1", ""]))[0]
 	r.partage = siennes == ["huile", "filtre_huile"] and not a.besoins("garage1")[0].has("huile") and a.a_ami(o2) and not a.a_ami(o) and a.travail_auto(o2) == "Tom s'occupe de cette voiture."
-	if OS.has_environment("LENT"):
-		await b.dire("ralentir", [int(OS.get_environment("LENT"))])
 	# l'accueil est à tous les deux : l'invité apprend que la file s'allonge, un seul message, et qu'un client s'impatiente. Les messages
 	# passent : on lit son journal, pas son écran à un instant donné.
 	if OS.has_environment("LENT"):

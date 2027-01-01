@@ -271,7 +271,7 @@ static func _fonder(car: Carriere, pan: Panneau, o: Container, capital: float, u
 		return
 	var ok := car.peut_fonder(capital)
 	PanneauxPatron._carte_boutons(pan, o, "Fonder la marque", "\n".join(car.conditions_fondation(capital).map(func(x: Dictionary) -> String: return "%s %s (%s)" % ["✓" if x.ok else "✗", x.t, x.now])) \
-		+ "\nToute votre épargne et vos dettes éventuelles passent à l'entreprise. Des investisseurs, séduits par votre parcours, complètent votre apport : %s aujourd'hui." % _e(car.investisseurs()),
+		+ "\nToute votre épargne et vos dettes éventuelles passent à l'entreprise. Des investisseurs, séduits par votre parcours, complètent votre apport : %s aujourd'hui." % _e(car.investisseurs_annonces(Partie.argent, car.investisseurs())),
 		[], boutons + [["Fonder ma marque ici" if usine != "" else "Acheter le terrain et fonder ma marque", func() -> void:
 			if champ and champ.text.strip_edges() == "":          # un seul clic, et toute l'épargne partait dans une marque sans nom choisi
 				_dire("Donnez d'abord un nom à votre marque.")
@@ -290,7 +290,7 @@ static func terrain(car: Carriere) -> Panneau:
 		return EcranMarque.ouvrir(car)
 	var pan := Panneau.creer("Terrain industriel à vendre", "Vous avez %s" % _e(Partie.argent))
 	var o := pan.corps()
-	pan.texte(o, "Un grand terrain industriel est à vendre, avec une usine de taille moyenne déjà construite. Vous y installeriez votre propre marque d'automobiles.\n[color=#9aa0a8]Concevoir et lancer un premier modèle de nos jours coûte plusieurs dizaines de millions : la contribution des investisseurs dépend de votre réputation et de votre grade d'ingénieur, ou de votre expérience de patron de garage.[/color]")
+	pan.texte(o, "Un grand terrain industriel est à vendre. Une usine de taille moyenne, avec ses bureaux et son quai, s'y élève dès que vous fondez votre marque d'automobiles.\n[color=#9aa0a8]Concevoir et lancer un premier modèle de nos jours coûte plusieurs dizaines de millions : la contribution des investisseurs dépend de votre réputation et de votre grade d'ingénieur, ou de votre expérience de patron de garage.[/color]")
 	pan.texte(o, "[b]Nom de votre marque[/b]")
 	var champ := LineEdit.new()
 	champ.max_length = 30
