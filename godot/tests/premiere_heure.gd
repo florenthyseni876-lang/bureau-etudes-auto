@@ -12,6 +12,9 @@ var _phrases := {}                ## phrase sans chiffres → {t, reste, lieu, v
 var _oisif := 0.0
 var _pages := {}
 var _clients := 0
+var _noms := {}                   ## clients et voitures rencontrés, chiffres masqués
+var _etat_dit := 0
+var _de_memoire := {}
 var _derniere := ""
 var _fini := ""
 var _debut := 0                   ## image où le travail en cours a été accepté
@@ -68,11 +71,14 @@ func _lire_un_peu(dt: float) -> void:
 				_phrases[x[0]].total = _phrases[x[0]].reste
 				if x[2] == "message":
 					print("MESSAGE %5.0f s · %s · %s" % [_image / 60.0, Partie.heure_texte(), x[1]])
+			if not _phrases[x[0]].la and _phrases[x[0]].lu and _image - int(_phrases[x[0]].get("fin", 0)) > 120:
+				_phrases[x[0]].fois = int(_phrases[x[0]].get("fois", 1)) + 1      # le même texte revient : il ne le relit pas, on compte ce que cela pèserait
 			_phrases[x[0]].la = true
 		for k: String in _phrases:
 			var q: Dictionary = _phrases[k]
 			if q.la and not la.has(k):
 				q.la = false
+				q.fin = _image
 				if not q.lu:
 					q.lu = true
 					if q.reste > 0.35 * float(q.total):
@@ -110,7 +116,13 @@ func _lire(quoi: String) -> void:
 		if _phrases[k].la and not _phrases[k].lu:
 			mots += str(_phrases[k].t).split(" ", false).size()
 			n += 1
+	if mots >= 30 and OS.has_environment("MOTS"):
+		for k: String in _phrases:
+			if _phrases[k].la and not _phrases[k].lu:
+				print("MOT   %s · %s" % [_phrases[k].lieu, _phrases[k].t])
 	var t0 := _image
+	if mots >= 30:
+		await _photo("heure_" + quoi.validate_filename().replace(" ", "_").left(30))
 	while not _a_lire().is_empty() and _image - t0 < 60 * 60:
 		await get_tree().process_frame
 	var s := (_image - t0) / 60.0
@@ -137,7 +149,7 @@ func _agir(i: Interactif) -> bool:
 
 
 func _photo(nom: String) -> void:
-	if "images" in OS.get_cmdline_user_args():
+	if "images" in OS.get_cmdline_user_args() or OS.has_environment("IMAGES"):
 		await super(nom)
 
 
@@ -149,6 +161,9 @@ func _partie() -> bool:
 		seed(int(OS.get_environment("GRAINE")))
 	var fin := float(OS.get_environment("MINUTES") if OS.has_environment("MINUTES") else "60") * 60.0
 	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
+		if nom == "atelier:client_arrive":
+			for n: String in [str(d.ordre.client), a.nom_voiture(d.ordre)]:
+				_noms[RegEx.create_from_string("[0-9]+([.,][0-9]+)?").sub(n, "#", true)] = true
 		if nom == "atelier:voiture_rendue":
 			_fini = "%s, note %s" % [", ".join((d.travaux as Array).map(func(x: Variant) -> String: return str(x))), d.note])
 	await _images(60)
@@ -173,6 +188,9 @@ func _partie() -> bool:
 			depuis = _image
 			_oisif = 0.0
 			dire("OBJECTIF %s" % _objectif())
+		if _image - _etat_dit > 60 * 45:           # pour comprendre une partie qui n'avance plus
+			_etat_dit = _image
+			dire("ÉTAT %s · %s · étape « %s » · %s" % [t, jeu.mode, (jeu.get_node("EtapeSuivante") as EtapeSuivante).phrase, a.ordres.map(func(x: Dictionary) -> String: return "%s:%s" % [x.etat, x.nom])])
 		var agi := await _suivre(t, o)
 		if agi:
 			_oisif = 0.0
@@ -195,6 +213,7 @@ func _partie() -> bool:
 		if _oisif > 150.0:
 			await _debloquer()
 			_oisif = 0.0
+	_retours()
 	dire("BILAN %d clients rendus, jour %d, argent %s, poste %s" % [int(a.stats.rendues), Partie.jour, Partie.euros(Partie.argent), _car().employeur().nom])
 	return true
 
@@ -206,6 +225,25 @@ func _debloquer() -> void:
 		if o.etat == "travail":
 			dire("DÉBLOQUÉ par le script : travail fini d'un coup (%s) : %s" % [o.nom, a.travail_auto(o, false)])
 			return
+
+
+## Les textes qui reviennent, mot pour mot ou au client, à la voiture et aux chiffres près : fois × secondes de lecture.
+func _retours() -> void:
+	var l := {}
+	for k: String in _phrases:
+		var q: Dictionary = _phrases[k]
+		var cle := k
+		for n: String in _noms:
+			cle = cle.replace(n, "…")
+		var d: Dictionary = l.get_or_add(cle, {"n": 0, "s": 0.0, "identiques": 0, "lieu": q.lieu})
+		d.n += int(q.get("fois", 1))
+		d.s += float(q.total) * int(q.get("fois", 1))
+		d.identiques = maxi(d.identiques, int(q.get("fois", 1)))
+	var t := l.keys()
+	t.sort_custom(func(a: String, b: String) -> bool: return l[a].s > l[b].s)
+	for k: String in t.slice(0, 60):
+		if l[k].n > 1:
+			print("RETOUR;%d;%.0f;%d;%s;%s" % [l[k].n, l[k].s, l[k].identiques, l[k].lieu, k])
 
 
 ## La fenêtre liste les pièces : il inspecte la première qui le propose, puis la suivante, jusqu'à ce que l'étape change.
@@ -256,6 +294,9 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		var ok := await _presser("Devenir apprenti")
 		await _images(30)
 		return ok
+	if "finissez demain" in jeu.hud.lbl_fiche.text and Partie.minute >= 1200.0 and jeu.mode == "pieton" and au_travail.size() > 0:
+		dire("DORT ET FINIRA DEMAIN : %s" % au_travail[0].nom)
+		t = "allez dormir"
 	if t.contains("allez dormir"):
 		await _lire("le soir")
 		await _trajet()
@@ -296,6 +337,8 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		await _lire("facture")
 		Interface.fermer_tout()
 		_clients += 1
+		etape.forcee = {}
+		etape.imposee = false
 		dire("RENDUE n° %d · %.0f s depuis l'accueil · %s" % [_clients, (_image - _debut) / 60.0, _fini])
 		await _images(60)
 		return true
@@ -313,6 +356,24 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		Interface.fermer_tout()
 		await _images(40)
 		return pris
+	if pas.contains("pas au milieu du pont"):      # il ne sait pas braquer pour redresser : on le remet dans l'axe, devant la porte
+		dire("DE TRAVERS sur le pont (cap %.2f) : remise dans l'axe par le script" % v.physique.ry)
+		await _lire("de travers")
+		v.placer(jeu.garage.approche_pont(0), jeu.garage.cap_pont())
+		jeu.monter(v)
+		await _images(20)
+		v.commande_externe = {"gaz": 0.35, "volant": 0.0}
+		var c: Vector3 = jeu.garage.ponts[0].global_position
+		for i in 1200:
+			if Vector2(v.position.x - c.x, v.position.z - c.z).length() < 1.2:
+				break
+			await get_tree().physics_frame
+		v.commande_externe = {"gaz": 0.0, "volant": 0.0, "frein": true}
+		await _images(60)
+		v.commande_externe = {}
+		await _action("voiture")
+		await _images(30)
+		return true
 	if pas.contains("prendre le volant") or monter:
 		jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.6, 0.0)
 		jeu.pieton.regarder(v.global_position + Vector3(0, 0.9, 0))
@@ -325,6 +386,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			return false
 		if not monter:
 			var cour: Rect2 = a.garages[z].cour
+			var d0 := Vector2(v.position.x, v.position.z)
 			v.commande_externe = {"gaz": -0.5, "volant": 0.0}
 			for i in 1200:
 				if cour.grow(-0.8).has_point(Vector2(v.position.x, v.position.z)):
@@ -333,11 +395,22 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			v.commande_externe = {"gaz": 0.6, "volant": 0.0}
 			await _images(40)
 			v.commande_externe = {}
+			if OS.has_environment("MOTS"):
+				dire("RECUL de %s à %s, cap %.2f, vitesse %.1f, cour %s ; voitures proches : %s" % [d0, Vector2(v.position.x, v.position.z), v.physique.ry, v.physique.u, cour,
+					jeu.voitures.filter(func(x: Voiture) -> bool: return is_instance_valid(x) and x != v and x.global_position.distance_to(v.global_position) < 12.0).map(func(x: Voiture) -> String: return "%s %s" % [x.name, x.global_position])])
+			if not cour.has_point(Vector2(v.position.x, v.position.z)):      # il recule tout droit, sans savoir corriger : on l'y pose
+				var place := (a.garages[z] as GarageAtelier).place_libre(jeu.voitures.filter(func(x: Voiture) -> bool: return x != v))
+				if place >= 0:
+					v.placer(a.garages[z].places[place][0], a.garages[z].places[place][1])
+					dire("REPLACÉE dans la cour par le script")
 		return true
 	await _images(30)                      # l'anneau se déplace jusqu'au geste suivant
-	if etape.phrase == "" and not etape.active():
-		dire("AIDE DISPARUE après %d voitures : %s, plus d'étape suivante ; il la remet dans les réglages" % [int(a.stats.rendues), o.nom])
-		Reglages.etape_suivante = 1
+	if etape.phrase == "" and not etape.aide_pour(o):      # un travail déjà fait : il le refait de mémoire, comme l'aide le lui montrait
+		if not _de_memoire.has(o.id):
+			_de_memoire[o.id] = true
+			dire("SANS AIDE, déjà fait : %s (%d voitures rendues)" % [o.nom, int(a.stats.rendues)])
+			etape.forcee = o
+			etape.imposee = true
 		return true
 	if etape.cible:
 		var avant := etape.cible
@@ -347,6 +420,8 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			dire("FENÊTRE de l'étape « %s » : %s" % [etape.phrase, _boutons_vus()])
 			if _trouver("Prendre les pièces des voitures en cours"):
 				await _presser("Prendre les pièces des voitures en cours")
+			elif _trouver("Jeter les"):
+				await _presser("Jeter les")
 			elif "déposez les roues" in etape.phrase:
 				for debut: String in ["Déposer", "Démonter les roues", "Retirer les roues"]:
 					if _trouver(debut):

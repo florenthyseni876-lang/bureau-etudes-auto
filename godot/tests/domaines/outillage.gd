@@ -296,13 +296,14 @@ func _test_etape_reglage() -> Array:
 	var o := await _ordre("plaq_av")
 	var e := jeu.get_node("EtapeSuivante") as EtapeSuivante
 	var l := []
-	for r: Array in [[0, 0], [0, 4], [1, 9], [2, 0]]:
+	for r: Array in [[0, 0], [0, 4], [1, 9], [2, 0], [0, 9]]:
 		Reglages.etape_suivante = r[0]
 		jeu.atelier.stats.rendues = r[1]
+		jeu.atelier.stats.faits = {"plaq_av": 1} if l.size() < 4 else {}      # au dernier essai, un travail jamais fait
 		e._chercher()
 		l.append(e.cible != null and e.texte_fiche() != "")
 	Reglages.etape_suivante = 0
-	return [l == [true, false, true, false] and not o.is_empty(), "débutant %s, après 4 voitures %s, toujours %s, jamais %s" % l]
+	return [l == [true, false, true, false, true] and not o.is_empty(), "débutant %s, après 4 voitures %s, toujours %s, jamais %s, travail nouveau %s" % l]
 
 
 func _test_noms() -> Array:

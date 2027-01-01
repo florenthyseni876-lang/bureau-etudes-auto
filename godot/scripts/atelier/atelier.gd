@@ -49,6 +49,7 @@ var solde_caisse: Callable
 var alimenter: Callable               ## Callable(zone, montant) → bool : verse de l'argent du joueur au compte de ce garage (lot carrière)
 ## Lignes ajoutées en bas de la fiche à l'écran par d'autres domaines (carrière : objectif) : Callable() → String.
 var textes_fiche: Array[Callable] = []
+var fiche_entiere := false        ## premières voitures : toutes les étapes, demandées par le joueur
 ## Cartes ajoutées au comptoir d'un garage par d'autres domaines (carrière : embauche, poste…) : Callable(panneau, conteneur, zone).
 var cartes_comptoir: Array[Callable] = []
 var essai: EssaiRoute                 ## essai sur route (lot 4c)
@@ -934,8 +935,6 @@ func accepter(o: Dictionary = {}) -> void:
 	confier(o)
 	jeu.bruitages.jouer("fait")
 	Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
-	if int(stats.rendues) == 0:      # ensuite, la fiche de travail qui s'ouvre le dit déjà
-		Interface.notifier("%s vous confie sa %s : %s" % [o.client, nom_voiture(o), demande_dite(o)], "info")
 
 
 ## Le client a donné ses clés : gestes, portières, et il va attendre dans la cour.
@@ -1202,6 +1201,8 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 	elif total > 0.0:
 		mouvement(total, "Voiture rendue : %s" % nom_voiture(o), compte)
 	stats.rendues = int(stats.rendues) + 1
+	if qui != "g":                      # travaux déjà faits une fois : l'aide ne les accompagne plus (EtapeSuivante.nouveau)
+		(stats.get_or_add("faits", {}) as Dictionary).merge(o.done)
 	if o.get("symp") is Dictionary:
 		stats.pannes = int(stats.get("pannes", 0)) + 1
 	stats.note = int(stats.note) + int(ev.note)
@@ -1330,7 +1331,9 @@ func avancer() -> void:
 func _process(delta: float) -> void:
 	avancer()
 	if Input.is_action_just_pressed("fiche") and (jeu.mode == "pieton" or jeu.hud.interieur) and not get_tree().paused and Interface.touches_libres() and not Interface.bloque_le_jeu():
-		if jeu.mode == "pieton":
+		if jeu.mode == "pieton" and PanneauxAtelier.fiche_debutant(self):      # la fiche courte des premières voitures : on la voit entière, puis courte
+			fiche_entiere = not fiche_entiere
+		elif jeu.mode == "pieton":
 			Reglages.modifier("fiche_repliee", not Reglages.fiche_repliee)
 		else:                          # en vue intérieure : l'aide complète, même en roulant
 			jeu.hud.aide_entiere = not jeu.hud.aide_entiere
@@ -2177,7 +2180,7 @@ func ecrire() -> Dictionary:
 		if not par_famille.is_empty():
 			gestes[o.id] = par_famille
 	return {"v": 2, "ordres": Sauvegarde.copie(ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not sur_route(o))),
-		"file": Sauvegarde.copie(file), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": Sauvegarde.copie(hist),
+		"file": Sauvegarde.copie(file), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(true), "hist": Sauvegarde.copie(hist),
 		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "valise_vue": valise_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(), "occ": occasion.ecrire(),
 		"scene": scene, "gestes": gestes, "mains_ami": mains_ami.ecrire().objets if mains_ami else []}
 
@@ -2229,9 +2232,16 @@ func lire(d: Dictionary) -> void:
 	file = (d.get("file", []) as Array).duplicate(true)
 	prochain = (d.get("prochain", {}) as Dictionary).duplicate()
 	stats = {"rendues": 0, "note": 0, "gain": 0.0}
-	stats.merge(d.get("stats", {}), true)
+	stats.merge((d.get("stats", {}) as Dictionary).duplicate(true), true)
 	hist = (d.get("hist", []) as Array).duplicate(true)
 	xp = (d.get("xp", {}) as Dictionary).duplicate()
+	if not stats.has("faits"):          # partie d'avant : ce qui a déjà rapporté de l'expérience n'est plus nouveau
+		stats.faits = {}
+		for p: Dictionary in Catalogues.pieces():
+			if float(xp.get(p.comp, 0.0)) > 0.0:
+				stats.faits[p.id] = 1
+		if int(stats.rendues) >= EtapeSuivante.PREMIERS:
+			stats.aide_dite = true
 	reputation = float(d.get("rep", 0.0))
 	vidange_vue = bool(d.get("vidange_vue", false))
 	valise_vue = bool(d.get("valise_vue", false))

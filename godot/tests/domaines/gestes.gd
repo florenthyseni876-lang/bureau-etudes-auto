@@ -1003,11 +1003,14 @@ func _test_marques() -> Array:
 			var kind := str(("av" if q.ax == "*" else q.ax) if q.zone == "roue" else q.zone)
 			var p := PanneauxAtelier.point(a, o, kind)
 			await _images(1)
-			var titre := PiecesAuto.nom(str(o.mdl), id) + " · à contrôler"
+			var titre := PiecesAuto.nom(str(o.mdl), id) + " · à inspecter"
 			if p.find_children("*", "", true, false).any(func(n: Node) -> bool: return (n is Label or n is RichTextLabel) and str(n.get("text")).contains(titre)):
 				vues += 1
 			else:
 				mal.append("%s : %s pas marquée" % [x[0], id])
+			var rang := PanneauxAtelier.pieces_triees(o, kind).find_custom(func(z: Dictionary) -> bool: return z.id == id)
+			if rang < 0 or rang > l.size() + 1:
+				mal.append("%s : %s en %de ligne" % [x[0], id, rang + 1])
 			Interface.fermer_tout()
 	return [mal.is_empty() and vues > 0, "%d pièces marquées ; %s" % [vues, "aucun oubli" if mal.is_empty() else ", ".join(mal)]]
 
