@@ -466,4 +466,4 @@ func _dire_ou_je_suis() -> void:
 		"vx": snappedf(v.global_position.x, 0.01), "vz": snappedf(v.global_position.z, 0.01), "vc": snappedf(wrapf(p.ry, -PI, PI), 0.001),
 		"vu": snappedf(p.u, 0.01), "vb": snappedf(clampf(p.steer, -2.0, 2.0), 0.01), "vg": snappedf(clampf(float(v._entree().get("gaz", 0.0)), -1.0, 1.0), 0.01) if vo else 0.0,
 		"vr": roundf(clampf(p.gmp.rpm, 0.0, 20000.0)) if vo else 0.0, "vh": -1.0 if is_nan(v.hauteur_imposee) else clampf(v.hauteur_imposee, 0.0, 5.0),
-		"kl": vo and v.son.klaxon}, false)
+		"kl": vo and v.son.klaxon, "pp": vo and v.pleins_phares}, false)

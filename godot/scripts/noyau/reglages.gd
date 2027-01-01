@@ -52,6 +52,7 @@ const ACTIONS := {
 	"courir": ["Courir", [KEY_SHIFT], [JOY_BUTTON_LEFT_STICK], []],
 	"accroupir": ["Se baisser / se relever (à pied)", [KEY_X], [JOY_BUTTON_X], []],
 	"klaxon": ["Klaxon", [KEY_H], [JOY_BUTTON_RIGHT_STICK], []],
+	"pleins_phares": ["Pleins phares (la nuit, au volant)", [KEY_L], [JOY_BUTTON_DPAD_UP], []],
 	"travail_auto": ["Faire le travail automatiquement (atelier)", [KEY_J], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	"guide": ["Guide de l'atelier", [KEY_H], [JOY_BUTTON_LEFT_SHOULDER], []],
 	"rapport_plus": ["Vitesse supérieure (si on les change soi-même)", [KEY_SHIFT], [JOY_BUTTON_RIGHT_SHOULDER], []],
@@ -84,14 +85,14 @@ const AXES := {
 ## Deux actions peuvent partager une touche si leurs contextes ne se recouvrent pas (H : klaxon au volant, guide à pied ;
 ## Maj : courir à pied, monter un rapport au volant) : le menu ne signale alors pas de conflit.
 const CONTEXTES := {
-	"accelerer": "volant", "freiner": "volant", "frein_main": "volant", "vue": "volant", "klaxon": "volant",
+	"accelerer": "volant", "freiner": "volant", "frein_main": "volant", "vue": "volant", "klaxon": "volant", "pleins_phares": "volant",
 	"rapport_plus": "volant", "rapport_moins": "volant",
 	"courir": "pieton", "accroupir": "pieton", "guide": "pieton", "travail_auto": "pieton",
 	"carte": "jeu", "carriere": "pieton", "vue_atelier": "pieton", "noir": "pieton", "biens": "pieton", "message": "jeu", "fiche": "jeu",
 	"onglet_suivant": "panneau", "onglet_precedent": "panneau",
 }
 ## Actions que le joueur peut réattribuer dans le menu (touche principale).
-const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "accroupir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet", "carte", "carriere", "vue_atelier", "noir", "biens", "message", "fiche"]
+const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "accroupir", "klaxon", "pleins_phares", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet", "carte", "carriere", "vue_atelier", "noir", "biens", "message", "fiche"]
 
 var resolution := 0
 var plein_ecran := false

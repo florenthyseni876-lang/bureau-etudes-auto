@@ -17,6 +17,7 @@ var _etat_dit := 0
 var _de_memoire := {}
 var _derniere := ""
 var _fini := ""
+var _acceptes := {}               ## ordre → minute d'ouverture où il a été accepté
 var _debut := 0                   ## image où le travail en cours a été accepté
 
 
@@ -160,12 +161,7 @@ func _partie() -> bool:
 	if OS.has_environment("GRAINE"):
 		seed(int(OS.get_environment("GRAINE")))
 	var fin := float(OS.get_environment("MINUTES") if OS.has_environment("MINUTES") else "60") * 60.0
-	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
-		if nom == "atelier:client_arrive":
-			for n: String in [str(d.ordre.client), a.nom_voiture(d.ordre)]:
-				_noms[RegEx.create_from_string("[0-9]+([.,][0-9]+)?").sub(n, "#", true)] = true
-		if nom == "atelier:voiture_rendue":
-			_fini = "%s, note %s" % [", ".join((d.travaux as Array).map(func(x: Variant) -> String: return str(x))), d.note])
+	_ecouter()
 	await _images(60)
 	await _lire("menu principal")
 	if not await _presser("Nouvelle partie"):
@@ -178,9 +174,30 @@ func _partie() -> bool:
 	await _images(40)
 	await _action("voiture")
 	await _trajet()
+	await _boucle(func() -> bool: return _image / 60.0 >= fin)
+	_retours()
+	dire("BILAN %d clients rendus, jour %d, argent %s, poste %s" % [int(a.stats.rendues), Partie.jour, Partie.euros(Partie.argent), _car().employeur().nom])
+	return true
+
+
+func _ecouter() -> void:
+	var a := jeu.atelier
+	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
+		if nom == "atelier:client_arrive":
+			for n: String in [str(d.ordre.client), a.nom_voiture(d.ordre)]:
+				_noms[RegEx.create_from_string("[0-9]+([.,][0-9]+)?").sub(n, "#", true)] = true
+		if nom == "atelier:travail_accepte":
+			_acceptes[d.ordre.id] = a.t_ouvert()
+		if nom == "atelier:voiture_rendue":
+			_fini = "%s, note %s" % [", ".join((d.travaux as Array).map(func(x: Variant) -> String: return str(x))), d.note])
+
+
+## Suit ce que l'écran demande, jusqu'à `fini`.
+func _boucle(fini: Callable) -> void:
+	var a := jeu.atelier
 	var dernier := ""
 	var depuis := _image
-	while _image / 60.0 < fin:
+	while not fini.call():
 		var o: Dictionary = (jeu.get_meta("carriere") as Carriere).objectif_courant()
 		var t := str(o.get("titre", ""))
 		if t != dernier:
@@ -191,6 +208,8 @@ func _partie() -> bool:
 		if _image - _etat_dit > 60 * 45:           # pour comprendre une partie qui n'avance plus
 			_etat_dit = _image
 			dire("ÉTAT %s · %s · étape « %s » · %s" % [t, jeu.mode, (jeu.get_node("EtapeSuivante") as EtapeSuivante).phrase, a.ordres.map(func(x: Dictionary) -> String: return "%s:%s" % [x.etat, x.nom])])
+			if not a.stock.cmd.is_empty():
+				dire("COMMANDES EN COURS %s" % [a.stock.cmd])
 		var agi := await _suivre(t, o)
 		if agi:
 			_oisif = 0.0
@@ -213,9 +232,6 @@ func _partie() -> bool:
 		if _oisif > 150.0:
 			await _debloquer()
 			_oisif = 0.0
-	_retours()
-	dire("BILAN %d clients rendus, jour %d, argent %s, poste %s" % [int(a.stats.rendues), Partie.jour, Partie.euros(Partie.argent), _car().employeur().nom])
-	return true
 
 
 func _debloquer() -> void:
@@ -281,7 +297,11 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		if monter:
 			var v := jeu.voiture_conduite
 			var ch: Array[Vector3] = []
-			ch.assign((a.garages[z] as Garage if a.garages[z] is Garage else jeu.garage).call("chemin_vers_pont", 0))
+			var n := 0                     # le pont que l'anneau montre : l'équipe peut occuper l'autre
+			for i in jeu.garage.ponts.size():
+				if etape.repere.is_finite() and jeu.garage.ponts[i].global_position.distance_to(etape.repere) < jeu.garage.ponts[n].global_position.distance_to(etape.repere):
+					n = i
+			ch.assign(jeu.garage.chemin_vers_pont(n))
 			await _lire("au volant")
 			await _conduire(v, ch)
 		await _lire("au volant")
@@ -325,6 +345,11 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		Interface.fermer_tout()
 		return fait
 	if t.begins_with("Rendez la voiture") or pas.begins_with("rendez"):
+		for x: Dictionary in au_travail:
+			if a.pret_a_rendre(x) == "" and _acceptes.has(x.id):
+				var ev := a.evaluer(x)
+				dire("NOTE %d · %s · attente à l'accueil %d min · travail %d min · retard %d min%s · fautes %.1f · manque %d · inutiles %d · %s" % [int(ev.note), x.nom, int(_acceptes[x.id] - float(x.ot0)), int(a.t_ouvert() - _acceptes[x.id]),
+					int(maxf(0.0, a.t_ouvert() - float(x.promis))), " (première fois)" if x.has("premiere") else "", a.familles_de(x).reduce(func(s: float, g: GestesTravail) -> float: return s + g.malus(), 0.0), (ev.manque as Array).size(), (ev.inut as Array).size(), " ; ".join(ev.remarques)])
 		await _agir(comptoir)
 		await _images(15)
 		if not await _presser("Rendre la voiture"):
