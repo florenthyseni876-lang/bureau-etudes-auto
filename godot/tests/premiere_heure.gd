@@ -161,14 +161,7 @@ func _partie() -> bool:
 	if OS.has_environment("GRAINE"):
 		seed(int(OS.get_environment("GRAINE")))
 	var fin := float(OS.get_environment("MINUTES") if OS.has_environment("MINUTES") else "60") * 60.0
-	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
-		if nom == "atelier:client_arrive":
-			for n: String in [str(d.ordre.client), a.nom_voiture(d.ordre)]:
-				_noms[RegEx.create_from_string("[0-9]+([.,][0-9]+)?").sub(n, "#", true)] = true
-		if nom == "atelier:travail_accepte":
-			_acceptes[d.ordre.id] = a.t_ouvert()
-		if nom == "atelier:voiture_rendue":
-			_fini = "%s, note %s" % [", ".join((d.travaux as Array).map(func(x: Variant) -> String: return str(x))), d.note])
+	_ecouter()
 	await _images(60)
 	await _lire("menu principal")
 	if not await _presser("Nouvelle partie"):
@@ -181,9 +174,30 @@ func _partie() -> bool:
 	await _images(40)
 	await _action("voiture")
 	await _trajet()
+	await _boucle(func() -> bool: return _image / 60.0 >= fin)
+	_retours()
+	dire("BILAN %d clients rendus, jour %d, argent %s, poste %s" % [int(a.stats.rendues), Partie.jour, Partie.euros(Partie.argent), _car().employeur().nom])
+	return true
+
+
+func _ecouter() -> void:
+	var a := jeu.atelier
+	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
+		if nom == "atelier:client_arrive":
+			for n: String in [str(d.ordre.client), a.nom_voiture(d.ordre)]:
+				_noms[RegEx.create_from_string("[0-9]+([.,][0-9]+)?").sub(n, "#", true)] = true
+		if nom == "atelier:travail_accepte":
+			_acceptes[d.ordre.id] = a.t_ouvert()
+		if nom == "atelier:voiture_rendue":
+			_fini = "%s, note %s" % [", ".join((d.travaux as Array).map(func(x: Variant) -> String: return str(x))), d.note])
+
+
+## Suit ce que l'écran demande, jusqu'à `fini`.
+func _boucle(fini: Callable) -> void:
+	var a := jeu.atelier
 	var dernier := ""
 	var depuis := _image
-	while _image / 60.0 < fin:
+	while not fini.call():
 		var o: Dictionary = (jeu.get_meta("carriere") as Carriere).objectif_courant()
 		var t := str(o.get("titre", ""))
 		if t != dernier:
@@ -216,9 +230,6 @@ func _partie() -> bool:
 		if _oisif > 150.0:
 			await _debloquer()
 			_oisif = 0.0
-	_retours()
-	dire("BILAN %d clients rendus, jour %d, argent %s, poste %s" % [int(a.stats.rendues), Partie.jour, Partie.euros(Partie.argent), _car().employeur().nom])
-	return true
 
 
 func _debloquer() -> void:
