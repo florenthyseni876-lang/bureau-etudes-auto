@@ -44,6 +44,7 @@ func tests() -> Array:
 		["Réglages inchangés : le moteur ne recompile rien", _test_filtre_ombres],
 		["Nuit : tous les garages, le commissariat et la circulation des régions la suivent", _test_nuit_partout],
 		["Ville : les mêmes immeubles à chaque partie", _test_meme_ville],
+		["Portées : aucun objet de la ville ou d'une région ne disparaît quand on est encore à côté de l'un de ses bouts", _test_portees],
 		["Arrêts de bus : place pour se ranger et repartir, loin des carrefours, des garages et des portes ; trottoir dégagé, plan et attente", _test_arrets_bus],
 		["Cœurs d'îlot et résidence du studio : à l'écart des bâtiments, des trottoirs, des entrées et des portes ; peu d'appels ; réduits en qualité Basse", _test_coeurs],
 		["Murs : garages, immeubles, concessions et cour vieillis, façade d'accueil propre, rien en qualité Basse", _test_murs],
@@ -330,6 +331,28 @@ func _test_meme_ville() -> Array:
 
 
 ## Rien de solide ailleurs que derrière les façades : chaque collision est loin des trottoirs, des entrées de garage et des portes.
+## La portée se mesure depuis le centre d'un objet : si sa boîte est plus grande qu'elle, il s'efface sous les yeux du joueur.
+func _test_portees() -> Array:
+	var faux: Array[String] = []
+	var n := 0
+	await Regions.instance.preparer_autour(0.0, 1300.0, true)
+	await Regions.instance.preparer_autour(1760.0, 430.0, true)
+	for racine: Node in [jeu.ville, Regions.instance]:
+		for g: GeometryInstance3D in racine.find_children("*", "GeometryInstance3D", true, false):
+			if g.visibility_range_end <= 0.0:
+				continue
+			n += 1
+			var b := g.global_transform * g.get_aabb()
+			var demi := Vector2(b.size.x, b.size.z).length() * 0.5
+			if demi > maxf(25.0, g.visibility_range_end * 0.8):
+				faux.append("%s : portée %.0f m, demi-taille %.0f m" % [str(g.get_path()).get_slice("/Jeu/", 1), g.visibility_range_end, demi])
+	# semis de toute la ville (leur boîte n'est pas connue sans affichage) : aucune portée d'ensemble
+	for m in jeu.ville.mobilier.get_children():
+		if m is MultiMeshInstance3D and (m as MultiMeshInstance3D).visibility_range_end > 0.0:
+			faux.append("semis %s : portée %.0f m" % [m.name, (m as MultiMeshInstance3D).visibility_range_end])
+	return [faux.is_empty(), "%d objets à portée limitée%s" % [n, "" if faux.is_empty() else " ; %d trop courtes : " % faux.size() + " | ".join(faux.slice(0, 14))]]
+
+
 func _test_arrets_bus() -> Array:
 	var v := jeu.ville
 	var erreurs: Array[String] = []

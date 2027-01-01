@@ -172,16 +172,27 @@ func _poutre(st: SurfaceTool, a: Vector2, b: Vector2, y0: float, y1: float, larg
 		return
 	var c := (a + b) * 0.5
 	var xf := Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3(c.x, (y0 + y1) * 0.5, c.y))
-	# sommets écrits directement (des milliers de poteaux : un maillage intermédiaire par poutre coûtait trop cher)
+	_pave(st, xf.origin, xf.basis.x * larg * 0.5, xf.basis.y * (y1 - y0) * 0.5, xf.basis.z * l * 0.5, col)
+
+
+## Boîte penchée dans sa longueur : de la hauteur ya au-dessus de a à yb au-dessus de b.
+func _poutre_penchee(st: SurfaceTool, a: Vector2, b: Vector2, ya: float, yb: float, haut: float, larg: float, col: Color) -> void:
+	var p := Vector3(a.x, ya, a.y)
+	var q := Vector3(b.x, yb, b.y)
+	var z := (q - p).normalized()
+	var x := Vector3.UP.cross(z).normalized()
+	_pave(st, (p + q) * 0.5, x * larg * 0.5, z.cross(x) * haut * 0.5, (q - p) * 0.5, col)
+
+
+## Six faces d'un pavé de demi-axes x, y, z. Sommets écrits directement (des milliers de poteaux : un maillage intermédiaire par poutre
+## coûtait trop cher).
+func _pave(st: SurfaceTool, centre: Vector3, x: Vector3, y: Vector3, z: Vector3, col: Color) -> void:
 	st.set_color(col)
-	var x := xf.basis.x * larg * 0.5
-	var y := xf.basis.y * (y1 - y0) * 0.5
-	var z := xf.basis.z * l * 0.5
 	for f: Array in [[x, y, z], [-x, z, y], [y, z, x], [-y, x, z], [z, x, y], [-z, y, x]]:
 		var n: Vector3 = f[0]
 		var u: Vector3 = f[1]
 		var v: Vector3 = f[2]
-		var m := xf.origin + n
+		var m := centre + n
 		st.set_normal(n.normalized())
 		for p: Vector3 in [m - u - v, m + u + v, m + u - v, m - u - v, m - u + v, m + u + v]:
 			st.add_vertex(p)
@@ -223,19 +234,51 @@ func _collision(a: Vector2, b: Vector2, h: float, larg: float) -> void:
 
 
 ## Glissière métallique (js/45rt : rail) au décalage o : lisse, poteaux tous les 4 m, collider.
-func glissiere(ch: Chemin, o: float, s0: float, s1: float) -> void:
-	var st := ch.stations(8.0, s0, s1)
+## `debut`, `fin` : bouts libres, abaissés jusqu'au sol (une lisse coupée net flottait au bord de la route).
+func glissiere(ch: Chemin, o: float, s0: float, s1: float, debut: bool = false, fin: bool = false) -> void:
 	var gris := Color(0.72, 0.74, 0.76)
+	var pente := minf(6.0, (s1 - s0) * 0.3)
+	var a0 := s0 + (pente if debut else 0.0)
+	var a1 := s1 - (pente if fin else 0.0)
+	if debut:
+		_poutre_penchee(st_metal, ch.pos(s0, o), ch.pos(a0, o), 0.05, 0.7, 0.3, 0.08, gris)
+		_collision(ch.pos(s0, o), ch.pos(a0, o), 1.0, 0.3)
+	if fin:
+		_poutre_penchee(st_metal, ch.pos(a1, o), ch.pos(s1, o), 0.7, 0.05, 0.3, 0.08, gris)
+		_collision(ch.pos(a1, o), ch.pos(s1, o), 1.0, 0.3)
+	var st := ch.stations(8.0, a0, a1)
 	for i in st.size() - 1:
 		var a := ch.pos(st[i], o)
 		var b := ch.pos(st[i + 1], o)
 		_poutre(st_metal, a, b, 0.55, 0.85, 0.08, gris)
 		_collision(a, b, 1.0, 0.3)
-	var s := s0
-	while s < s1:
+	var s := a0
+	while s < a1:
 		var p := ch.pos(s, o + (0.1 if o > 0.0 else -0.1))
 		_poutre(st_metal, p - Vector2(0.06, 0), p + Vector2(0.06, 0), 0.0, 0.8, 0.1, Color(0.5, 0.52, 0.55))
 		s += 4.0
+
+
+## Bout de muret en biseau, de a (pleine hauteur) à b (au sol).
+func _museau(a: Vector2, b: Vector2, h: float, larg: float, col: Color) -> void:
+	var t := (b - a).normalized().orthogonal() * larg * 0.5
+	var a0 := Vector3(a.x - t.x, 0.0, a.y - t.y)
+	var a1 := Vector3(a.x + t.x, 0.0, a.y + t.y)
+	var haut := Vector3(0, h, 0)
+	var b0 := Vector3(b.x - t.x * 0.4, 0.05, b.y - t.y * 0.4)
+	var b1 := Vector3(b.x + t.x * 0.4, 0.05, b.y + t.y * 0.4)
+	var centre := Vector3((a.x + b.x) * 0.5, 0.1, (a.y + b.y) * 0.5)
+	st_beton.set_color(col)
+	for tri: Array in [[a0 + haut, a1 + haut, b1], [a0 + haut, b1, b0], [a0, a0 + haut, b0], [a1, a1 + haut, b1]]:
+		var n := ((tri[1] - tri[0]) as Vector3).cross(tri[2] - tri[0]).normalized()
+		var ordre: Array = tri
+		if n.dot((tri[0] + tri[1] + tri[2]) / 3.0 - centre) < 0.0:
+			n = -n
+			ordre = [tri[0], tri[2], tri[1]]
+		st_beton.set_normal(n)
+		for p: Vector3 in [ordre[0], ordre[2], ordre[1]]:          # sens horaire vu de dehors
+			st_beton.add_vertex(p)
+	_collision(a, b, h * 0.6, larg)
 
 
 ## Muret de béton (js/45rt : wall) centré sur o.
@@ -291,9 +334,25 @@ func _autoroute(e: Dictionary, ch: Chemin, s0: float, s1: float) -> void:
 	ruban(ch, lignes, s0, s1)
 	for sd: float in [1.0, -1.0]:
 		pointilles(ch, sd * 6.1, 0.15, 3.0, 9.0, s0, s1)
-	muret(ch, 0.0, 0.85, 0.55, s0, s1)
+	var debut := _est_debut(e, s0)
+	var fin := _est_fin(e, s1)
+	var beton := Color(0.5, 0.49, 0.46)
+	muret(ch, 0.0, 0.85, 0.55, s0 + (4.0 if debut else 0.0), s1 - (4.0 if fin else 0.0))
+	if debut:
+		_museau(ch.pos(s0 + 4.0, 0.0), ch.pos(s0 + 0.5, 0.0), 0.85, 0.55, beton)
+	if fin:
+		_museau(ch.pos(s1 - 4.0, 0.0), ch.pos(s1 - 0.5, 0.0), 0.85, 0.55, beton)
 	for sd: float in [1.0, -1.0]:
 		_glissiere_cote(e, ch, sd, 12.7, s0, s1)
+
+
+## Le tronçon est construit par tranches : celle-ci touche-t-elle le premier, ou le dernier, de ses bouts ?
+func _est_debut(e: Dictionary, s0: float) -> bool:
+	return s0 <= maxf(float(e.coupe_a), float(e.surface_a)) + 0.5
+
+
+func _est_fin(e: Dictionary, s1: float) -> bool:
+	return s1 >= float(e.longueur) - float(e.coupe_b) - 0.5
 
 
 ## Glissière d'un côté, avec ses trouées (e.trous_glissieres[côté] = [Vector2(s0, s1)…]).
@@ -309,10 +368,10 @@ func _glissiere_cote(e: Dictionary, ch: Chemin, sd: float, o: float, s0: float, 
 		if t.y <= s0 or t.x >= s1:
 			continue
 		if t.x > a + 1.0:
-			glissiere(ch, sd * o, a, t.x)
+			glissiere(ch, sd * o, a, t.x, a > s0 or _est_debut(e, s0), true)
 		a = maxf(a, t.y)
 	if s1 > a + 1.0:
-		glissiere(ch, sd * o, a, s1)
+		glissiere(ch, sd * o, a, s1, a > s0 or _est_debut(e, s0), _est_fin(e, s1))
 
 
 func _deux_sens(e: Dictionary, ch: Chemin, s0: float, s1: float, w: float, accot: float) -> void:
@@ -332,6 +391,9 @@ func _rue(ch: Chemin, s0: float, s1: float) -> void:
 	for sd: float in [1.0, -1.0]:
 		_chant(ch, sd * 3.5, 0.15, -sd, s0, s1, BETON * 0.9)
 		_chant(ch, sd * 6.1, 0.13, sd, s0, s1, BETON * 0.8)
+		# bouts du trottoir (fermés par l'angle du carrefour quand il y en a un)
+		_face(ch.pos(s0, sd * 3.5), ch.pos(s0, sd * 6.1), 0.13, ch.pos(s0, sd * 3.5) - ch.tangente(s0), BETON * 0.8)
+		_face(ch.pos(s1, sd * 3.5), ch.pos(s1, sd * 6.1), 0.13, ch.pos(s1, sd * 3.5) + ch.tangente(s1), BETON * 0.8)
 	pointilles(ch, 0.0, 0.13, 3.0, 7.0, s0, s1)
 
 
@@ -401,25 +463,9 @@ static func _bande(c: Vector2, demi: Vector2, n: Vector2, de: float, a: float) -
 
 ## Face verticale du sol à la hauteur h, au décalage o, tournée vers la droite (vers = 1) ou la gauche (−1) du chemin.
 func _chant(ch: Chemin, o: float, h: float, vers: float, s0: float, s1: float, col: Color) -> void:
-	col.a = 0.0
-	st_route.set_color(col)
 	var st := ch.stations(12.0, s0, s1)
 	for i in st.size() - 1:
-		var p := ch.pos(st[i], o)
-		var q := ch.pos(st[i + 1], o)
-		var n := Vector3(-(q.y - p.y), 0, q.x - p.x).normalized() * vers
-		if vers < 0.0:
-			var x := p
-			p = q
-			q = x
-		st_route.set_normal(n)
-		var a := Vector3(p.x, 0, p.y)
-		var b := Vector3(q.x, 0, q.y)
-		var c := Vector3(q.x, h, q.y)
-		var d := Vector3(p.x, h, p.y)
-		# sens horaire vu de face
-		for v: Vector3 in ([a, b, c, a, c, d] if (b - a).cross(c - a).dot(n) < 0.0 else [a, c, b, a, d, c]):
-			st_route.add_vertex(v)
+		_face(ch.pos(st[i], o), ch.pos(st[i + 1], o), h, ch.pos(st[i], o + vers), col)
 
 
 ## Raccord avec la ville (js/45rv) : la chaussée de 14 m de la ville se resserre sur la largeur de la nationale.
@@ -443,19 +489,104 @@ func raccord_ville(e: Dictionary) -> void:
 	pointilles(ch, 0.0, 0.14, 3.0, 9.0, 0.0, l)
 
 
-## Placette de carrefour (js/45rn : nodePatch) : disque d'enrobé.
+## Placette de carrefour (js/45rn : nodePatch) : disque d'enrobé ; entre des rues, l'enrobé va jusqu'à chaque bouche et les
+## trottoirs tournent l'angle (le disque laissait l'herbe couper la chaussée).
 func placette(n: Dictionary) -> void:
-	var r: float = maxf(float(n.degage), 6.0)
-	var c := Vector3(n.x, Y_ROUTE - 0.002, n.z)
+	var bras := _bras(n)
+	if bras.size() >= 3 and bras.any(func(b: Dictionary) -> bool: return b.rue):
+		_carrefour(Vector2(n.x, n.z), bras)
+		return
+	# simple jonction : juste de quoi combler l'angle, sans déborder sur l'herbe
+	var r: float = float(n.degage) if n.has("jonction") else maxf(float(n.degage), 6.0)
+	var c := Vector2(n.x, n.z)
 	for i in 16:
-		var a0 := TAU * i / 16.0
-		var a1 := TAU * (i + 1) / 16.0
-		var p0 := c + Vector3(cos(a0), 0, sin(a0)) * r
-		var p1 := c + Vector3(cos(a1), 0, sin(a1)) * r
-		for p: Vector3 in [c, p0, p1]:
-			st_route.set_color(Color(ASPHALTE, SANS_VOIES))
-			st_route.set_normal(Vector3.UP)
-			_sommet(p, Vector2(p.x, p.z))
+		_triangle(c, c + Vector2.from_angle(TAU * i / 16.0) * r, c + Vector2.from_angle(TAU * (i + 1) / 16.0) * r, Y_ROUTE - 0.002, ASPHALTE)
+
+
+const DEMI_CHAUSSEE := {"rue": 3.5, "dep": 3.6, "nationale": 4.4, "chemin": 2.1, "bretelle": 4.4, "autoroute": 12.6}
+
+## Bouches des tronçons d'un nœud, dans l'ordre des angles : {p : milieu, d : direction qui s'éloigne, g : vers le bras suivant, w, rue}.
+func _bras(n: Dictionary) -> Array[Dictionary]:
+	var bras: Array[Dictionary] = []
+	for id: String in n.troncons:
+		var e := Reseau.principal().troncon_id(id)
+		var ch: Chemin = e.chemin
+		for bout in 2:
+			if (e.a if bout == 0 else e.b) != n:
+				continue
+			var s: float = float(e.coupe_a) if bout == 0 else float(e.longueur) - float(e.coupe_b)
+			var d := ch.tangente(s) * (1.0 if bout == 0 else -1.0)
+			bras.append({"p": ch.point(s), "d": d, "g": Vector2(-d.y, d.x), "w": DEMI_CHAUSSEE[e.classe], "rue": e.classe == "rue"})
+	bras.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a.d as Vector2).angle() < (b.d as Vector2).angle())
+	return bras
+
+
+func _carrefour(c: Vector2, bras: Array[Dictionary]) -> void:
+	var bordure := Color(BETON, DALLES)
+	for i in bras.size():
+		var a := bras[i]
+		var b := bras[(i + 1) % bras.size()]
+		var de: Vector2 = a.p + a.g * a.w
+		var vers: Vector2 = b.p - b.g * b.w
+		_triangle(c, a.p - a.g * a.w, de, Y_ROUTE, ASPHALTE)
+		# bord de la chaussée d'une bouche à la suivante : arrondi dans un angle, droit en face d'une rue qui débouche
+		var droit := absf((a.d as Vector2).cross(b.d)) < 0.3
+		var coin: Vector2 = (de + vers) * 0.5
+		if not droit:
+			coin = Geometry2D.line_intersects_line(de, a.d, vers, b.d)
+		var pas := 1 if droit else 6
+		var bord := PackedVector2Array()
+		for k in pas + 1:
+			var t := float(k) / pas
+			bord.append(de.lerp(coin, t).lerp(coin.lerp(vers, t), t))
+		var loin_a: Vector2 = a.p + a.g * 6.1
+		var loin_b: Vector2 = b.p - b.g * 6.1
+		for k in pas:
+			_triangle(c, bord[k], bord[k + 1], Y_ROUTE, ASPHALTE)
+			if not (a.rue and b.rue):
+				continue
+			var l0 := loin_a.lerp(loin_b, float(k) / pas)
+			var l1 := loin_a.lerp(loin_b, float(k + 1) / pas)
+			var m0 := bord[k].move_toward(l0, 0.25)
+			var m1 := bord[k + 1].move_toward(l1, 0.25)
+			_triangle(bord[k], bord[k + 1], m1, 0.15, bordure)
+			_triangle(bord[k], m1, m0, 0.15, bordure)
+			_triangle(m0, m1, l1, 0.13, TROTTOIR)
+			_triangle(m0, l1, l0, 0.13, TROTTOIR)
+			_face(bord[k], bord[k + 1], 0.15, c, BETON * 0.9)
+			if l0.distance_to(l1) > 0.1:
+				_face(l0, l1, 0.13, l0 * 2.0 - m0, BETON * 0.8)
+
+
+## Triangle de sol à la hauteur y, tourné vers le haut, texturé dans le repère du monde.
+func _triangle(a: Vector2, b: Vector2, c: Vector2, y: float, col: Color) -> void:
+	var aire := (b - a).cross(c - a)
+	if absf(aire) < 0.0001:
+		return
+	st_route.set_color(Color(col, minf(col.a, SANS_VOIES)))
+	st_route.set_normal(Vector3.UP)
+	for p: Vector2 in ([a, b, c] if aire > 0.0 else [a, c, b]):
+		_sommet(Vector3(p.x, y, p.y), p)
+
+
+## Face verticale du sol à la hauteur h entre p et q, tournée vers le point `vu`.
+func _face(p: Vector2, q: Vector2, h: float, vu: Vector2, col: Color) -> void:
+	var n := Vector2(-(q.y - p.y), q.x - p.x).normalized()
+	if n.dot(vu - p) < 0.0:
+		n = -n
+		var x := p
+		p = q
+		q = x
+	col.a = 0.0
+	st_route.set_color(col)
+	st_route.set_normal(Vector3(n.x, 0, n.y))
+	var a := Vector3(p.x, 0, p.y)
+	var b := Vector3(q.x, 0, q.y)
+	var c := Vector3(q.x, h, q.y)
+	var d := Vector3(p.x, h, p.y)
+	# sens horaire vu de face
+	for v: Vector3 in ([a, b, c, a, c, d] if (b - a).cross(c - a).dot(Vector3(n.x, 0, n.y)) < 0.0 else [a, c, b, a, d, c]):
+		st_route.add_vertex(v)
 
 
 ## Giratoire (js/45rn : hubSurface) : anneau, marquages, bordure surélevée, îlot bombé, collider de l'îlot.
@@ -511,6 +642,6 @@ func giratoire_ilot(h: Dictionary) -> void:
 		if nrm.y < 0.0:
 			nrm = -nrm
 		for p: Vector3 in [A, C, B] if (C - A).cross(B - A).dot(nrm) < 0.0 else [A, B, C]:
-			st_route.set_color(Color(0.36, 0.5, 0.25, 0.0))
+			st_route.set_color(HERBE)
 			st_route.set_normal(nrm)
 			st_route.add_vertex(p)

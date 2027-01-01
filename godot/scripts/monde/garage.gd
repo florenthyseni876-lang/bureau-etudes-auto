@@ -422,9 +422,9 @@ func _facade() -> void:
 		Outils3D.boite(self, Vector3(LARGEUR_PORTE + 0.6, 0.22, 0.6), Vector3(cx, PORTE_H + 0.1, e * 0.5), mat_cadre)
 		Outils3D.boite(self, Vector3(LARGEUR_PORTE, 0.1, 0.62), Vector3(cx, PORTE_H - 0.05, e * 0.5), mat_jaune)
 		Outils3D.boite(self, Vector3(LARGEUR_PORTE + 0.2, 0.03, 0.7), Vector3(cx, 0.015, e * 0.5), Outils3D.materiau(Color(0.5, 0.5, 0.5), 0.6, 0.7))
-		# applique extérieure au-dessus de la porte
-		Outils3D.boite(self, Vector3(0.5, 0.12, 0.35), Vector3(cx, PORTE_H + 0.45, -0.18), mat_cadre)
-		Outils3D.boite(self, Vector3(0.42, 0.03, 0.27), Vector3(cx, PORTE_H + 0.38, -0.2), mat_lampe)
+		# applique extérieure sur le linteau, sous l'enseigne qu'elle ne doit pas cacher
+		Outils3D.boite(self, Vector3(0.5, 0.1, 0.35), Vector3(cx, PORTE_H + 0.17, -0.2), mat_cadre)
+		Outils3D.boite(self, Vector3(0.42, 0.03, 0.27), Vector3(cx, PORTE_H + 0.11, -0.22), mat_lampe)
 		_tache_au_sol(Vector3(cx, 0.15, -3.2))
 		# porte sectionnelle relevée (panneaux nervurés sous le plafond) et ses rails
 		for k in 8:

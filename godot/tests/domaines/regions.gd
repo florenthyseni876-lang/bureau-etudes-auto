@@ -9,6 +9,7 @@ func tests() -> Array:
 	return [
 		["Réseau de la version web : autoroute, nationales, échangeurs", _test_reseau],
 		["Limitations et route sous la voiture", _test_limites],
+		["Carrefours de rues : l'enrobé sans trou d'une bouche à l'autre", _test_carrefours],
 		["Les Pins construits à l'approche : garage, concessions, zones", _test_pins],
 		["Parking des Pins : on y entre par les deux rues et on traverse chaque voie, haies garnies autour du joueur", _test_parking_pins],
 		["Terre-pleins du port : rien sur une chaussée, un trottoir, un bâtiment ni devant un quai de chargement", _test_terre_pleins],
@@ -74,6 +75,45 @@ func _test_reseau() -> Array:
 	ok = ok and ecarts.is_empty()
 	return [ok, "%d tronçons, %d giratoires ; autoroute %.1f km ; manquants : %s ; échangeurs mal placés : %s" % [
 		r.troncons.size(), r.giratoires.size(), km, ", ".join(manque) if manque else "aucun", ", ".join(ecarts) if ecarts else "aucun"]]
+
+
+## L'enrobé d'un carrefour de rues va sans trou d'une bouche à l'autre : pas d'herbe en travers de la chaussée.
+func _test_carrefours() -> Array:
+	var r := Reseau.principal()
+	var vus := 0
+	var trous := 0
+	var exemple := ""
+	for id: String in r.noeuds:
+		var n: Dictionary = r.noeuds[id]
+		if n.genre != "carrefour" or n.has("jonction") or (n.troncons as Array).size() < 3:
+			continue
+		var bras: Array = (n.troncons as Array).map(func(i: String) -> Dictionary: return r.troncon_id(i))
+		if not bras.any(func(e: Dictionary) -> bool: return e.classe == "rue"):
+			continue
+		vus += 1
+		var m := RouteMaillage.new()
+		m.placette(n)
+		for e: Dictionary in bras:
+			m.surface(e)
+		var sommets := m.st_route.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		for e: Dictionary in bras:
+			var demi: float = RouteMaillage.DEMI_CHAUSSEE[e.classe]
+			for k in 20:
+				var s := 0.27 + k * 0.45
+				for o: float in [-demi + 0.1, -1.0, 1.0, demi - 0.1]:
+					var p := (e.chemin as Chemin).pos(s if e.a == n else float(e.longueur) - s, o)
+					if not _couvert(sommets, p):
+						trous += 1
+						exemple = "%s %s" % [id, p]
+	return [vus >= 13 and trous == 0, "%d carrefours de rues, %d points sans enrobé %s" % [vus, trous, exemple]]
+
+
+func _couvert(sommets: PackedVector3Array, p: Vector2) -> bool:
+	for i in range(0, sommets.size(), 3):
+		var a := sommets[i]
+		if absf(a.y - RouteMaillage.Y_ROUTE) < 0.01 and Geometry2D.point_is_inside_triangle(p, Vector2(a.x, a.z), Vector2(sommets[i + 1].x, sommets[i + 1].z), Vector2(sommets[i + 2].x, sommets[i + 2].z)):
+			return true
+	return false
 
 
 func _test_limites() -> Array:

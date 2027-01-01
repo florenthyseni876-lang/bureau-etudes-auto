@@ -54,7 +54,7 @@ static func emprises() -> Array[Rect2]:
 
 
 ## Pose tous les arrêts ; `fixe` est fondu par Mobilier avec le reste de la rue.
-static func poser(ville: Ville, parent: Node3D, fixe: Node3D, t: Trottoir) -> void:
+static func poser(parent: Mobilier, fixe: Node3D, t: Trottoir) -> void:
 	var sols := RouteMaillage.new()
 	var dalles: Array = []
 	var halos: Array = []
@@ -75,10 +75,10 @@ static func poser(ville: Ville, parent: Node3D, fixe: Node3D, t: Trottoir) -> vo
 	# plafonnier : allumé avec les lampadaires ; rond de lumière au sol, sans vraie lumière
 	var plafond := BoxMesh.new()
 	plafond.size = Vector3(2.6, 0.04, 0.12)
-	Outils3D.multimesh(parent, plafond, dalles, ville.mobilier.materiau_ampoule, [], PORTEE).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.petite_piece(Outils3D.multimesh(parent, plafond, dalles, parent.materiau_ampoule), dalles, PORTEE).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var disque := PlaneMesh.new()
 	disque.size = Vector2.ONE
-	var ronds := Outils3D.multimesh(parent, disque, halos, DecorRegion.mat_seuil(), [], PORTEE)
+	var ronds := parent.petite_piece(Outils3D.multimesh(parent, disque, halos, DecorRegion.mat_seuil()), halos, PORTEE)
 	ronds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	DecorRegion.halo_de_nuit(ronds)
 
