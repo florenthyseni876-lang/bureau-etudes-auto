@@ -8,6 +8,7 @@ func tests() -> Array:
 		["Corps du bus : trois finesses, dix-huit baies, feux et intérieur éclairé la nuit", _test_corps],
 		["Nombre de bus : réglage de qualité, heures de service, circulation coupée", _test_nombre],
 		["Dix minutes à trois bus, 40 voitures et 60 piétons : tous les arrêts servis ; carrefours et entrées de garage libres, aucun contact", _test_service],
+		["Les dix arrêts : porte du milieu devant l'abri, rien dans la caisse du bus de l'approche au départ, les gens montent et partent avec lui", _test_montee],
 		["Un bus à l'arrêt : chaque porte de garage garde sa sortie ; les voitures passent à sa gauche", _test_sorties],
 		["Le joueur à pied devant un bus : il s'arrête sans le toucher, puis repart", _test_joueur_devant],
 		["Voiture du joueur laissée vide dans la voie : le bus la contourne sans la toucher, lancé comme arrêté derrière elle ; en travers de la rue, il attend, et s'en va hors de vue", _test_laissee_la],
@@ -219,6 +220,67 @@ func _test_sorties() -> Array:
 	_fin(c)
 	return [ranges == ArretsBus.ARRETS.size() and ecart < 0.35 and portes > 5 and marge > 1.0 and passee and not touche and mini_v > 2.0,
 		"%d arrêts ; bus à %.2f m au plus de sa place ; %d portes, il reste au moins %.1f m à une voiture qui sort (arrêt %s) ; une voiture le longe à %.0f km/h au moins, sans le toucher : %s" % [ranges, ecart, portes, marge, ou, mini_v * 3.6, not touche]]
+
+
+func _test_montee() -> Array:
+	var c := _ville(0, 1, 1)
+	var heure := Partie.minute
+	Partie.minute = 8.5 * 60.0
+	var fautes: Array[String] = []
+	var montes := 0
+	var longs := 0.0
+	var boite := BoxShape3D.new()
+	boite.size = Vector3(2.9, 2.3, CorpsBus.L)            # rétroviseurs compris
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = boite
+	q.collision_mask = Outils3D.COUCHE_MURS
+	for a in ArretsBus.ARRETS:
+		c.bus.vider()
+		c.habitues.vider()
+		c.joueur_fixe = Vector3(a.x * 0.97, 0, a.z * 0.97)
+		var g := c.bus.lignes[a.ligne]
+		var nez := g.projeter(Vector2(a.x, a.z) - ArretsBus.droite(a) * (Ville.STATIONNEMENT - Circulation.VOIE), 3.0)
+		var b := c.bus.poser(a.ligne, nez - BusVille.PORTE_A_FAUX - 32.0)
+		var attendaient := -1
+		var t := 0.0
+		var arret_t := 0.0
+		while t < 60.0:
+			c.etape(0.05)
+			c.habitues.ecrire(0.05)
+			t += 0.05
+			var pose := Transform3D(Basis(Vector3.UP, b.ry), Vector3(b.x, 1.65, b.z))
+			q.transform = pose
+			for x in jeu.get_world_3d().direct_space_state.intersect_shape(q, 4):
+				if fautes.size() < 6:
+					fautes.append("%s : %s dans la caisse" % [a.nom, (x.collider as Node).name])
+			var a_bord := 0
+			for p in c.habitues.gens:
+				if p.on and p.place.genre == "abribus":
+					var l := c.habitues._dans_le_bus(b, p)
+					a_bord += 1 if not p.route.is_empty() else 0
+					# dans la tôle, ailleurs qu'à la porte du milieu
+					if absf(l.x) < 1.5 and absf(l.y) < 6.0 and (absf(l.x) > 1.05 and absf(l.y - Habitues.PORTE) > 0.1 or p.route.is_empty()) and fautes.size() < 6:
+						fautes.append("%s : quelqu'un dans la tôle en %s" % [a.nom, l])
+			if b.a_l_arret:
+				arret_t += 0.05
+				if attendaient < 0:
+					attendaient = c.habitues.gens.filter(func(p: Dictionary) -> bool: return p.on and p.place.genre == "abribus" and Vector2(p.x - a.x, p.z - a.z).length() < 12.0).size()
+					var abri := ArretsBus.point(a, ArretsBus.ABRI, ArretsBus.RECUL_ABRI)
+					var d := absf(c.habitues._dans_le_bus(b, {"x": abri.x, "z": abri.y}).y - float(CorpsBus.PORTES[1][0]))
+					if d > 1.0:
+						fautes.append("%s : porte à %.1f m du milieu de l'abri" % [a.nom, d])
+			elif attendaient >= 0 and arret_t > 0.0 and Vector2(b.x - a.x, b.z - a.z).length() > 12.0:
+				var dedans := c.habitues.gens.filter(func(p: Dictionary) -> bool: return p.on and is_same(p.bord, b) and absf(c.habitues._dans_le_bus(b, p).x) < 0.1).size()
+				if a_bord > dedans or dedans > attendaient:
+					fautes.append("%s : %d attendaient, %d dans l'allée" % [a.nom, attendaient, dedans])
+				montes += attendaient
+				break
+		longs = maxf(longs, arret_t)
+		if arret_t <= 0.0 or t >= 60.0:
+			fautes.append("%s : pas servi" % a.nom)
+	Partie.minute = heure
+	_fin(c)
+	return [fautes.is_empty() and montes >= 10 and longs < 16.0, "%d voyageurs attendaient aux %d arrêts ; arrêt le plus long %.0f s ; %s" % [montes, ArretsBus.ARRETS.size(), longs, "rien à redire" if fautes.is_empty() else " | ".join(fautes)]]
 
 
 func _test_joueur_devant() -> Array:
