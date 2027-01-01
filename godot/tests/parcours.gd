@@ -8,9 +8,9 @@ extends "res://tests/bilan_patron.gd"
 ## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `magasin` : hypothèse, le patron va chercher les pièces au lieu d'attendre l'express ; `loin` : achète aussi un troisième et un quatrième garage, en cumul compris ; `un_garage` : n'en achète pas d'autre ; `seul`, `un` : patron sans salarié, avec un seul ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
 ## `fonde` : va jusqu'à sa marque. L'employé diplômé entre au Centre technique et y fait sa mission chaque jour (la voiture de base la plus proche,
 ## puis les conseils du jeu) ; dès que les conditions sont réunies, chacun fonde, et la partie s'arrête.
-## Hypothèses (rien de tout cela n'est dans le jeu) : `delai`, le temps promis court depuis la prise en charge ; `etoile`, une bonne note compte double
-## pour les étoiles du garage ; `prix`, le patron monte son taux horaire de 10 % après une semaine où des clients sont repartis, le baisse sinon ;
-## `soigneux`, un petit défaut sur dix voitures au lieu d'une sur quatre.
+## Façons de jouer : `prix`, le patron monte son taux horaire de 10 % après une semaine où trois clients sont repartis, le baisse de 5 % sinon ;
+## `conseil`, il le monte seulement quand son garage a au moins 60 de réputation (4 étoiles), et revient au tarif normal en dessous. Hypothèse, pas dans le jeu :
+## `etoile`, une bonne note compte double pour les étoiles du garage ; `soigneux`, un petit défaut sur dix voitures au lieu d'une sur quatre.
 ## de l'expérience). Une ligne JOUR par jour : ce qui est nouveau, l'objectif affiché, l'argent, ce qu'il pourrait acheter, les pertes.
 
 var parcours := "employe"
@@ -413,9 +413,15 @@ func _gerer(car: Carriere, z: String) -> void:
 	var eq := car.employes
 	var pa := car.patron
 	pa.suivre_courantes(z, 1, 3)
-	if "prix" in OS.get_cmdline_user_args() and Partie.jour % 7 == 2:
+	var suit := "conseil" in OS.get_cmdline_user_args()
+	if (suit or "prix" in OS.get_cmdline_user_args()) and Partie.jour % 7 == 2:
 		var partis := int(pertes.get("trop d'attente à l'accueil", 0))
-		pa.fixer_prix(z, pa.taux(z) * (1.1 if partis - _partis_avant >= 3 else 0.95), null)
+		var trop := partis - _partis_avant >= 3
+		if suit:
+			pa.fixer_prix(z, pa.taux(z) * 1.1 if trop and pa.reputation(z) >= 60.0 else (pa.taux_base(z) if pa.reputation(z) < 60.0 else pa.taux(z)), null)
+		else:
+			pa.fixer_prix(z, pa.taux(z) * (1.1 if trop else 0.95), null)
+		print("PRIX;%d;%s;%.0f €/h (normal %.0f);%d partis" % [Partie.jour, z, pa.taux(z), pa.taux_base(z), partis - _partis_avant])
 		_partis_avant = partis
 	if float(s.compte) < 150.0 and Partie.argent > 700.0:
 		car.apporter(z, 500.0)
@@ -519,22 +525,25 @@ func _travailler(depots: bool) -> float:
 				else:
 					_perdu("bloqué : " + r.left(70))
 				continue
-			if "delai" in OS.get_cmdline_user_args() and not o.has("depot"):
-				o.promis = float(o.promis) + maxf(0.0, a.t_ouvert() - float(o.ot0))
 			var bareme := 0.0
 			for id: String in o.done:
 				bareme += float(Catalogues.piece(id).mo)
 			Partie.minute = m0
 			if hasard.randf() < (0.1 if "soigneux" in OS.get_cmdline_user_args() else 0.25):
 				o.nm = float(o.get("nm", 0.0)) + 1.0
+			var pris := 75.0 + 2.0 * bareme if a_la_main else MANOEUVRES + bareme
+			Partie.minute = m0 + pris                     # rendue à la fin du travail : c'est là que le retard se juge
 			if a.t_ouvert() > float(o.promis) + 30.0 and not depots:
 				retards += 1
 			var g: GarageAtelier = a.garages[str(o.zone)]
 			a.voiture_de(o).placer(g.places[0][0], float(g.places[0][1]))
+			var suivant: float = a.prochain.get(str(o.zone), 0.0)
 			a.rendre(o)
+			Partie.minute = m0
+			a.prochain[str(o.zone)] = maxf(suivant, a.t_abs() + 4.0)      # pendant ce travail, des clients arrivent comme d'habitude
 			Interface.fermer_tout()
 			_tenir_le_pont(str(o.zone), int(ponts[0]))
-			return 75.0 + 2.0 * bareme if a_la_main else MANOEUVRES + bareme
+			return pris
 	return 0.0
 
 
