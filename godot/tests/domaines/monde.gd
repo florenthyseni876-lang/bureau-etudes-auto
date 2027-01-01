@@ -606,7 +606,7 @@ func _test_sols() -> Array:
 	var faux: Array[String] = []
 	var ch := Chemin.new(PackedVector2Array([Vector2(1000, 20), Vector2(1000, 60)]))
 	var m := RouteMaillage.new()
-	m._rue(ch, 0.0, 40.0)
+	m._rue({"a": {"genre": "bout"}, "b": {"genre": "bout"}, "chemin": ch}, ch, 0.0, 40.0)
 	m.dalle(Rect2(1010, 20, 9, 9), 0.02, Color(0.15, 0.15, 0.155, 1.0))
 	var t := m.st_route.commit().surface_get_arrays(0)
 	var vus := {}
