@@ -10,6 +10,7 @@ func tests() -> Array:
 		["Atelier à deux : le même geste demandé deux fois n'est fait, payé et compté qu'une fois", _test_atelier_double],
 		["Atelier à deux : l'invité cherche la panne, la trouve, la répare geste par geste, rend la voiture et est payé une fois", _test_panne],
 		["Atelier à deux : vidange par l'invité, voiture menée sur le pont, gestes tenus", _test_atelier_vidange],
+		["Atelier à deux : écrous de roue par l'invité : la première roue un par un, la suivante d'un seul geste, une demande répétée ne fait rien de plus", _test_ecrous],
 		["Atelier à deux : l'invité part ou est coupé, ses pièces reviennent, rien ne change chez l'hôte", _test_atelier_depart],
 		["Atelier à deux : la partie de l'invité n'est jamais remplacée par celle de l'hôte", _test_atelier_sauvegarde],
 		["Atelier à deux : demandes truquées, de trop loin, répétées", _test_atelier_triche],
@@ -336,6 +337,32 @@ func _test_atelier_vidange() -> Array:
 	var niveau := float(e.call().verse)
 	await _images(60)
 	r.arrete = float(e.call().verse) == niveau
+	b.queue_free()
+	return _bilan(r)
+
+
+func _test_ecrous() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	var a := jeu.atelier
+	r.uni = await _debut(b)
+	var o := await _voiture_sur_pont({"travaux": ["pneus"], "nom": "Pneus", "rend": false})
+	var id: String = o.id
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(id) and x.ordres[id].etat == "travail" and not x.ordres[id].gestes.is_empty())
+	await _pied(b, _a_cote(o))
+	var roue := func(i: int) -> Array: return (a.familles_de(o).filter(func(f: GestesTravail) -> bool: return f is GestesFreins)[0] as GestesFreins).e.w[i].n
+	var n: int = roue.call(0).size()
+	for j in n:
+		await b.dire("point", ["freins:%s:ecrou:0:%d" % [id, j], "fait"])
+		r["un_par_un_%d" % j] = await _jusqua(func() -> bool: return roue.call(0).count(1) == j + 1, 8.0)
+	r.autres = roue.call(1).count(3) == n
+	var vus := func(x: Dictionary) -> bool: return x.ordres[id].gestes.any(func(g: Dictionary) -> bool: return g.has("premiere") and int(g.premiere) == 0 and g.w[0].n.count(1.0) == n)
+	r.image = not (await _vu(b, vus)).is_empty()
+	for k in 2:
+		await b.dire("point", ["freins:%s:ecrou:1:0" % id, "fait"])
+	r.d_un_coup = await _jusqua(func() -> bool: return roue.call(1).count(1) == n, 8.0)
+	await _images(30)
+	r.pas_deux_fois = roue.call(1).count(1) == n and roue.call(2).count(3) == n
 	b.queue_free()
 	return _bilan(r)
 
