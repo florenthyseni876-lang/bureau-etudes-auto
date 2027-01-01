@@ -356,21 +356,19 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		Interface.fermer_tout()
 		await _images(40)
 		return pris
-	if pas.contains("pas au milieu du pont"):      # il ne sait pas braquer pour redresser : on le remet dans l'axe, devant la porte
-		dire("DE TRAVERS sur le pont (cap %.2f) : remise dans l'axe par le script" % v.physique.ry)
+	if pas.contains("faites-la placer"):
 		await _lire("de travers")
-		v.placer(jeu.garage.approche_pont(0), jeu.garage.cap_pont())
+		for i: Interactif in jeu.interactions.liste:
+			if i.est_visible() and i.texte() == "Faire placer la voiture":
+				dire("FAIT PLACER la voiture sur le pont (cap %.2f)" % v.physique.ry)
+				return await _agir(i)
+		dire("« FAIRE PLACER » INTROUVABLE")
+		return false
+	if pas.contains("pas au milieu du pont"):      # il ne sait pas braquer : il reprend le volant, ne fait pas mieux et redescend
+		dire("DE TRAVERS sur le pont (cap %.2f)" % v.physique.ry)
+		await _lire("de travers")
 		jeu.monter(v)
-		await _images(20)
-		v.commande_externe = {"gaz": 0.35, "volant": 0.0}
-		var c: Vector3 = jeu.garage.ponts[0].global_position
-		for i in 1200:
-			if Vector2(v.position.x - c.x, v.position.z - c.z).length() < 1.2:
-				break
-			await get_tree().physics_frame
-		v.commande_externe = {"gaz": 0.0, "volant": 0.0, "frein": true}
-		await _images(60)
-		v.commande_externe = {}
+		await _images(300)
 		await _action("voiture")
 		await _images(30)
 		return true

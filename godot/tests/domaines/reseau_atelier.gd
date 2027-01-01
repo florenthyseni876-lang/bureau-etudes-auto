@@ -10,6 +10,8 @@ func tests() -> Array:
 		["Atelier à deux : le même geste demandé deux fois n'est fait, payé et compté qu'une fois", _test_atelier_double],
 		["Atelier à deux : l'invité cherche la panne, la trouve, la répare geste par geste, rend la voiture et est payé une fois", _test_panne],
 		["Atelier à deux : vidange par l'invité, voiture menée sur le pont, gestes tenus", _test_atelier_vidange],
+		["Atelier à deux : écrous de roue par l'invité : la première roue un par un, la suivante d'un seul geste, une demande répétée ne fait rien de plus", _test_ecrous],
+		["Atelier à deux : l'invité met deux fois la voiture de travers sur le pont, puis la fait placer : l'hôte la pose, les deux la voient droite", _test_placer],
 		["Atelier à deux : l'invité part ou est coupé, ses pièces reviennent, rien ne change chez l'hôte", _test_atelier_depart],
 		["Atelier à deux : la partie de l'invité n'est jamais remplacée par celle de l'hôte", _test_atelier_sauvegarde],
 		["Atelier à deux : demandes truquées, de trop loin, répétées", _test_atelier_triche],
@@ -113,11 +115,14 @@ func _test_atelier_travail() -> Array:
 	var a := jeu.atelier
 	r.uni = await _debut(b)
 	a.gestes_detailles = false
+	a.stats.faits = {"batterie": 1}
 	await _pied(b, a.garages["garage1"].comptoir.global_position + Vector3(1.0, 0, 0))
 	var o := await _client({"travaux": ["batterie"], "nom": "Batterie", "rend": false})
 	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id))
 	await b.dire("agir", ["accepter", o.id, ""])
 	r.accepte = await _jusqua(func() -> bool: return o.etat == "travail")
+	# l'hôte a déjà changé une batterie, pas l'invité : pour lui, pas de délai
+	r.premiere_invite = o.has("premiere") and float(o.promis) >= 1.0e9 and a.stats.faits.has("batterie")
 	var stock := a.stock.qte("garage1", "batterie")
 	await _pied(b, a.garages["garage1"].etagere.global_position + Vector3(0.8, 0, 0))
 	await b.dire("agir", ["prendre", "garage1", "batterie"])
@@ -145,6 +150,9 @@ func _test_atelier_travail() -> Array:
 	r.xp_hote = JSON.stringify(a.xp) == xp
 	var d := await _vu(b, func(x: Dictionary) -> bool: return float(x.xp.electricite) > 900.0 or float(x.xp.entretien) > 900.0)
 	r.xp_invite = not d.is_empty()
+	# la prochaine ne sera plus sa première, chez lui non plus ; l'hôte garde les siennes
+	r.faits_invite = not (await _vu(b, func(x: Dictionary) -> bool: return "batterie" in x.faits)).is_empty() and _s().atelier.faits_ami.has("batterie")
+	r.faits_hote = a.stats.faits.keys() == ["batterie"]
 	var refus := await _refus(b, r)
 	b.queue_free()
 	return [r.values().all(func(x: bool) -> bool: return x), "%s · payé %s%s" % [r, Partie.euros(paye), refus]]
@@ -340,6 +348,59 @@ func _test_atelier_vidange() -> Array:
 	return _bilan(r)
 
 
+func _test_ecrous() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	var a := jeu.atelier
+	r.uni = await _debut(b)
+	var o := await _voiture_sur_pont({"travaux": ["pneus"], "nom": "Pneus", "rend": false})
+	var id: String = o.id
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(id) and x.ordres[id].etat == "travail" and not x.ordres[id].gestes.is_empty())
+	await _pied(b, _a_cote(o))
+	var roue := func(i: int) -> Array: return (a.familles_de(o).filter(func(f: GestesTravail) -> bool: return f is GestesFreins)[0] as GestesFreins).e.w[i].n
+	var n: int = roue.call(0).size()
+	for j in n:
+		await b.dire("point", ["freins:%s:ecrou:0:%d" % [id, j], "fait"])
+		r["un_par_un_%d" % j] = await _jusqua(func() -> bool: return roue.call(0).count(1) == j + 1, 8.0)
+	r.autres = roue.call(1).count(3) == n
+	var vus := func(x: Dictionary) -> bool: return x.ordres[id].gestes.any(func(g: Dictionary) -> bool: return g.has("premiere") and int(g.premiere) == 0 and g.w[0].n.count(1.0) == n)
+	r.image = not (await _vu(b, vus)).is_empty()
+	for k in 2:
+		await b.dire("point", ["freins:%s:ecrou:1:0" % id, "fait"])
+	r.d_un_coup = await _jusqua(func() -> bool: return roue.call(1).count(1) == n, 8.0)
+	await _images(30)
+	r.pas_deux_fois = roue.call(1).count(1) == n and roue.call(2).count(3) == n
+	b.queue_free()
+	return _bilan(r)
+
+
+func _test_placer() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	var a := jeu.atelier
+	r.uni = await _debut(b)
+	var o := await _client({"tpl": "vidange", "rend": false})
+	a.accepter(o)
+	var id: String = o.id
+	var p: PontElevateur = a.garage_de(o).ponts[0]
+	var v := a.voiture_de(o)
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(id) and x.ordres[id].etat == "travail")
+	await _pied(b, _a_cote(o))
+	await b.dire("point", ["pont", "fait"])
+	for k in 2:
+		r["mene_%d" % k] = await b.dire("mener", [id, p.global_position.x + 0.3, p.global_position.z, p.global_rotation.y + 1.2]) \
+			and await _jusqua(func() -> bool: return v.verrouillee, 8.0) and await _jusqua(func() -> bool: return not v.verrouillee and PontElevateur.proche(v) == p, 20.0)
+		r["de_travers_%d" % k] = p.voiture_en_place() == null
+	await _pied(b, p.commande.global_position + Vector3(0.6, 0, 0))
+	await b.dire("point", ["pont", "fait"])
+	r.placee = await _jusqua(func() -> bool: return p.voiture_en_place() == v, 8.0) and p.hauteur < 0.01
+	r.vue = not (await _vu(b, func(x: Dictionary) -> bool: return absf(x.ordres[id].x - p.global_position.x) < 0.05 and absf(x.ordres[id].z - p.global_position.z) < 0.05)).is_empty()
+	await b.dire("point", ["pont", "fait"])
+	r.levee = await _jusqua(func() -> bool: return p.voiture == v and p.hauteur > 0.5, 20.0)
+	b.queue_free()
+	return _bilan(r)
+
+
 func _test_atelier_depart() -> Array:
 	var r := {}
 	var b := Partenaire.new()
@@ -409,11 +470,14 @@ func _test_atelier_sauvegarde() -> Array:
 	Partie.jour = 30
 	# il gagne un peu d'expérience pendant la partie, puis part
 	_s().atelier.xp_ami["freinage"] = 950.0
+	_s().atelier.faits_ami["pneus"] = 1
+	a.stats.faits = {"batterie": 1}
 	await _vu(b, func(x: Dictionary) -> bool: return x.xp.freinage == 950.0)
 	await b.dire("quitter_a_deux")
 	d = await _vu(b, func(x: Dictionary) -> bool: return not x.invite)
 	r.retrouvee = not d.is_empty() and d.argent == 777.0 and d.jour == 1 and d.ordres.is_empty() and d.xp.freinage == 950.0 and float(d.xp.get("moteur", 0.0)) == 0.0
 	r.disque = not d.is_empty() and d.disque.partie.argent == 777.0 and d.disque.sections.atelier.xp.freinage == 950.0
+	r.faits = not d.is_empty() and "pneus" in d.faits and not "batterie" in d.faits and d.disque.sections.atelier.stats.faits.has("pneus")
 	r.tuning_reprend = not d.is_empty() and d.tuning.actif and d.tuning.commandes == seul.commandes and is_equal_approx(d.tuning.usure, seul.usure)
 	r.usure_reprend = not d.is_empty() and d.usure_active and d.depannage_actif
 	# coupure nette au milieu : le disque a toujours sa partie
@@ -469,9 +533,9 @@ func _test_atelier_triche() -> Array:
 	await ici.call(Vector3(200, 0, 200))
 	r.pas_de_resultats = Partie.argent == argent and Partie.jour == 1 and JSON.stringify(a.stock.ecrire()) == stock and s.a_deux()
 	# une expérience absurde est bornée, une seule fois ; rien d'inconnu n'entre
-	tom.t.envoyer(1, MessagesReseau.ecrire("capacites", {"xp": {"moteur": 1e30, "electricite": 900.0, "vol": 5.0}, "outils": {"cle_dyn": 1.0, "canon": 1.0}}), true)
+	tom.t.envoyer(1, MessagesReseau.ecrire("capacites", {"xp": {"moteur": 1e30, "electricite": 900.0, "vol": 5.0}, "outils": {"cle_dyn": 1.0, "canon": 1.0}, "faits": ["huile", "lingot", 3.0]}), true)
 	await tour.call(func() -> bool: return not s.atelier.xp_ami.is_empty())
-	r.bornee = s.atelier.xp_ami.moteur == AtelierADeux.XP_MAX and not s.atelier.xp_ami.has("vol") and not s.atelier.mains.outils.has("canon")
+	r.bornee = s.atelier.xp_ami.moteur == AtelierADeux.XP_MAX and not s.atelier.xp_ami.has("vol") and not s.atelier.mains.outils.has("canon") and s.atelier.faits_ami == {"huile": 1}
 	# de l'autre bout de la ville
 	r.loin = await action.call("capot", o.id, "1") == "Approchez-vous." and await action.call("prendre", "garage1", "huile") == "Approchez-vous." and int(o.st.capot) == 0
 	await ici.call(_a_cote(o))

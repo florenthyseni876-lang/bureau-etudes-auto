@@ -218,6 +218,7 @@ func _boutons_vus() -> Array:
 
 ## Va devant un point et le vise, comme un joueur : un endroit dégagé d'où il est bien la cible.
 func _viser(i: Interactif) -> bool:
+	LigneTouches.apprendre("pieton", "marcher")      # posé d'un coup devant le point : un joueur y aurait marché
 	var p := i.position()
 	for r: float in [1.1, 0.8, 1.6, 2.1]:
 		for k in 12:
@@ -256,6 +257,7 @@ func _agir(i: Interactif) -> bool:
 
 
 func _conduire(v: Voiture, points: Array[Vector3]) -> void:
+	LigneTouches.apprendre("volant", "conduire")
 	var c := ConducteurAuto.new()
 	jeu.add_child(c)
 	c.vitesse_croisiere = 10.0

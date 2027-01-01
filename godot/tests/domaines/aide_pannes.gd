@@ -24,6 +24,8 @@ func _test_pannes(moitie: int) -> Array:
 func _test_comptoir() -> Array:
 	var a := jeu.atelier
 	a.vidange_vue = true            # la toute première voiture n'a pas de délai
+	var faits: Dictionary = a.stats.get("faits", {}).duplicate()
+	(a.stats.get_or_add("faits", {}) as Dictionary).merge({"huile": 1, "filtre_huile": 1})      # ni un travail fait pour la première fois
 	var l := []
 	for cas: Array in [[{"tpl": "vidange"}, true], [{"tpl": "vidange"}, false], [{"symp": "demarre"}, true]]:
 		var o := a.faire_venir_client(true, (cas[0] as Dictionary).merged({"mdl": "clio5"}), "garage1")
@@ -41,6 +43,7 @@ func _test_comptoir() -> Array:
 		Interface.fermer_tout()
 		a._vider()
 		await _images(3)
+	a.stats.faits = faits
 	var ok: bool = "huile moteur 5W-30" in l[0][0] and "filtre à huile" in l[0][0] and "demain" in l[0][0] and "retard" in l[0][0] and l[0][1] and l[1] == ["", false] and l[2] == ["", false]
 	return [ok, "rupture : « %s » ; en stock : rien %s ; panne : rien %s" % [l[0][0], l[1][0] == "", l[2][0] == ""]]
 

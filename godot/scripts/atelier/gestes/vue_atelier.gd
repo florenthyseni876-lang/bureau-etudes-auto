@@ -428,7 +428,7 @@ func entrees(it: Interactif) -> Array:
 	var fam := famille(it.nom)
 	var lab := _sans_numero(it.texte())
 	var memes := cibles().filter(func(c: Interactif) -> bool: return famille(c.nom) == fam and _sans_numero(c.texte()) == lab)
-	if memes.size() > 1 and not it.continu:
+	if memes.size() > 1 and not it.continu and not " les écrous " in it.texte():      # ce geste-là les fait déjà tous (GestesFreins)
 		l.append({"lab": "%s — tous (%d)" % [_court(it.texte()), memes.size()], "possible": _suivante(fam, lab) != null, "raison": r, "serie": true, "n": memes.size()})
 	return l
 

@@ -31,6 +31,7 @@ var xp := {}                          ## compétence → points d'expérience (j
 var reputation := 0.0                 ## 0 à 100 (js/41 MW.S.rep)
 var stats := {"rendues": 0, "note": 0, "gain": 0.0}
 var hist: Array = []                  ## 15 dernières voitures rendues
+var mal_placees := {}              ## ordre → descentes de suite sans être bien placé sur le pont (PlacementPont)
 var ordres: Array = []                ## ordres en cours (dictionnaires JSON, voir ReglesAtelier)
 var file: Array = []                  ## clients en attente à l'accueil (sans voiture) : {client, ot, zone, warn}
 var seq := 0
@@ -250,7 +251,9 @@ func _garages_du_monde() -> void:
 
 
 ## Garage d'une région construit quand le joueur s'en approche : l'atelier le prend en charge à ce moment-là.
-func _sur_evenement(nom: String, _d: Dictionary) -> void:
+func _sur_evenement(nom: String, d: Dictionary) -> void:
+	if nom == "joueur:descend" and d.get("voiture") is Voiture:
+		PlacementPont.descendu(self, d.voiture)
 	if nom == "monde:garage_construit":
 		_garages_du_monde()
 		for o: Dictionary in ordres:
@@ -937,9 +940,23 @@ func accepter(o: Dictionary = {}) -> void:
 	Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
 
 
+## La première fois de chaque travail, le retard ne compte pas : on apprend (écart voulu avec le web, PARITE.md). Le web compte le délai
+## depuis l'arrivée du client : quatre pneus faits pour la première fois dépassent toujours les 180 min promises.
+func sans_delai(o: Dictionary) -> bool:
+	return not o.has("noir") and not o.has("staff") and EtapeSuivante.nouveau(self, o)
+
+
+## À la prise en charge, et pour une panne quand sa cause est connue. Chez l'invité, c'est l'hôte qui décide.
+func _premiere_fois(o: Dictionary) -> void:
+	if not mandataire.is_valid() and sans_delai(o):
+		o.promis = 1.0e9
+		o.premiere = true
+
+
 ## Le client a donné ses clés : gestes, portières, et il va attendre dans la cour.
 func confier(o: Dictionary) -> void:
 	o.etat = "travail"
+	_premiere_fois(o)
 	var v := voiture_de(o)
 	if v:
 		v.verrouillee = false
@@ -1043,8 +1060,11 @@ func suivi_de(o: Dictionary, ev: Dictionary) -> Dictionary:
 
 ## Une pièce usagée déposée part dans l'inventaire (js/41 doDep).
 func deposer_usagee(o: Dictionary, id: String) -> bool:
+	var savait := Diagnostic.trouvee(o)
 	o.rem[id] = 1
 	o.insp[id] = 1
+	if not savait and Diagnostic.trouvee(o):
+		_premiere_fois(o)
 	return inventaire.ajouter({"k": "usagee", "id": id, "u": int(o.parts[id].u), "job": o.id, "pv": PiecesAuto.prix(str(o.mdl), id),
 		"car": nom_voiture(o), "rend": true if o.get("rend", false) else null})
 
@@ -1201,8 +1221,7 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 	elif total > 0.0:
 		mouvement(total, "Voiture rendue : %s" % nom_voiture(o), compte)
 	stats.rendues = int(stats.rendues) + 1
-	if qui != "g":                      # travaux déjà faits une fois : l'aide ne les accompagne plus (EtapeSuivante.nouveau)
-		(stats.get_or_add("faits", {}) as Dictionary).merge(o.done)
+	(stats.get_or_add("faits", {}) as Dictionary).merge(o.done)      # travaux déjà faits une fois (EtapeSuivante.nouveau) ; à deux, à celui qui rend la voiture
 	if o.get("symp") is Dictionary:
 		stats.pannes = int(stats.get("pannes", 0)) + 1
 	stats.note = int(stats.note) + int(ev.note)
@@ -1619,6 +1638,7 @@ func inspecter(o: Dictionary, id: String) -> String:
 		o.insp[id] = 1
 		if o.get("symp") is Dictionary and Diagnostic.trouvee(o):
 			if not savait:
+				_premiere_fois(o)
 				Interface.notifier("Cause trouvée : %s. Les étapes de la réparation sont affichées." % PiecesAuto.nom(str(o.mdl), id).to_lower(), "bien")
 			_brancher_gestes(o)
 		o.ni = int(o.ni) + 1
@@ -1756,6 +1776,8 @@ func prendre_en_charge(o: Dictionary, reprendre := false) -> String:
 		return ""
 	if qui != "" and not o.is_empty() and not o.has("noir") and not o.has("staff") and (reprendre or str(o.get("resp", "")) == ""):
 		o.resp = qui
+		if reprendre and o.get("etat", "") == "travail":
+			_premiere_fois(o)               # reprise à l'autre : pour lui, c'est peut-être nouveau
 	return ""
 
 
@@ -2197,6 +2219,7 @@ func reprendre_mains(objets: Array) -> void:
 
 
 func _vider() -> void:
+	mal_placees.clear()
 	_en_chemin = ""
 	for o: Dictionary in ordres.filter(a_moi):
 		fermer_a_moi(o)      # c'est la voiture du joueur : elle reste

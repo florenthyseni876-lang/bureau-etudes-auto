@@ -105,6 +105,8 @@ var ambiance := 0.8           ## volume de l'ambiance de la ville (js/40x : bea.
 var boite_manuelle := false   ## passages au choix du joueur (rapport_plus / rapport_moins) ; sinon boîte automatique comme le web
 var afficher_performances := false   ## compteur d'images par seconde (F3)
 var fiche_repliee := false         ## atelier : la fiche de travail ne montre que la prochaine étape (js/61, touche I)
+var touches_toutes := false         ## la ligne des touches reste entière (LigneTouches)
+var touches_sues := PackedStringArray()      ## touches dont le joueur s'est déjà servi : « pieton:carte »
 var outils_soi_meme := true        ## atelier : les outils se prennent à la servante ; sinon on les a toujours sur soi
 var gestes_detailles := true       ## atelier et tuning : chaque pièce se fait à la main ; sinon les boutons des panneaux suffisent
 var etape_suivante := 0            ## indice dans ETAPES_SUIVANTES
@@ -154,6 +156,8 @@ func charger() -> void:
 	boite_manuelle = bool(cfg.get_value("commandes", "boite_manuelle", boite_manuelle))
 	disposition = clampi(int(cfg.get_value("commandes", "disposition", disposition)), 0, 2)
 	fiche_repliee = bool(cfg.get_value("atelier", "fiche_repliee", fiche_repliee))
+	touches_toutes = bool(cfg.get_value("affichage", "touches_toutes", touches_toutes))
+	touches_sues = PackedStringArray(Array(cfg.get_value("affichage", "touches_sues", touches_sues)).filter(func(t: Variant) -> bool: return t is String))
 	outils_soi_meme = bool(cfg.get_value("atelier", "outils_soi_meme", outils_soi_meme))
 	gestes_detailles = bool(cfg.get_value("atelier", "gestes_detailles", gestes_detailles))
 	etape_suivante = clampi(int(cfg.get_value("atelier", "etape_suivante", etape_suivante)), 0, ETAPES_SUIVANTES.size() - 1)
@@ -194,6 +198,8 @@ func enregistrer() -> void:
 	cfg.set_value("commandes", "disposition", disposition)
 	cfg.set_value("commandes", "touches", touches)
 	cfg.set_value("atelier", "fiche_repliee", fiche_repliee)
+	cfg.set_value("affichage", "touches_toutes", touches_toutes)
+	cfg.set_value("affichage", "touches_sues", touches_sues)
 	cfg.set_value("atelier", "outils_soi_meme", outils_soi_meme)
 	cfg.set_value("atelier", "gestes_detailles", gestes_detailles)
 	cfg.set_value("atelier", "etape_suivante", etape_suivante)
