@@ -77,6 +77,7 @@ var _mm_roues: MultiMeshInstance3D
 var corps := CorpsVille.new()       ## vrais modèles pour les voitures proches
 var vrais: LotsVrais
 var ombres: OmbresVille
+var bus: BusVille                   ## autobus : leur boucle, leurs arrêts, leur dessin
 var _montrees := {}                 ## id du modèle → voitures dessinées à cette image
 var foule: FouleAffichee            ## dessin des passants et des habitués, selon ce que voit la caméra
 var habitues: Habitues              ## gens assis (terrasses, bancs) et voyageurs des abribus
@@ -114,6 +115,8 @@ func _ready() -> void:
 	_graphe_pietons()
 	_flotte = _choisir_flotte()
 	habitues = Habitues.new(self)
+	bus = BusVille.new(self)
+	add_child(bus)
 	_construire_rendu()
 	for i in MAX_P:
 		pietons.append({"i": i, "on": false, "x": 0.0, "z": 0.0, "ry": 0.0, "etat": "marche", "ph": 0.0, "v": 1.3, "t": 0.0})
@@ -138,6 +141,7 @@ func _exit_tree() -> void:
 	pietons.clear()
 	voitures.clear()
 	habitues = null
+	bus.vider()
 	_cercles.clear()
 	_grille.clear()
 	_occupants.clear()
@@ -167,6 +171,7 @@ func regler_nuit(n: float) -> void:
 	_materiau_voitures.set_shader_parameter("nuit", clampf((n - 0.3) / 0.5, 0.0, 1.0))
 	ombres.regler_nuit(n)
 	vrais.regler_nuit(n)
+	bus.lots.regler_nuit(n)
 
 
 ## Graine du hasard (tests : résultats reproductibles).
@@ -240,6 +245,7 @@ func etape(dt: float) -> void:
 				_maj_voiture(c, dt)
 			elif (c.i % 2 == 0) == _pair:
 				_maj_voiture(c, dt * 2.0)
+	bus.etape(dt)
 	if is_instance_valid(_joueur_voiture) and _joueur_voiture.phares_allumes:
 		for c in voitures:
 			if c.on:
@@ -384,6 +390,10 @@ func _construire_cercles() -> void:
 		var e := maxf(0.0, q.L * 0.5 - q.W * 0.5 - 0.1)
 		for o: float in [-e, 0.0, e]:
 			_ajouter_cercle(q.x + ca * o, q.z + cb * o, q.W * 0.5 + 0.05, ca * q.v, cb * q.v, 0, q)
+	for b in bus.bus:                       # douze mètres : cinq cercles
+		for k in 5:
+			var o := (k - 2) * (BusVille.CorpsBus_E)
+			_ajouter_cercle(b.x + sin(b.ry) * o, b.z + cos(b.ry) * o, b.W * 0.5 + 0.05, sin(b.ry) * b.v, cos(b.ry) * b.v, 0, b)
 	for p in pietons:
 		if p.on:
 			_ajouter_cercle(p.x, p.z, 0.38, sin(p.ry) * p.v, cos(p.ry) * p.v, 1, p)
@@ -470,16 +480,25 @@ func _obstacle(c: Dictionary, hx: float, hz: float, ignorer_voitures: bool) -> D
 			continue
 		var demi: float = c.W * 0.5 + q[2] + (0.35 if genre == 1 or genre == 2 else 0.18)
 		# une voiture garée à droite qui dépasse un peu sur la voie : on se décale à gauche dans sa voie, sans s'arrêter
-		if (genre == 0 or genre == 3) and q[6] == null and lat > 0.0 and c.get("etat", "") == "route" and not c.depasse and Vector2(q[3], q[4]).length() < 0.3:
+		if (genre == 0 or genre == 3) and (q[6] == null or q[6] is Dictionary and q[6].has("a_l_arret") and BusVille.se_longe(q[6], c)) and lat > 0.0 and c.get("etat", "") in ["route", "bus"] and not c.depasse and Vector2(q[3], q[4]).length() < 0.3:
 			var place: float = demi + 0.05 - (lat + c.lo - VOIE)       # ce qu'il faut céder par rapport au milieu de la voie
 			if place > 0.0 and place < DECALAGE_MAX:
 				decale = maxf(decale, place)
-				if lat <= demi and f - c.L * 0.5 - q[2] > 0.0:
+				if lat <= demi and (f - c.L * 0.5 - q[2] > 0.0 or c.etat == "bus" and lat > c.W * 0.5 + q[2]):
 					continue
+		var ecart: float = f - c.L * 0.5 - q[2]
+		# un bus contourne lui-même la voiture laissée dans sa voie, par la gauche, sans presque mordre sur celle d'en face
+		var laissee: bool = c.get("etat", "") == "bus" and _laissee_la(q)
+		if laissee:
+			var place := bus.contourner(c, q, ecart)
+			if place > 0.0:
+				decale = maxf(decale, place)
+				continue
 		if absf(lat) > demi:
 			continue
-		var ecart: float = f - c.L * 0.5 - q[2]
 		var mini_ecart := 2.2 if genre == 0 else (2.6 if genre == 3 else 3.2)
+		if laissee:
+			mini_ecart = BusVille.RECUL
 		var vo := maxf(0.0, q[3] * hx + q[4] * hz)
 		var vsur := sqrt(vo * vo + 2.0 * B * maxf(0.0, ecart - mini_ecart))
 		if vsur < vs:
@@ -670,7 +689,7 @@ func _apparition_voiture(c: Dictionary, libre: bool) -> bool:
 					break
 		if not ok:
 			continue
-		if supplement.any(func(q: Dictionary) -> bool: return absf(q.x - x) < 14.0 and absf(q.z - z) < 14.0):
+		if (supplement + bus.obstacles()).any(func(q: Dictionary) -> bool: return absf(q.x - x) < 14.0 + q.L * 0.5 and absf(q.z - z) < 14.0 + q.L * 0.5):
 			continue
 		_preparer_voiture(c)
 		c.o = o
@@ -679,6 +698,9 @@ func _apparition_voiture(c: Dictionary, libre: bool) -> bool:
 		c.s = s
 		_sur_route(c)
 		c.v = c.vmax * _rng.randf_range(0.5, 0.9)
+		var nx := _prochain_carrefour(c)
+		if not nx.is_empty():             # assez lente pour s'arrêter à sa ligne si le feu est rouge
+			c.v = minf(c.v, sqrt(2.0 * 4.0 * maxf(0.0, nx.dd - ARRET - c.L * 0.5)))
 		_allumer(c)
 		return true
 	return false
@@ -724,10 +746,17 @@ func _retirer_voiture(c: Dictionary) -> void:
 func _conflit_gauche(c: Dictionary, nx: Dictionary) -> bool:
 	var sens := _direction(c)
 	var centre := Vector2(RX[nx.k], RZ[c.ax]) if c.o == 0 else Vector2(RX[c.ax], RZ[nx.k])
-	for q: Dictionary in supplement:
+	for q: Dictionary in supplement + bus.obstacles():
+		if is_same(q, c):
+			continue
 		var rel := Vector2(q.x, q.z) - centre
 		if Vector2(sin(q.ry), cos(q.ry)).dot(sens) < -0.5 and absf(rel.dot(sens.orthogonal())) < 7.0:
 			var d := rel.dot(sens)
+			if q.has("a_l_arret"):       # un bus : compter de son nez, et le laisser partir quand son feu vient de passer au vert
+				var nez := d - CorpsBus.L * 0.5
+				if nez < ARRET + 1.5 and d > -CARREFOUR - 4.0 and feux.etat(c.o) != FeuxVille.ROUGE and q.pourquoi != "priorite":
+					return true
+				d = nez
 			if d > -CARREFOUR and (d < ARRET - 0.5 or (q.v > 1.5 and (d - CARREFOUR) / q.v < 5.0)):
 				return true
 	for o in _par_rue[c.o * 3 + c.ax]:
@@ -784,9 +813,11 @@ func _carrefour_occupe(c: Dictionary, nx: Dictionary) -> bool:
 	var C := Vector2(RX[nx.k], RZ[c.ax]) if c.o == 0 else Vector2(RX[c.ax], RZ[nx.k])
 	var cle := Vector2i(nx.k, c.ax) if c.o == 0 else Vector2i(c.ax, nx.k)
 	var sens := _direction(c)
-	for q: Dictionary in supplement:                # police dans le carrefour, sauf si elle va dans le même axe que nous
-		if maxf(absf(q.x - C.x), absf(q.z - C.y)) < CARREFOUR + 1.5 and absf(Vector2(sin(q.ry), cos(q.ry)).dot(sens)) < 0.9:
+	for q: Dictionary in supplement + bus.obstacles():      # police ou bus dans le carrefour, sauf s'il va dans le même axe que nous
+		if not is_same(q, c) and maxf(absf(q.x - C.x), absf(q.z - C.y)) < CARREFOUR + 1.5 + maxf(0.0, float(q.L) * 0.5 - 2.5) and absf(Vector2(sin(q.ry), cos(q.ry)).dot(sens)) < 0.9:
 			return true
+	if bus.tourne_au(C, c):          # douze mètres qui coupent la voie d'en face : on attend qu'il soit sorti
+		return true
 	for o in _occupants.get(cle, []):
 		if is_same(o, c):
 			continue
@@ -1104,8 +1135,11 @@ func _maj_voiture(c: Dictionary, dt: float) -> void:
 ## deux masses (PhysiqueVoiture.choc_deux_voitures), la voiture de la ville s'arrête 2,5 s et klaxonne.
 func choc_joueur(i: int, p: PhysiqueVoiture, n: Vector3, contact: Vector3, centre_joueur: Vector3) -> float:
 	var c: Dictionary = voitures[i]
-	if not c.on:
-		return 0.0
+	return choc_avec(c, p, n, contact, centre_joueur) if c.on else 0.0
+
+
+## Le même choc contre un véhicule de la ville, voiture ou bus.
+func choc_avec(c: Dictionary, p: PhysiqueVoiture, n: Vector3, contact: Vector3, centre_joueur: Vector3) -> float:
 	var autre := PhysiqueVoiture.new()
 	autre.m = float(c.modele.masse)
 	autre.Iz = autre.m * (c.L * c.L + c.W * c.W) / 12.0 * 1.15
@@ -1135,7 +1169,7 @@ func choc_joueur(i: int, p: PhysiqueVoiture, n: Vector3, contact: Vector3, centr
 	if vitesse > 1.2 and temps - _dernier_choc > 8.0:
 		_dernier_choc = temps
 		_klaxonner(c.x, c.z, true)
-		Interface.notifier("Vous avez heurté une voiture : le conducteur klaxonne." if faute else "Une voiture vous a heurté.", "attention")
+		Interface.notifier(("Vous avez heurté %s : le conducteur klaxonne." if faute else "%s vous a heurté.") % ((["un bus", "Un bus"] if c.etat == "bus" else ["une voiture", "Une voiture"])[0 if faute else 1]), "attention")
 	elif temps - _dernier_choc > 2.5:
 		_klaxonner(c.x, c.z, false)
 	Partie.emettre("circulation:choc", {"vitesse": vitesse, "modele": c.modele.id, "allure": allure, "faute": faute})
@@ -1495,7 +1529,7 @@ func _maj_pieton(p: Dictionary, dt: float) -> void:
 		if p.t >= p.len - 2.0 and p.suite < 0:
 			var ei := _choisir_arete(p, p.vers)
 			var en: Dictionary = aretes[ei]
-			if en.genre == "c" and not feux.traversee_ok(en.o):
+			if en.genre == "c" and not (feux.traversee_ok(en.o) and not bus.tourne_vers(ei)):
 				p.etat = "attend"
 				p.attend_e = ei
 				p.attend_n = p.vers
@@ -1508,7 +1542,7 @@ func _maj_pieton(p: Dictionary, dt: float) -> void:
 				p.suite = ei
 		elif p.t >= p.len - 0.35 and p.suite >= 0:
 			var en2: Dictionary = aretes[p.suite]
-			if en2.genre == "c" and feux.etat(en2.o) != FeuxVille.ROUGE:
+			if en2.genre == "c" and (feux.etat(en2.o) != FeuxVille.ROUGE or bus.tourne_vers(p.suite)):
 				# le feu a changé entre-temps : on attend au bord du passage
 				p.etat = "attend"
 				p.attend_e = p.suite
@@ -1528,12 +1562,12 @@ func _maj_pieton(p: Dictionary, dt: float) -> void:
 		if p.minuteur > 0.25:
 			p.minuteur = 0.0
 			var e: Dictionary = aretes[p.attend_e]
-			if feux.traversee_ok(e.o):
+			if feux.traversee_ok(e.o) and not bus.tourne_vers(p.attend_e):
 				p.etat = "marche"
 				p.suite = p.attend_e
 			elif p.attente > 40.0:
 				var ei := _choisir_arete(p, p.attend_n)
-				if not (aretes[ei].genre == "c" and not feux.traversee_ok(aretes[ei].o)):
+				if not (aretes[ei].genre == "c" and not (feux.traversee_ok(aretes[ei].o) and not bus.tourne_vers(ei))):
 					p.etat = "marche"
 					p.suite = ei
 				p.attente = 0.0
@@ -1588,9 +1622,10 @@ func _construire_rendu() -> void:
 	_mm_roues = _mmi(mr, mat_roue, "Roues")
 	# près du joueur : vrais modèles, dès qu'ils sont prêts (CorpsVille)
 	add_child(corps)
-	corps.demander(_flotte.map(func(m: Dictionary) -> String: return m.id))
+	corps.demander(["bus"] + _flotte.map(func(m: Dictionary) -> String: return m.id))
 	vrais = LotsVrais.new(self, _materiau_voitures, mat_roue)
-	ombres = OmbresVille.new(self, MAX_V)
+	bus.construire_rendu(_materiau_voitures, mat_roue)
+	ombres = OmbresVille.new(self, MAX_V + 3)
 	# passants : un maillage de près et un au loin, habillés et animé par pieton.gdshader
 	var mat_p := ShaderMaterial.new()
 	mat_p.shader = load("res://scripts/circulation/pieton.gdshader")
@@ -1650,6 +1685,7 @@ func _ecrire_instances() -> void:
 		_ecrire_voiture(c, simples[c.modele.id], roues)
 		simples[c.modele.id] += 1
 		roues += 4
+	bus.ecrire(cam, qualite, vues)
 	vues.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	ombres.ecrire(vues, qualite, _nuit)
 	for c: Dictionary in vrais.ecrire(proches, limites):

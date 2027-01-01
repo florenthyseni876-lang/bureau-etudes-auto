@@ -478,6 +478,7 @@ func _test_croise() -> Array:
 				break
 		n += 1
 		if t < 0.0:
+			print("## ", c.bus.bus.map(func(b): return [b.x, b.z, b.v, b.pourquoi, b.immobile, b.decale, b.lo, b.a_l_arret]), v.pourquoi)
 			mal.append("patrouille partie de x %.1f : voiture à x %.1f, patrouille à x %.1f" % [-46.0 + pas * 0.6, v.x, u.x if u else NAN])
 	c.supplement = []
 	c.vider()

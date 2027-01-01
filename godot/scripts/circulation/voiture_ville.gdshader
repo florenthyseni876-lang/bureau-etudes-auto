@@ -27,6 +27,14 @@ void fragment() {
 		ROUGHNESS = 0.32;
 		METALLIC = 0.35;
 		SPECULAR = 0.6;
+	} else if (v_role > 0.6 && v_role < 0.66) {      // 0,64 : intérieur d'un bus, éclairé la nuit
+		ROUGHNESS = 0.7;
+		EMISSION = v_couleur * vec3(1.0, 0.88, 0.68) * 0.75 * nuit;
+	} else if (v_role > 0.66 && v_role < 0.72) {      // 0,69 : ses vitres, de loin
+		ROUGHNESS = 0.08;
+		METALLIC = 0.4;
+		SPECULAR = 0.8;
+		EMISSION = vec3(1.0, 0.86, 0.62) * 0.42 * nuit;
 	} else if (v_role > 0.6) {
 		ROUGHNESS = 0.08;
 		METALLIC = 0.4;
