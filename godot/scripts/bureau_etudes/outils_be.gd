@@ -222,3 +222,8 @@ static func arrondi_net(v: float) -> float:
 ## Valeur de `d` à la clé `cle`, vraie au sens du web (ni absente, ni nulle, ni zéro, ni vide).
 static func vrai(d: Dictionary, cle: Variant) -> bool:
 	return true if d.get(cle) else false
+
+
+## « de Marque » ou « d'Automobiles… ».
+static func de(nom: String) -> String:
+	return ("d'" if nom != "" and nom[0].to_lower() in "aàâeéèêëiîïoôuùûüy" else "de ") + nom

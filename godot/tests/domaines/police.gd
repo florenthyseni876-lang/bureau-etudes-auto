@@ -17,6 +17,7 @@ func tests() -> Array:
 		["Accrochage et piéton : témoin, appel, choc contre la police", _test_chocs],
 		["Dossier du conducteur : sauvegarde", _test_dossier],
 		["Contrôle : sommation, arrêt, policier, dialogue, amende, départ", _test_controle],
+		["Journée au volant, écran plein de messages du garage : contrôle de police puis panne de sa voiture ; chaque alerte paraît dans la demi-seconde, trois messages au plus, rien d'important perdu", _test_alertes_du_jour],
 		["La voiture d'un client touche une patrouille ou une voiture de la ville : le joueur n'y est pour rien", _test_choc_client],
 		["Une voiture de la ville fonce sur le joueur : il n'est pas fautif ; il en percute une à l'arrêt : il l'est", _test_choc_faute],
 		["Pendant une affaire aussi : un contact au pas, devant le garage, n'est pas un refus de s'arrêter", _test_manoeuvre_affaire],
@@ -27,6 +28,8 @@ func tests() -> Array:
 		["Réponses au policier : payer, contester, s'excuser", _test_reponses],
 		["Poursuite : niveaux 1 à 5, renforts, rôles, barrages", _test_niveaux],
 		["Interception : la police rejoint et arrête un joueur qui se laisse prendre", _test_poursuite_reelle],
+		["On sème toujours la police en coupant par une pelouse ou un îlot : un joueur qui ne s'arrête pas, neuf fuites", _test_semer],
+		["Poursuite à travers un cœur d'îlot meublé : la police suit ou contourne, ne reste jamais coincée", _test_poursuite_ilot],
 		["Fin de poursuite : amende avec frais, jamais de voiture prise, rétroviseur", _test_fin_poursuite],
 		["Radars : fixes (courrier, patrouille), contrôle au bord de la route", _test_radars],
 		["Régions : patrouilles hors de la ville, présence, relief", _test_regions],
@@ -35,6 +38,9 @@ func tests() -> Array:
 		["Courrier, points récupérés, onglet « Amendes », limitation au compteur", _test_courrier],
 		["Carrosseries : rien de calculé pendant le jeu, vrai modèle près du joueur, caisse simple au loin, roues et feux", _test_carrosseries],
 	]
+
+
+const SEMEES_AU_MOINS := 1          ## sur 9 ; une sur quatre en moyenne, relevé sur 108 : 27 avec l'ancienne conduite, 37 avec celle-ci
 
 
 func _police() -> Police:
@@ -341,6 +347,70 @@ func _phase(p: Police, nom: String) -> Callable:
 	return func() -> bool: return p.affaire != null and p.affaire.phase == nom
 
 
+func _test_alertes_du_jour() -> Array:
+	var p := _police()
+	var a := jeu.atelier
+	var ma := MaVoiture.de(jeu)
+	var r := {}
+	var garde := JSON.stringify(ma.etat())
+	Interface.fermer_tout()
+	Interface.effacer_notifications()
+	var vus := {}                       # message → image où il paraît
+	var stats := [0, 0]                 # image courante, plus grand nombre de messages à la fois
+	var regarder := func() -> void:
+		stats[0] += 1
+		var l := Interface.notifications_visibles()
+		stats[1] = maxi(stats[1], l.size())
+		for x: String in l:
+			if not vus.has(x):
+				vus[x] = stats[0]
+	get_tree().process_frame.connect(regarder)
+	# le garage parle sans arrêt : arrivées, file, et trois clients qui s'impatientent au même moment
+	var bruit := func(k: int) -> void:
+		for i in 3:
+			a._annoncer("Client %d.%d s'impatiente à l'accueil : libérez un pont rapidement." % [k, i], "attention")
+			Interface.notifier("Mme Rey arrive au Garage du Coin : Vidange %d.%d." % [k, i], "info")
+			Interface.notifier("Livraison reçue (Garage du Coin) : %d.%d filtre à huile." % [k, i], "bien")
+	_derriere(p, 70.0)
+	bruit.call(1)
+	await _images(2)
+	r.plein = Interface.notifications_visibles().size() == 3
+	var debut := [0]
+	Partie.evenement.connect(func(nom: String, _d: Dictionary) -> void:
+		if nom == "ma_voiture:panne":
+			debut[0] = stats[0])
+	await _piloter_a(70.0, 6.0, func() -> bool: return p.affaire != null)
+	r.controle = p.affaire != null
+	var police_a: int = stats[0]
+	await _piloter_a(70.0, 0.5, func() -> bool: return false)
+	var de_police := vus.keys().filter(func(x: String) -> bool: return x.begins_with("Police :"))
+	var d1: float = (int(vus[de_police[0]]) - police_a) / 60.0 if not de_police.is_empty() else 99.0
+	r.police_vite = d1 <= 0.5
+	# il s'arrête, l'affaire est close ; plus loin dans la journée, la batterie le lâche, l'écran de nouveau plein
+	jeu.voiture.commande_externe = {}
+	p.reinitialiser()
+	Interface.fermer_tout()
+	Partie.minute += 120.0
+	bruit.call(2)
+	await _images(2)
+	r.plein_encore = Interface.notifications_visibles().size() == 3
+	ma.regler({"batt": 1.5})
+	ma.verifier()
+	await _images(30)
+	var de_panne := vus.keys().filter(func(x: String) -> bool: return x.begins_with("Panne :"))
+	var d2: float = (int(vus[de_panne[0]]) - int(debut[0])) / 60.0 if not de_panne.is_empty() else 99.0
+	r.panne_vite = d2 <= 0.5
+	r.trois_au_plus = stats[1] == 3
+	for i in 60 * 120:                  # tout ce qui est important finit par être lu
+		if Interface._en_attente.is_empty() and Interface.notifications_visibles().is_empty():
+			break
+		await _images(1)
+	r.rien_perdu = range(1, 3).all(func(k: int) -> bool: return range(3).all(func(i: int) -> bool: return vus.keys().any(func(x: String) -> bool: return x.begins_with("Client %d.%d " % [k, i]))))
+	get_tree().process_frame.disconnect(regarder)
+	ma.regler(JSON.parse_string(garde))
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; police en %.2f s, panne en %.2f s" % [r, d1, d2]]
+
+
 func _test_controle() -> Array:
 	var p := _police()
 	var r := {}
@@ -603,6 +673,83 @@ func _test_poursuite_reelle() -> Array:
 	jeu.voiture.commande_externe = {}
 	p.reinitialiser()
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; écart au plus %.0f m ; dialogue %.1f s après l'arrêt ; plus fort contact %.1f m/s" % [r, ecart_max, t2, choc]]
+
+
+## Neuf fuites d'un joueur simulé (tests/fuite_police.gd). La part de réussites avait été relevée sur 108 fuites, avant et après la
+## conduite qui dégage la police des murs. Hors de vue, aucune voiture ne le suit : elles cherchent.
+func _test_semer() -> Array:
+	var f := (load("res://tests/fuite_police.gd") as GDScript).new() as Node
+	f.jeu = jeu
+	jeu.add_child(f)
+	f.preparer()
+	var semees := 0
+	var mur := 0.0
+	var triche := 0.0
+	var piste := 0.0
+	var bilan: Array[String] = []
+	for trajet in 3:
+		for niveau: int in [1, 2, 3]:
+			var r: Dictionary = await f.fuir(trajet, niveau, niveau + trajet * 3)
+			semees += 1 if r.fin == "semée" else 0
+			mur = maxf(mur, r.mur)
+			triche = maxf(triche, r.triche)
+			piste = maxf(piste, r.piste)
+			bilan.append("%s %d %s %.0f s" % [r.trajet, niveau, r.fin, r.t])
+	f.queue_free()
+	return [semees >= SEMEES_AU_MOINS and mur < 10.0 and triche < 0.1 and piste < ConduitePolice.ALLURE_PISTE + 2.0,
+		"%d semées sur 9 ; arrêt contre un mur au plus %.1f s ; sur la trace du joueur au plus à %.1f m/s ; suivi sans être vu %.1f s ; %s" % [semees, mur, piste, triche, bilan]]
+
+
+## Trois fuites par l'îlot derrière Pièces Auto Express (CoeursIlot) : de part en part jusqu'à la rue d'à côté, arrêt sur le parking,
+## arrêt derrière les jardinets. Coincée : hors des rues, plus de 10 s sans avancer, à plus de 20 m d'un joueur en vue. Le joueur qui
+## s'arrête est contrôlé, ou perdu de vue.
+func _test_poursuite_ilot() -> Array:
+	var p := _police()
+	var bilan: Array[String] = []
+	var bon := true
+	for cas: Array in [["traverse", [Vector2(86.5, 30), Vector2(86.0, 47), Vector2(78, 53), Vector2(58, 52), Vector2(30, 49.5), Vector2(12, 49.5), Vector2(3, 58), Vector2(3, 90)]],
+			["parking", [Vector2(86.5, 30), Vector2(86.0, 47), Vector2(96, 52.7), Vector2(104, 52.7)]],
+			["jardinets", [Vector2(86.5, 30), Vector2(86.0, 47), Vector2(78, 53), Vector2(59, 55), Vector2(45.5, 62), Vector2(45.3, 78)]]]:
+		var u := _derriere(p, 30.0, 40.0)
+		p.lancer_affaire(u, {"type": "feu"}, "temoin", {"niveau": 2})
+		p.affaire.poursuite.monter("essai")
+		await _piloter_a(35.0, 8.0, func() -> bool: return jeu.voiture.physique.x > 76.0)
+		var v := jeu.voiture
+		var immobile := {}
+		var pire := 0.0
+		var qui := ""
+		var t := 0.0
+		var chemin: Array = cas[1]
+		var k := 0
+		while t < 60.0 and p.affaire and p.affaire.phase != "dialogue":
+			var ph := v.physique
+			var ici := Vector2(ph.x, ph.z)
+			while k < chemin.size() and ici.distance_to(chemin[k]) < 4.5:
+				k += 1
+			if k < chemin.size():
+				var d: Vector2 = chemin[k] - ici
+				var ecart := wrapf(atan2(d.x, d.y) - ph.ry, -PI, PI)
+				v.commande_externe = {"gaz": clampf((minf(9.0, 4.0 + 6.0 * maxf(0.0, cos(ecart))) - ph.u) * 0.5, -1.0, 1.0), "volant": clampf(-ecart * 2.5, -1.0, 1.0), "frein": false, "aides": true}
+			else:
+				v.commande_externe = {"gaz": -0.6 if ph.u > 0.5 else 0.0, "volant": 0.0, "frein": ph.u < 0.5, "aides": true}
+			await _images(1)
+			t += 1.0 / 60.0
+			for e: UnitePolice in p.affaire.engagees if p.affaire else []:
+				var loin: bool = Vector2(e.x, e.z).distance_to(ici) > 20.0 and p.affaire.vu and p.routes.proche(Vector2(e.x, e.z), NAN, 9.0, true).is_empty()
+				immobile[e] = float(immobile.get(e, 0.0)) + 1.0 / 60.0 if absf(e.v) < 0.6 and loin else 0.0
+				if immobile[e] > pire:
+					pire = immobile[e]
+					qui = "%s en (%.0f, %.0f)" % [e.role, e.x, e.z]
+		var arrete: bool = p.affaire != null and p.affaire.phase == "dialogue"
+		bon = bon and (arrete or p.affaire == null or not p.affaire.vu) and pire < 10.0
+		var fin: Array[String] = []
+		for e: UnitePolice in p.affaire.engagees if p.affaire else []:
+			fin.append("%s à %.0f m en (%.0f, %.0f) à %.0f m/s" % [e.role, Vector2(e.x, e.z).distance_to(Vector2(v.physique.x, v.physique.z)), e.x, e.z, e.v])
+		bilan.append("%s : trajet %d/%d, arrêté %s en %.0f s, immobile au plus %.1f s (%s)%s" % [cas[0], k, chemin.size(), arrete, t, pire, qui, "" if arrete else " (%s ; %s)" % [p.affaire.phase if p.affaire else "affaire close", fin]])
+		Interface.fermer_tout()
+		v.commande_externe = {}
+		p.reinitialiser()
+	return [bon, " ; ".join(bilan)]
 
 
 func _test_fin_poursuite() -> Array:

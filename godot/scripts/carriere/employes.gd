@@ -737,7 +737,55 @@ func client(zid: String, options: Dictionary) -> Dictionary:
 				cap = maxi(cap, int(floor(float(e.sk.get(k, 0)))))
 	if cap == 0:
 		return {}
-	return _a().client_equipe(zid, options, {"niveaux": func(comp: String) -> int: return niveau(zid, comp), "niv_max": mini(cap, 5), "pont": _pont_degage(zid)})
+	var equipe := {"niveaux": func(comp: String) -> int: return niveau(zid, comp), "niv_max": mini(cap, 5), "pont": _pont_degage(zid)}
+	if dernier_pont(zid) and not options.has("garantie"):
+		equipe["accepte"] = _finie_ce_soir.bind(zid)
+	return _a().client_equipe(zid, options, equipe)
+
+
+## Le dernier pont libre, quand des voitures déposées attendent le patron employé ailleurs : l'équipe n'y prend qu'une voiture qu'elle pense
+## finir avant la fermeture, pour qu'il le trouve libre en rentrant. (Écart voulu avec js/60, décidé par le joueur. PARITE.md.)
+func dernier_pont(zid: String) -> bool:
+	return not pont_reserve(zid) and _a().ponts_libres(zid).size() == 1 and depose_attend(zid)
+
+
+## Une voiture déposée attend-elle le patron dans ce garage, commencée ou non ?
+func depose_attend(zid: String) -> bool:
+	return _a().ordres.any(func(o: Dictionary) -> bool: return str(o.zone) == zid and o.has("depot") and o.get("etat", "") in ["depot", "travail"])
+
+
+const MARGE_VOITURE := 12.0        ## minutes de marche et d'attente entre deux voitures
+const ATTENTE_PIECE := 90.0        ## livraison express d'une pièce qui manque
+
+## L'équipe pense-t-elle finir cette voiture avant la fermeture ? Le premier salarié capable qui se libère la prend, après les voitures qui
+## attendent déjà ; livraison express s'il manque une pièce ; pause de midi.
+func _finie_ce_soir(o: Dictionary, zid: String) -> bool:
+	var pieces := ReglesEmployes.pieces_a_faire(o)
+	var manque := pieces.any(func(id: String) -> bool: return _a().stock.qte(zid, id) < 1)
+	for e: Dictionary in staff(zid):
+		if e.etat == "absent" or not ReglesEmployes.travaille(str(e.poste)) or not ReglesEmployes.capable(e, o):
+			continue
+		var t := Partie.minute
+		if e.get("plan") is Array:
+			for i in range(int(e.si), (e.plan as Array).size()):
+				t += 1.0 if e.plan[i].k == "walk" else float(e.plan[i].get("min", 0))
+		for x: Dictionary in voitures(zid):
+			if x.get("empl") == null:
+				t = maxf(t, float(x.get("attendLivraison", 0.0)) - Partie.jour * 1440.0) + _duree(zid, e, x)
+		t += _duree(zid, e, o) + (ATTENTE_PIECE if manque else 0.0)
+		if Partie.minute < 750.0 and t > 750.0:
+			t += 60.0
+		if t < float(ReglesEmployes.OPEN1):
+			return true
+	return false
+
+
+## Durée estimée d'une voiture pour ce salarié, en minutes.
+func _duree(zid: String, e: Dictionary, o: Dictionary) -> float:
+	var t := MARGE_VOITURE
+	for s: Dictionary in ReglesEmployes.plan(e, o, ReglesEmployes.pieces_a_faire(o), ReglesEmployes.vitesse(e, _chef(zid, e))):
+		t += float(s.get("min", 0))
+	return t
 
 
 ## Un client de l'équipe trop longtemps sans nouvelles reprend sa voiture (js/60 patience).

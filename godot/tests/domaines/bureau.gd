@@ -20,6 +20,7 @@ func tests() -> Array:
 		["Missions d'ingénieur : suivre le conseil du chef de projet fait monter la note comme il le dit, jusqu'à 17/20 et plus pour chaque mission", _test_conseils_de_mission],
 		["Conseil en deux temps : le réglage et son sens, puis la valeur et la note ; voiture au bout : une autre base est nommée et mène à 17", _test_conseil_autre_base],
 		["Mots du métier : chaque choix du bureau d'études est expliqué, sans clé orpheline ; le choix en cours se lit sous les boutons ; recherche et pages de la marque expliquées", _test_choix_expliques],
+		["Carrière d'ingénieur : une mission par jour, note de 15, 16 puis 17, dix jours à chaque grade ; dit au Centre et dans l'objectif ; ancienne partie sans attente", _test_grades_ingenieur],
 		["Mode libre et Centre technique : embauche, mission, projet refusé puis validé, promotion, sauvegarde", _test_mode_libre],
 		["Quarante ans d'entreprise : aucune valeur infinie ou indéfinie (scénario web 06)", _test_quarante_ans],
 		["Quatre temps : pression, température, flamme et explications de 24 moteurs = web ; page du banc", _test_cycle],
@@ -28,6 +29,8 @@ func tests() -> Array:
 		["Quitter le jeu depuis le mode libre du menu : partie identique octet pour octet, projet gardé", _test_quitter_libre],
 		["Plus grande interface à 1280 × 720 : conception, chiffres, banc et montage tiennent dans l'écran", _test_grande_interface],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
+		["Marque fondée de nos jours : la voiture proposée au départ peut se vendre ; une norme oubliée se lit à l'étape où elle se corrige, pas à la dernière", _test_homologation],
+		["Marque installée sur le terrain industriel : carte, porte et panneau à son nom, plus rien « à vendre » ; faillite : le terrain revient à la vente", _test_enseigne_siege],
 	]
 
 
@@ -284,6 +287,7 @@ func _test_entreprise() -> Array:
 		var e := EntrepriseBE.new()
 		if p.nom == "fondation":
 			e.fonder({"co": "Automobiles Durand", "y": 2026, "cash": 184200000.0, "debt": 15000.0, "fac": 2, "rep": 43.0})
+			(e.G.news[-1] as Dictionary).merge((p.depart.G.news as Array)[-1], true)      # écart voulu : « d'Automobiles », et l'époque de 2026 au lieu de 1900
 		else:
 			var y := int(str(p.nom).get_slice(" ", 0))
 			e.nouvelle({"y": y, "diff": str(p.nom).get_slice(" ", 1), "co": "Marque %d" % y})
@@ -370,6 +374,10 @@ func _test_marque() -> Array:
 	var inv := car.investisseurs()
 	PanneauxImmo.bureau_etudes(car, "usine1")
 	await _images(1)
+	_p().appuyer("Fonder ma marque ici")          # sans nom : rien n'est fondé, l'épargne reste
+	await _images(1)
+	if not car.marque.G.is_empty() or Partie.argent != reste:
+		return [false, "marque fondée d'un clic, sans nom"]
 	(_p().find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Automobiles Vallon"
 	if not _p().appuyer("Fonder ma marque ici"):
 		return [false, "bouton de fondation absent ou grisé : %s" % str(car.conditions_fondation(0.0))]
@@ -377,6 +385,8 @@ func _test_marque() -> Array:
 	var e := car.marque
 	if e.G.is_empty() or Partie.argent != 0.0 or absf(float(e.G.cash) - reste - inv) > 1.0 or car.c.emp != "fondateur" or car.immo.a("usine1") or e.G.co != "Automobiles Vallon":
 		err.append("fondation : caisse %s (attendu %s), argent %s, emploi %s" % [e.G.get("cash"), reste + inv, Partie.argent, car.c.emp])
+	if e.G.news[-1].t != "Fondation d'Automobiles Vallon" or "pionniers" in str(e.G.news[-1].d):
+		err.append("première actualité : %s, %s" % [e.G.news[-1].t, e.G.news[-1].d])
 	_p().appuyer("Commencer")
 	await _images(2)
 	if not _p() is EcranMarque or not _p().appuyer("Concevoir ma première voiture"):
@@ -1018,6 +1028,61 @@ func _test_choix_expliques() -> Array:
 	if not "un seul bras en bas" in MotsReglagesBE.debloque([["suspF", "mac"], ["suspR", "mac"]]).to_lower() or MotsReglagesBE.debloque([["suspF", "mac"], ["suspR", "mac"]]).count("bras") != 1 or MotsReglagesBE.debloque([]) != "":
 		err.append("recherche : %s" % MotsReglagesBE.debloque([["suspF", "mac"], ["suspR", "mac"]]))
 	return [err.is_empty(), "%d choix expliqués ; %s" % [n, "rien à signaler" if err.is_empty() else " | ".join(err)]]
+func _test_grades_ingenieur() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var avant := car.ecrire()
+	var jour := Partie.jour
+	var r := {}
+	Interface.fermer_tout()
+	car.lire({"dipl": {"cap": 1, "bts": 1, "ing": 1}})
+	jeu.atelier.reputation = 60.0
+	jeu.atelier.xp.moteur = 5000.0
+	Partie.jour = 40
+	r.embauche = MissionsBE.postuler(car)
+	var e := LibreBE.new({})
+	# une exigence tenue sur deux, l'autre ratée de peu : la note se règle au point près
+	var rendre := func(voulue: float) -> Dictionary:
+		var p := float(e.mesurer(e.moteur, e.vehicule).mass)
+		car.c.mission = {"titre": "Essai", "grade": 0, "essais": 0, "cahier": [{"k": "cyl", "n": e.moteur.c.n}, {"k": "mass", "max": p / (1.0 + 0.2 * (2.0 - voulue / 10.0))}]}
+		return MissionsBE.soumettre(car, e)
+	var basse: Dictionary = rendre.call(14.5)
+	r.sous_15 = absf(float(basse.note) - 14.5) < 0.01 and int(car.c.qual) == 0 and basse.valide
+	var juste: Dictionary = rendre.call(15.0)
+	r.des_15 = absf(float(juste.note) - 15.0) < 0.01 and int(car.c.qual) == 1
+	# une seule mission par jour, même abandonnée
+	MissionsBE.nouvelle(car)
+	car.c.mission = null
+	MissionsBE.centre(car)
+	await _images(1)
+	var dit := MotsBE.lu(_p())
+	r.une_par_jour = not MissionsBE.mission_possible(car) and "déjà eu votre mission du jour" in dit
+	r.dit = "au moins 15/20" in dit and "Passer encore 10 jours à ce grade" in dit
+	r.objectif = car.objectifs().any(func(x: Dictionary) -> bool: return x.id == "grade" and (x.manque as Array).any(func(m: String) -> bool: return "10 jours" in m))
+	Interface.fermer_tout()
+	Partie.jour = 41
+	r.lendemain = MissionsBE.mission_possible(car)
+	car.c.mission = null
+	# les missions sont faites, pas les jours ; la promotion attend au Centre le dixième
+	car.c.qual = int(MissionsBE.grade(car).need)
+	Partie.jour = 49
+	r.trop_tot = not MissionsBE.promouvoir(car) and MissionsBE.manque_promotion(car) == (["Passer encore 1 jour à ce grade"] as Array[String])
+	Partie.jour = 50
+	r.pret = car.objectifs().any(func(x: Dictionary) -> bool: return x.id == "grade" and (x.manque as Array).is_empty())
+	MissionsBE.centre(car)
+	await _images(1)
+	r.promu = int(car.c.grade) == 1 and int(car.c.qual) == 0 and "Promotion" in MotsBE.lu(_p()) and MissionsBE.note_voulue(car) == 16 and MissionsBE.jours_restants(car) == 10
+	Interface.fermer_tout()
+	# partie enregistrée avant : grade gardé, rien à attendre
+	car.c.grade = 2
+	car.c.erase("grade_jour")
+	car.c.erase("mission_jour")
+	r.ancienne = MissionsBE.mission_possible(car) and MissionsBE.jours_restants(car) == 0 and MissionsBE.note_voulue(car) == 17
+	car.c.qual = int(MissionsBE.grade(car).need)
+	r.ancienne_promue = MissionsBE.promouvoir(car) and int(car.c.grade) == 3 and MissionsBE.manque_promotion(car).is_empty()
+	car.lire(avant)
+	Partie.jour = jour
+	await _images(1)
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
 
 
 func _test_conseils_de_mission() -> Array:
@@ -1100,6 +1165,7 @@ func _test_mode_libre() -> Array:
 	await _images(2)
 	if not car.c.mission is Dictionary or int(car.c.mission.essais) != 1 or absf(car.reputation() - 59.0) > 0.01:
 		err.append("refus : mission %s, réputation %s" % [car.c.mission, car.reputation()])
+	car.c.grade_jour = Partie.jour - MissionsBE.JOURS_GRADE
 	# un cahier des charges facile : prime, points de promotion, puis promotion à la troisième
 	for i in 3:
 		car.c.mission = {"titre": "Facile", "grade": 0, "cahier": [{"k": "P", "lo": 1, "hi": 5000}], "essais": 0}
@@ -1707,3 +1773,52 @@ func _dedans(p: Panneau, nom: String, err: Array[String]) -> void:
 	var z := p._fenetre.get_global_rect()
 	if not Rect2(Vector2.ZERO, p.size).grow(1.0).encloses(z):
 		err.append("%s : %d × %d dans %d × %d" % [nom, z.size.x, z.size.y, p.size.x, p.size.y])
+
+
+## Un joueur qui validait les sept étapes trouvait « Lancer le développement » grisé : filtre à particules manquant, demande de 0 voiture.
+func _test_homologation() -> Array:
+	var mal: Array[String] = []
+	var dit: Array[String] = []
+	for y in [1992, 2004, 2011, 2018, 2026, 2030]:
+		var e := EntrepriseBE.new()
+		e.fonder({"co": "Essai", "y": y, "cash": 2e8, "fac": 2, "rep": 50.0})
+		e.concevoir()
+		var ban := EntrepriseBE.interdiction(e.mesurer(e.moteur, e.vehicule), float(y), true)
+		dit.append("%d %s" % [y, "se vend" if ban.is_empty() else ban.need])
+		if not ban.is_empty():
+			mal.append("%d : %s" % [y, ban.need])
+	var e := EntrepriseBE.new()
+	e.fonder({"co": "Essai", "y": 2026, "cash": 2e8, "fac": 2, "rep": 50.0})
+	e.concevoir()
+	e.S.cat = "tri"
+	e.S.esp = false
+	e.calculer()
+	var texte := func(etape: String) -> String:
+		var p := ConceptionBE.problemes(e, etape)
+		return str((p.bloque as Array) + (p.attention as Array))
+	var norme := EntrepriseBE.interdiction(e.mesurer(e.moteur, e.vehicule), 2026.0, true)
+	var etape := "moteur" if "particules" in str(norme.need) else "habitacle"
+	if not "Vente interdite" in texte.call(etape) or "Vente interdite" in texte.call("carrosserie") or (ConceptionBE.problemes(e, "vente").bloque as Array).is_empty():
+		mal.append("norme « %s » mal signalée" % norme.need)
+	return [mal.is_empty(), "%s ; %s" % [", ".join(dit), "rien à redire" if mal.is_empty() else " ; ".join(mal)]]
+
+
+func _test_enseigne_siege() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var z := Monde.zone("terrain")
+	var vieille := jeu.ville.get_node("EnseigneTerrain") as Node3D
+	var avant: bool = "à vendre" in z.court and vieille.visible
+	Partie.argent = 90000.0
+	jeu.atelier.reputation = 85.0
+	car.c.emp = "ing"
+	car.c.grade = 1
+	if not car.fonder_marque("Automobiles Vallon"):
+		return [false, "fondation refusée"]
+	await _images(2)
+	var siege: bool = z.nom == "Siège d'Automobiles Vallon" and z.court == "Automobiles Vallon" and not vieille.visible \
+		and car.immo._enseigne_siege.global_position.distance_to(vieille.global_position) < 0.1
+	var but := str(car._but_marque()[0].manque[0])
+	car.clore_marque()
+	await _images(2)
+	var rendu: bool = "à vendre" in z.court and vieille.visible and car.immo._enseigne_siege == null
+	return [avant and siege and rendu and "siège d'Automobiles Vallon" in but, "avant %s, siège %s, après la faillite %s ; objectif : %s" % [avant, siege, rendu, but]]

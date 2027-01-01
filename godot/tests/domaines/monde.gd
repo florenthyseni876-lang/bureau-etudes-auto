@@ -42,6 +42,8 @@ func tests() -> Array:
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
 		["Réglages inchangés : le moteur ne recompile rien", _test_filtre_ombres],
 		["Nuit : tous les garages, le commissariat et la circulation des régions la suivent", _test_nuit_partout],
+		["Ville : les mêmes immeubles à chaque partie", _test_meme_ville],
+		["Cœurs d'îlot : à l'écart des bâtiments, des trottoirs, des entrées et des portes ; peu d'appels ; réduits en qualité Basse", _test_coeurs],
 		["Murs : garages, immeubles, concessions et cour vieillis, façade d'accueil propre, rien en qualité Basse", _test_murs],
 		["Verdure : trois appels en tout, basse, hors des sols, des portes et des trajets, sans image longue", _test_verdure],
 		["Ciel : des nuages à toute heure, qui n'entrent ni dans la lumière ni dans les reflets", _test_nuages],
@@ -58,6 +60,9 @@ func tests() -> Array:
 		["Se baisser pour regarder sous la voiture (touche X, bouton X)", _test_se_baisser],
 		["Places des clients devant chaque garage : aucune devant la porte d'un pont, jamais deux voitures l'une dans l'autre, rien dessous", _test_places_des_garages],
 	]
+
+
+const SOMME_EMPRISES := 14777.83
 
 
 func _proche(a: float, b: float, tol: float = 0.06) -> bool:
@@ -313,6 +318,61 @@ func _test_nuit_partout() -> Array:
 	return [faux.is_empty(), "%d garages suivis ; en retard : %s" % [Garage.par_zone.size(), faux]]
 
 
+## La place des immeubles ne dépend ni des textures déjà en mémoire ni des parties d'avant (celle-ci n'est pas la première du moteur).
+func _test_meme_ville() -> Array:
+	var v := jeu.ville
+	var somme := 0.0
+	for r in v.emprises:
+		somme += r.position.x * 1.3 + r.position.y * 0.7 + r.size.x
+	return [v.nb_immeubles == 236 and absf(somme - SOMME_EMPRISES) < 0.1, "%d immeubles, somme %.2f" % [v.nb_immeubles, somme]]
+
+
+## Rien de solide ailleurs que derrière les façades : chaque collision est loin des trottoirs, des entrées de garage et des portes.
+func _test_coeurs() -> Array:
+	var faux: Array[String] = []
+	var v := jeu.ville
+	var solides := v.coeurs.get_node("Collisions").get_children()
+	for c: StaticBody3D in solides:
+		var p := Vector2(c.position.x, c.position.z)
+		var forme := (c.get_child(0) as CollisionShape3D).shape
+		var demi := Vector2(0.15, 0.15)
+		if forme is BoxShape3D:
+			var t := (forme as BoxShape3D).size
+			var tourne := absf(sin(c.rotation.y)) > 0.7
+			demi = Vector2(t.z if tourne else t.x, t.x if tourne else t.z) * 0.5
+		var r := Rect2(p - demi, demi * 2.0)
+		for coin: Vector2 in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y), p]:
+			if v.hauteur_sol(coin.x, coin.y) > 0.01 or minf(_ecart(coin.x), _ecart(coin.y)) < Ville.BORD_TROTTOIR + 2.0 or Monde.entree_de_garage(coin):
+				faux.append("solide sur un trajet en %s" % coin)
+		for q in Monde.zones_ville():
+			if r.grow(4.0).has_point(q.porte) or r.grow(4.0).has_point(q.entree):
+				faux.append("devant %s" % q.id)
+	for a in v.amenages:
+		for b in v.emprises:
+			if a.intersects(b.grow(0.3)):
+				faux.append("%s dans un bâtiment %s" % [a, b])
+		for b in v.seuils:
+			if a.intersects(b):
+				faux.append("%s devant une porte" % a)
+	for a: Array in v.mobilier.arbres:
+		if a[1].y < 0.01 and v.amenages.any(func(r: Rect2) -> bool: return r.has_point(Vector2(a[1].x, a[1].z))):
+			faux.append("arbre planté dans un aménagement en %s" % a[1])
+	var dessins := v.coeurs.find_children("*", "GeometryInstance3D", true, false)
+	dessins = dessins.filter(func(n: Node) -> bool: return not str(n.get_path()).contains("/Garees"))          # comptées avec celles des régions
+	if dessins.size() > CoeursIlot.ILOTS.size() * 4:
+		faux.append("%d maillages" % dessins.size())
+	v.coeurs.regler_qualite(0)
+	for i in v.coeurs._par_ilot:
+		if i.decor and (i.decor.racine as Node3D).visible:
+			faux.append("voitures garées en qualité Basse")
+	v.coeurs.regler_qualite(Reglages.qualite)
+	return [faux.is_empty() and solides.size() > 20, "%d solides, %d maillages ; %s" % [solides.size(), dessins.size(), faux.slice(0, 5)]]
+
+
+func _ecart(x: float) -> float:
+	return minf(absf(x), absf(absf(x) - 150.0))
+
+
 ## Les grands murs fondus portent leur hauteur dans leurs sommets ; chaque garage sait de quel côté est sa façade d'accueil.
 func _test_murs() -> Array:
 	var faux: Array[String] = []
@@ -356,7 +416,14 @@ func _test_verdure() -> Array:
 		for j in range(-12, 13):
 			var debut := Time.get_ticks_usec()
 			var t := v._semer(Vector2i(i, j))
-			pire = maxi(pire, Time.get_ticks_usec() - debut)
+			var duree := Time.get_ticks_usec() - debut
+			for essai in 4:                    # une case vraiment lente l'est à chaque fois ; une machine occupée, non
+				if duree < 8000:
+					break
+				debut = Time.get_ticks_usec()
+				v._semer(Vector2i(i, j))
+				duree = mini(duree, Time.get_ticks_usec() - debut)
+			pire = maxi(pire, duree)
 			for g in 3:
 				for k in range(0, t[g].size(), 16):
 					var p := Vector2(t[g][k + 3], t[g][k + 11])

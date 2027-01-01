@@ -14,6 +14,10 @@ extends RefCounted
 ## processeur, et l'ami qui joue avec nous doit savoir tout de suite que l'on s'en va.
 const EN_PREMIER := "quitter_en_premier"
 
+## Le fil du son rend ses lectures à son tour suivant (jusqu'à 0,1 s plus tard) ; quitter avant les laissait en mémoire. Projet minimal :
+## 6 fermetures sur 100 sans attendre, 0 sur 100 à partir de 0,1 s.
+const SILENCE := 0.2
+
 static var en_cours := false
 
 
@@ -27,6 +31,7 @@ static func quitter(arbre: SceneTree, code := 0) -> void:
 		arbre.current_scene.queue_free()
 	for i in 2:
 		await arbre.process_frame
+	await arbre.create_timer(SILENCE, true, false, true).timeout
 	vider_les_taches()
 	arbre.quit(code)
 

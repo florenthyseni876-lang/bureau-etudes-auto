@@ -4,6 +4,7 @@ extends SuiteTests
 
 func tests() -> Array:
 	return [
+		["Messages : affichés le temps de les lire, trois au plus ; un message important n'est jamais chassé, il attend sa place ; même clé remplacée ; petit signe pour l'enregistrement", _test_messages],
 		["Sauvegarde et chargement", _test_sauvegarde],
 		["Menu Échap et réglages", _test_menu],
 		["Migration d'une sauvegarde de la version 1", _test_migration],
@@ -22,6 +23,80 @@ func tests() -> Array:
 		["Dehors, contre le mur d'un garage : rien de ce qui est dedans ne s'utilise ; dedans, tout", _test_a_travers_mur],
 		["Recommencer la partie 5 fois : rien ne survit", _test_recommencer],
 	]
+
+
+func _test_messages() -> Array:
+	var r := {}
+	var vus := func() -> Array: return Interface.notifications_visibles()
+	Interface.fermer_tout()
+	Interface.effacer_notifications()
+	r.durees = Interface.duree_message("Court.") == 3.6 and absf(Interface.duree_message("x".repeat(90)) - 6.0) < 0.01 and Interface.duree_message("x".repeat(400)) == 9.0
+	for i in 5:
+		Interface.notifier("Information %d" % i, "info")
+	r.trois = vus.call() == ["Information 2", "Information 3", "Information 4"]
+	# important : prend la place d'une information, et aucune information ne la lui reprend
+	for i in 3:
+		Interface.notifier("Panne %d" % i, "attention")
+	for i in 4:
+		Interface.notifier("Autre %d" % i, "info")
+		Interface.notifier("Bonne nouvelle %d" % i, "bien")
+	r.garde = vus.call() == ["Panne 0", "Panne 1", "Panne 2"]
+	Interface.notifier("Panne 3", "attention")
+	Interface.notifier("Police !", "alerte")
+	r.alerte = "Police !" in vus.call() and (vus.call() as Array).size() == 3
+	# rien d'important ne se perd : tout finit par être montré
+	var montres := {}
+	var plus := 0
+	var fin := Time.get_ticks_msec() + 60000
+	while Time.get_ticks_msec() < fin:
+		var l: Array = vus.call()
+		plus = maxi(plus, l.size())
+		for x: String in l:
+			montres[x] = true
+		if l.is_empty() and Interface._en_attente.is_empty():
+			break
+		await get_tree().process_frame
+	r.tout_dit = ["Panne 0", "Panne 1", "Panne 2", "Panne 3", "Police !"].all(func(x: String) -> bool: return montres.has(x)) and plus == 3
+	Interface.effacer_notifications()
+	Interface.notifier("2 clients attendent à l'accueil.", "info", "file")
+	Interface.notifier("3 clients attendent à l'accueil.", "info", "file")
+	r.cle = vus.call() == ["3 clients attendent à l'accueil."]
+	Interface.effacer_notifications()
+	# une fenêtre s'ouvre : l'important passe devant elle ; refermée, jamais plus de trois
+	Interface.notifier("Panne 9", "attention")
+	(Interface._notifications.get_child(0) as Control).set_meta("a", -10000)
+	var fenetre := Panneau.creer("Essai", "", 400.0, 200.0)
+	Interface.ouvrir(fenetre)
+	r.devant = Interface._devant.get_child_count() == 1
+	for i in 2:
+		Interface.notifier("Réponse %d" % i, "attention")
+	r.deux_devant = Interface._devant.get_child_count() == 2 and Interface._en_attente.size() == 1
+	Interface.fermer_tout()
+	r.apres = (vus.call() as Array).size() <= 3 and "Panne 9" in vus.call()
+	Interface.effacer_notifications()
+	for i in 3:
+		Interface.notifier("Panne %d" % i, "attention")
+	Interface.ouvrir(Panneau.creer("Essai", "", 400.0, 200.0))
+	Interface.effacer_notifications()
+	Interface.notifier("Réponse au bouton", "bien")
+	for i in 3:
+		Interface._notifications.add_child(Interface._devant.get_child(0).duplicate())
+	Interface.fermer_tout()
+	r.reponse_gardee = (vus.call() as Array).size() == 3 and Interface._en_attente.any(func(m: Dictionary) -> bool: return m.texte == "Réponse au bouton")
+	Interface.effacer_notifications()
+	# un client s'impatiente pendant que l'écran est pris ; le voilà pris en charge : on ne le dit plus
+	for i in 3:
+		Interface.notifier("Panne %d" % i, "attention")
+	Interface.notifier("Mme Rey s'impatiente", "attention", Atelier.cle_client("Mme Rey"))
+	Interface.notifier("M. Roux s'impatiente", "attention", Atelier.cle_client("M. Roux"))
+	r.attendent = Interface._en_attente.size() == 2
+	Interface.notifier("Mme Rey arrive", "info", Atelier.cle_client("Mme Rey"))
+	Interface.notifier("M. Roux est reparti", "attention", Atelier.cle_client("M. Roux"))
+	r.perimes = Interface._en_attente.map(func(m: Dictionary) -> String: return m.texte) == ["Mme Rey arrive", "M. Roux est reparti"] and Atelier.cle_client("Mme Rey").length() <= 12
+	Interface.effacer_notifications()
+	Interface.signaler("✓ Partie enregistrée")
+	r.signe = Interface._signe.is_visible_in_tree() and (vus.call() as Array).is_empty()
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
 
 
 func _test_sauvegarde() -> Array:

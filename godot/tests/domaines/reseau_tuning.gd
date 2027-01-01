@@ -43,6 +43,7 @@ func _vu_tuning(b: Partenaire, condition: Callable, secondes := 12.0) -> Diction
 		var d: Variant = await b.dire("tuning")
 		if d is Dictionary and condition.call(d):
 			return d
+	await _expire(b)
 	return {}
 
 
@@ -106,7 +107,7 @@ func _test_travail() -> Array:
 	d = await _vu_tuning(b, func(x: Dictionary) -> bool: return x.l.size() == 1)
 	r.les_siens = not d.is_empty() and d.l.values()[0].status == "new" and d.argent == touche
 	b.queue_free()
-	return [r.values().all(func(x: Variant) -> bool: return x == true), "%d gestes ; %s" % [gestes, r]]
+	return [_bilan(r)[0], "%d gestes ; %s" % [gestes, r]]
 
 
 func _test_melange() -> Array:
@@ -188,7 +189,7 @@ func _test_melange() -> Array:
 	faux.items = [{"k": "wheels", "m": "etoile5", "i": 900.0, "c": 0.0}]
 	r.lisible = TuningADeux.lisible(bon) and not TuningADeux.lisible(faux) and not TuningADeux.lisible({"id": 3})
 	b.queue_free()
-	return [r.values().all(func(x: Variant) -> bool: return x == true), str(r)]
+	return [_bilan(r)[0], str(r)]
 
 
 ## L'aide que voit l'invité, dès qu'elle remplit la condition ; {} sinon.
@@ -281,4 +282,4 @@ func _test_aide() -> Array:
 	b.tuer()
 	r.coupe = await _jusqua(func() -> bool: return not _s().a_deux(), 25.0) and not o.has("resp")
 	b.queue_free()
-	return [r.values().all(func(x: Variant) -> bool: return x == true), "%s ; dit : %s%s" % [r, " → ".join(phrases), " ; ailleurs %s" % [ailleurs] if not ailleurs.is_empty() else ""]]
+	return [_bilan(r)[0], "%s ; dit : %s%s" % [r, " → ".join(phrases), " ; ailleurs %s" % [ailleurs] if not ailleurs.is_empty() else ""]]

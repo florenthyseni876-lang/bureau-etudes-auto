@@ -14,6 +14,10 @@ const LISTE := [
 	[3, "Sportive haut de gamme", [{"k": "P", "lo": 450, "hi": 600}, {"k": "v", "min": 300}, {"k": "t100", "max": 4.2}, {"k": "hand", "min": 70}, {"k": "saf", "min": 85}, {"k": "rel", "min": 80}, {"k": "cost", "max": 150000}]],
 	[3, "Berline de prestige", [{"k": "P", "lo": 250, "hi": 320}, {"k": "comf", "min": 80}, {"k": "mix", "max": 10}, {"k": "saf", "min": 90}, {"k": "rel", "min": 88}, {"k": "cost", "max": 60000}]]]
 
+# Écarts voulus avec js/42, décidés par le joueur (PARITE.md) : la carrière d'ingénieur s'y bouclait en quelques jours.
+const NOTE_GRADE := 15            ## note qui compte pour la promotion, au premier grade (12 dans le web) ; un point de plus à chaque grade
+const JOURS_GRADE := 10           ## jours à passer à un grade avant le suivant
+
 
 static func grade(car: Carriere) -> Dictionary:
 	return (ReglesCarriere.donnees().grades_ingenieur as Array)[clampi(int(car.c.get("grade", 0)), 0, 3)]
@@ -25,13 +29,55 @@ static func postuler(car: Carriere) -> bool:
 		return false
 	car.c.grade = 0
 	car.c.qual = 0
+	car.c.grade_jour = Partie.jour
 	return car.embaucher("ing")
+
+
+## Une mission par jour : le Centre en a-t-il une à donner aujourd'hui ? Une mission abandonnée compte.
+static func mission_possible(car: Carriere) -> bool:
+	return int(car.c.get("mission_jour", -1)) != Partie.jour
+
+
+## Note à atteindre pour que la mission compte dans la promotion.
+static func note_voulue(car: Carriere) -> int:
+	return NOTE_GRADE + int(car.c.get("grade", 0))
+
+
+## Jours qui restent à passer à ce grade. Une partie enregistrée avant cette règle n'a pas la date : rien à attendre.
+static func jours_restants(car: Carriere) -> int:
+	return maxi(0, int(car.c.get("grade_jour", -JOURS_GRADE)) + JOURS_GRADE - Partie.jour)
+
+
+## Ce qui manque pour la prochaine promotion, une phrase par condition ; vide au dernier grade, ou si tout y est.
+static func manque_promotion(car: Carriere) -> Array[String]:
+	var l: Array[String] = []
+	if int(car.c.get("grade", 0)) >= 3:
+		return l
+	var reste := maxi(0, int(grade(car).need) - int(car.c.get("qual", 0)))
+	if reste > 0:
+		l.append("Valider %d mission%s avec une note d'au moins %d/20" % [reste, "s" if reste > 1 else "", note_voulue(car)])
+	var j := jours_restants(car)
+	if j > 0:
+		l.append("Passer encore %d jour%s à ce grade" % [j, "s" if j > 1 else ""])
+	return l
+
+
+## Passe au grade suivant si tout y est : à la remise d'une mission, ou en revenant au Centre une fois les jours passés.
+static func promouvoir(car: Carriere) -> bool:
+	if car.c.emp != "ing" or int(car.c.get("grade", 0)) >= 3 or not manque_promotion(car).is_empty():
+		return false
+	car.c.grade = int(car.c.get("grade", 0)) + 1
+	car.c.qual = 0
+	car.c.grade_jour = Partie.jour
+	Partie.emettre("carriere:emploi", {"id": "ing"})
+	return true
 
 
 static func nouvelle(car: Carriere) -> Dictionary:
 	var l := LISTE.filter(func(x: Array) -> bool: return x[0] == int(car.c.get("grade", 0)))
 	var t: Array = l[randi() % l.size()]
 	car.c.mission = {"titre": t[1], "grade": t[0], "cahier": (t[2] as Array).duplicate(true), "essais": 0}
+	car.c.mission_jour = Partie.jour
 	return car.c.mission
 
 
@@ -109,17 +155,13 @@ static func soumettre(car: Carriere, e: EntrepriseBE) -> Dictionary:
 	r.prime = OutilsBE.rond(float(g.sem) * 0.05 * (float(r.note) - 10.0) / 10.0 / 10.0) * 10.0
 	c.missions = int(c.get("missions", 0)) + 1
 	c.notes = ((c.get("notes", []) as Array) + [r.note]).slice(-20)
-	if float(r.note) >= 12.0 + rang and rang < 3:
+	if float(r.note) >= note_voulue(car) and rang < 3:
 		c.qual = int(c.get("qual", 0)) + 1
 	if float(r.prime) > 0.0:
 		Partie.gagner(r.prime, "Prime de mission")
 	car.changer_reputation(3.0 if float(r.note) >= 15.0 else (2.0 if float(r.note) >= 12.0 else 1.0))
 	c.mission = null
-	if rang < 3 and int(c.get("qual", 0)) >= int(g.need):
-		c.grade = rang + 1
-		c.qual = 0
-		r.promotion = true
-		Partie.emettre("carriere:emploi", {"id": "ing"})
+	r.promotion = promouvoir(car)
 	Partie.emettre("carriere:mission", {"titre": m.titre, "note": r.note})
 	return r
 
@@ -155,12 +197,14 @@ static func centre(car: Carriere) -> Panneau:
 				refaire.call(), true)
 		b.disabled = not ReglesCarriere.tout_ok(req, car.profil())
 	else:
+		var promu := promouvoir(car)
 		var g := grade(car)
 		var rang := int(c.get("grade", 0))
-		var reste := maxi(0, int(g.need) - int(c.get("qual", 0)))
+		if promu:
+			p.texte(o, "[color=#f9bb4a]Promotion : vous êtes maintenant [b]%s[/b].[/color]" % str(g.n).to_lower())
 		p.texte(o, "[b]%s[/b] · %s de paie à la semaine (versée tous les %d jours de jeu). Missions réussies : %d." % [g.n, Partie.euros(float(g.sem)), ReglesCarriere.PAYDAYS, int(c.get("missions", 0))])
 		if rang < 3:
-			p.texte(o, "[color=#9aa0a8]Prochaine promotion (%s) : valider %d mission%s avec au moins %d/20.[/color]" % [str(ReglesCarriere.donnees().grades_ingenieur[rang + 1].n).to_lower(), reste, "s" if reste > 1 else "", 12 + rang])
+			p.texte(o, "[color=#9aa0a8]Prochaine promotion (%s) :\n%s[/color]" % [str(ReglesCarriere.donnees().grades_ingenieur[rang + 1].n).to_lower(), "\n".join(manque_promotion(car).map(func(x: String) -> String: return "• " + x))])
 		if c.get("mission") is Dictionary:
 			var m: Dictionary = c.mission
 			var n := int(m.essais)
@@ -173,10 +217,11 @@ static func centre(car: Carriere) -> Panneau:
 				car.changer_reputation(-1.0)
 				refaire.call())
 		else:
-			p.texte(o, "Aucune mission en cours.")
-			p.bouton_pied("Demander une mission", func() -> void:
+			p.texte(o, "Aucune mission en cours." if mission_possible(car) else "Vous avez déjà eu votre mission du jour. Le chef de projet en prépare une autre pour demain.")
+			var demander := p.bouton_pied("Demander une mission", func() -> void:
 				nouvelle(car)
 				refaire.call(), true)
+			demander.disabled = not mission_possible(car)
 		p.bouton_pied("Démissionner", func() -> void:
 			car.demissionner()
 			Interface.notifier("Vous avez quitté le centre technique.", "alerte")

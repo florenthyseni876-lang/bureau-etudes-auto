@@ -238,6 +238,10 @@ static func problemes(e: EntrepriseBE, etape: String) -> Dictionary:
 	var l: Variant = (OutilsBE.table("STEP_CHK") as Dictionary).get(etape)
 	var bloquants: Array = OutilsBE.table("STEP_BLOCK")
 	var r := {"bloque": [], "attention": []}
+	# une norme non respectée grisait le lancement à la toute dernière étape : elle se lit dès l'étape où elle se corrige
+	var ban := EntrepriseBE.interdiction(e.mesurer(e.moteur, e.vehicule), float(e.G.y), true) if not e.libre else {}
+	if not ban.is_empty() and (etape == "vente" or etape == ("moteur" if int(ban.ry) in [1992, 1996, 2009, 2017] else "habitacle")):
+		(r.bloque if etape == "vente" else r.attention).append({"t": "Vente interdite", "d": "%s. Il faut : %s (étape %s)." % [ban.n, ban.need, "Moteur" if int(ban.ry) in [1992, 1996, 2009, 2017] else "Habitacle"], "lv": "crit"})
 	if etape == "vente":
 		return r
 	for k: Dictionary in e.vehicule.controles:

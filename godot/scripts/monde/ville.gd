@@ -31,6 +31,8 @@ var materiau_sol: ShaderMaterial
 var batiments: Batiments
 var mobilier: Mobilier
 var verdure: Verdure
+var coeurs: CoeursIlot
+var amenages: Array[Rect2] = []             ## sols et objets des cœurs d'îlot : rien d'autre n'y pousse
 var guichets := {}               ## id de lieu → {ici, vers} : personne au guichet du hall vitré (PersonnelLieux)
 var garages := {}                           ## id de zone → Garage
 var concessions := {}                       ## id de zone → Concession (js/45k)
@@ -49,6 +51,11 @@ var _au_loin := false
 var _masques: Array[Node3D] = []
 
 const CASE := 16.0
+
+
+## État du tirage au premier immeuble. Fixé ici : la texture des dalles, gardée d'une partie à l'autre, ne tirait ses nombres que la
+## première fois, et « Nouvelle partie » donnait d'autres immeubles (deux joueurs à distance pouvaient ne pas voir la même ville).
+const TIRAGE_IMMEUBLES := 4959619451572736316
 
 
 var etape := Callable()          ## écran de démarrage : (part de 0 à 1) → laisse passer une image entre deux morceaux ; vide : d'un trait
@@ -85,6 +92,12 @@ func _ready() -> void:
 	var murs := batiments.terminer(self)
 	if etape.is_valid():
 		await etape.call(0.65)
+	amenages = CoeursIlot.emprises()
+	coeurs = CoeursIlot.new()
+	coeurs.name = "CoeursIlot"
+	coeurs.ville = self
+	add_child(coeurs)
+	await coeurs.construire()
 	mobilier = Mobilier.new()
 	mobilier.name = "Mobilier"
 	mobilier.ville = self
@@ -132,6 +145,7 @@ func regler_qualite(q: int) -> void:
 	mobilier.regler_qualite(q)
 	if verdure:
 		verdure.regler_qualite(q)
+	coeurs.regler_qualite(q)
 
 
 ## À plus de Regions.VUE du bord de la ville, la brume l'a entièrement cachée : on ne la dessine plus. Le sol reste (c'est
@@ -459,7 +473,7 @@ func _construire_zones() -> void:
 			continue
 		var devant := _devant(q)
 		if q.type == "terrain":
-			_terrain(q, murs, enseignes)
+			_terrain(q, murs)
 			continue
 		var h := _habillage(q.id)
 		var o := {"x": q.x, "z": q.z, "w": q.w, "d": q.d, "H": q.H, "devant": devant}
@@ -546,7 +560,7 @@ func _bord_rue(v: float, axes: Array[float], sens: int) -> float:
 
 
 ## Terrain industriel à vendre : clôture, panneau sur deux poteaux, citernes et conteneur (js/40 et js/45b).
-func _terrain(q: Dictionary, murs: Node3D, enseignes: Node3D) -> void:
+func _terrain(q: Dictionary, murs: Node3D) -> void:
 	var r := Monde.emprise(q)
 	dalles.append(r)
 	var poteaux: Array = []
@@ -582,7 +596,8 @@ func _terrain(q: Dictionary, murs: Node3D, enseignes: Node3D) -> void:
 		var c := Monde.loc(q, uv.x, uv.y)
 		Outils3D.cylindre(self, 0.5, 1.0, c + Vector3(0, 0.5, 0), Outils3D.materiau(Monde.couleur(0x3a5a8a), 0.5, 0.3), 12)
 	# panneau « À vendre » sur deux poteaux, tourné vers la rue
-	var en := Enseigne.creer(enseignes, String(q.nom).to_upper(), "Renseignements : agence du quartier", Monde.couleur(q.enseigne), Monde.couleur(q.texte), 9.0, 1.7, false)
+	var en := Enseigne.creer(self, "TERRAIN INDUSTRIEL À VENDRE", "Renseignements : agence du quartier", Monde.couleur(q.enseigne), Monde.couleur(q.texte), 9.0, 1.7, false)
+	en.name = "EnseigneTerrain"               # à part : Immobilier la remplace par celle de la marque qui s'y installe
 	_poser_sur_facade(en, q, float(q.H) + 1.6, 0.3)
 	for s: float in [-1.0, 1.0]:
 		var pied := en.position + Vector3(0, -en.position.y * 0.5, s * 4.4)
@@ -600,6 +615,7 @@ func _libre(r: Rect2, marge: float) -> bool:
 
 
 func _construire_immeubles() -> void:
+	_rng.state = TIRAGE_IMMEUBLES
 	var murs := Node3D.new()
 	murs.name = "CollisionsImmeubles"
 	add_child(murs)

@@ -79,6 +79,7 @@ Plus rien.
 | Clients en file dès la première voiture (`41`) ; facture à arrondir dès la première (`49`) | Tant que la toute première voiture n'est pas rendue, personne n'attend à l'accueil et la facture reste simple |
 | Établi : jeter une pièce neuve d'un clic (`41`) | Une question avant : « Jeter » ou « Garder » ; rien pour les pièces usagées |
 | Garages des régions : 40 places de réserve, pleines dès l'achat (`59`) ; la file d'attente suit le joueur qui change de garage (`41`) | Même réserve que l'Atelier de la Rue Basse (70 places) ; ceux qui patientaient à l'ancien accueil ne suivent pas |
+| Fonder sa marque sans saisir de nom (`42`) ; voiture proposée au départ sans filtre à particules, donc invendable en 2026, et dit à la dernière étape seulement (`22`) ; actualité « Les pionniers » de 1900 lue en 2026 (`21`) ; le terrain reste « à vendre » une fois la marque installée | Un nom est demandé ; la voiture de départ respecte les normes de l'année, une norme oubliée se lit à l'étape où elle se corrige ; époque la plus proche ; panneau, porte et carte au nom de la marque |
 | Clients posés directement sur les ponts, une seule porte (`41`, `45c`) | Les clients arrivent par la rue, on conduit leur voiture sur le pont, chaque pont a sa porte |
 | Commandes tactiles, téléphone (`40`, `11`, `54-meca-gestion-telephone`, `52-meca-virage-tactile`) | Jeu Steam : clavier, souris et manette ; interface adaptée au Steam Deck |
 | Jeu à deux par PeerJS avec un code de 6 lettres (`56`) | Adresse et code, ou invitation Steam (préparée, jamais essayée avec le vrai Steam) |
@@ -86,6 +87,7 @@ Plus rien.
 | Tout contact avec une voiture de la rue à plus de 9 km/h est une infraction (`62`) | Police plus douce (demandée par le joueur) : sous 4 m/s de choc (14 km/h de rapprochement), un accrochage n'ouvre aucune affaire, le conducteur klaxonne seulement ; ville et régions |
 | Le compte à rebours du refus d'obtempérer court toujours (`62`) | Accepté par le joueur : il attend pendant qu'on rentre au pas (10 km/h au plus) dans le garage où l'on travaille ou qui est à soi, ou à moins de 4,5 m de ses murs ; 20 s en tout par affaire, jamais pendant une poursuite ; s'arrêter lance le contrôle normal |
 | Toucher une patrouille vaut un refus d'obtempérer : 2 250 € et 10 points (`62`) | Sous 5,6 m/s de choc (20 km/h) : accrochage à 135 € et 2 points, sans refus d'obtempérer ; au-delà, comme le web |
+| Hors des rues, une voiture de police qui bute contre un mur y reste (`62i`) | Elle recule puis se dégage au ralenti (25 km/h) par où le joueur est passé, sans suivre un joueur qu'elle ne voit plus ; on la sème au moins aussi souvent (37 fuites simulées sur 108, 27 avant, `tests/fuite_police.gd`) |
 | Dormir ne change rien à une affaire en cours (`62`) | Une nuit ferme une affaire à une étoile, sans courrier ; à deux, chez l'hôte et chez l'invité. À partir de deux étoiles, comme le web |
 | Le joueur est fautif même si l'autre voiture lui fonce dessus (`62`) | Non, si l'essentiel du choc vient de l'autre ; et le choc d'une voiture de client n'est jamais le sien |
 | Diamètre de braquage calculé (`40p`) | Valeur de la fiche de chaque modèle |
@@ -283,7 +285,9 @@ Les douze manques relevés (E1 à E12) sont corrigés.
 | Installation sur téléphone, mise à jour, commandes tactiles | Sans objet sur Steam |
 | Promotion d'apprenti à mécanicien au Garage du Coin : 6 voitures et entretien niveau 4 | 6 voitures et entretien niveau 3 (`ReglesCarriere.PROMOTION_NIVEAU`), décidé par le joueur |
 | Embauche chez Ventoux : entretien niveau 5 et freinage niveau 5 (avec réputation 35 et CAP) | Entretien niveau 4, freinage niveau 3 (`ReglesCarriere.NIVEAUX_EMBAUCHE`), réputation et CAP inchangés, décidé par le joueur |
-| L'équipe d'un garage à soi peut occuper tous les ponts (`js/60`) | Un pont reste réservé au joueur quand il est patron de ce garage, présent ou non, s'il y a au moins deux ponts (`Employes.pont_reserve`) ; employé ailleurs, l'équipe garde tout. Décidé par le joueur |
+| L'équipe d'un garage à soi peut occuper tous les ponts (`js/60`) | Un pont reste réservé au joueur quand il est patron de ce garage, présent ou non, s'il y a au moins deux ponts (`Employes.pont_reserve`) ; employé ailleurs, l'équipe garde tout, sauf la règle suivante. Décidé par le joueur |
+| L'équipe prend un client dès qu'un pont est libre (`js/60`) | Patron employé ailleurs, avec une voiture déposée qui l'attend : sur le dernier pont libre, l'équipe ne prend qu'une voiture qu'elle pense finir avant 19 h (`Employes.dernier_pont`). Les retours sous garantie n'attendent pas. Accepté par le joueur le 31 décembre |
+| Missions d'ingénieur à volonté ; la note qui compte pour la promotion est 12, 13 puis 14 selon le grade (`js/42`) | Une mission par jour, note de 15, 16 puis 17, et 10 jours au moins à chaque grade (`MissionsBE.NOTE_GRADE`, `JOURS_GRADE`). Un grade déjà obtenu est gardé ; une partie enregistrée avant n'attend pas les 10 jours. Accepté par le joueur le 31 décembre |
 
 ## Tableau par page
 

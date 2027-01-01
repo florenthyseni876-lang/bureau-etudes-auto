@@ -215,12 +215,13 @@ func fonder_marque(nom: String, usine := "") -> bool:
 		(immo.s.owned as Dictionary).erase(usine)
 		immo.s.brand = ""
 		immo.maj_monde()
-	Partie.prelever(perso, "Apport au capital de " + nom)
+	Partie.prelever(perso, "Apport au capital " + OutilsBE.de(nom))
 	c.loans = []
 	c.emp = "fondateur"
 	c.founded = nom
 	c.foundedIn = {"id": usine, "usine": str(i.nom) if usine != "" else "le terrain industriel", "fac": fac, "apport": perso, "investisseurs": apport, "day": jour()}
 	marque.fonder({"co": nom, "y": mini(int(Time.get_date_dict_from_system().year), 2030), "cash": perso + apport, "debt": dettes, "fac": fac, "rep": ReglesAtelier.rond(30.0 + clampf(reputation(), 0.0, 100.0) * 0.2)})
+	immo.maj_monde()
 	Partie.emettre("carriere:emploi", {"id": "fondateur"})
 	Partie.emettre("carriere:marque", {"nom": nom, "usine": usine})
 	return true
@@ -236,6 +237,7 @@ func clore_marque() -> void:
 	marque = EntrepriseBE.new()
 	c.founded = null
 	c.foundedIn = null
+	immo.maj_monde()
 	if c.emp == "fondateur":
 		demissionner()
 
@@ -671,7 +673,7 @@ func _but_marque() -> Array:
 	if G.is_empty():
 		return []
 	var lieu := str((c.foundedIn as Dictionary).get("id", "")) if c.get("foundedIn") is Dictionary else ""
-	var ou := "au siège de %s (%s)" % [G.co, "terrain industriel" if lieu == "" else str(c.foundedIn.usine)]
+	var ou := "au siège %s (%s)" % [OutilsBE.de(str(G.co)), "terrain industriel" if lieu == "" else str(c.foundedIn.usine)]
 	var modeles: Array = G.models
 	var titre := "Diriger %s" % G.co
 	var quoi := "Ventes, usine, recherche et nouveaux modèles : %s. Le temps de la marque ne passe que là-bas." % ou
@@ -745,8 +747,7 @@ func objectifs() -> Array:
 	elif c.emp != "ing":
 		g.append({"id": "emploi:ing", "titre": "Rejoindre le centre technique comme ingénieur", "manque": _manque(ReglesCarriere.donnees().ingenieur_requis), "zone": "bureau", "pret": "Tout est prêt : présentez-vous au centre technique."})
 	if c.emp == "ing" and int(c.grade) < 3:
-		var reste := maxi(0, int(MissionsBE.grade(self).need) - int(c.qual))
-		g.append({"id": "grade", "titre": "Devenir %s" % str(ReglesCarriere.donnees().grades_ingenieur[int(c.grade) + 1].n).to_lower(), "manque": ["Valider %d mission%s avec une note d'au moins %d/20" % [reste, "s" if reste > 1 else "", 12 + int(c.grade)]], "zone": "bureau"})
+		g.append({"id": "grade", "titre": "Devenir %s" % str(ReglesCarriere.donnees().grades_ingenieur[int(c.grade) + 1].n).to_lower(), "manque": MissionsBE.manque_promotion(self), "zone": "bureau", "pret": "Tout est prêt : le centre technique vous attend pour votre promotion."})
 	var manque := conditions_fondation(float(ReglesCarriere.donnees().fondation.capital)).filter(func(x: Dictionary) -> bool: return not x.ok).map(func(x: Dictionary) -> String: return str(x.t))
 	var etapes := _etapes_epargne()
 	# une étape prête passe d'abord, quelques jours ; laissée de côté, elle attend dans la liste sans cacher la suite

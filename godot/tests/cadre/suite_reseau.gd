@@ -4,7 +4,14 @@ extends SuiteTests
 ## (Partenaire), ou un faux client sans jeu (Client).
 
 
+## Attentes restées sans réponse pendant l'essai en cours : elles le font échouer, au lieu de laisser la suite mesurer autre chose.
+var _expirees: Array[String] = []
+
+
 func _bilan(r: Dictionary) -> Array:
+	for x in _expirees:
+		r[x] = false
+	_expirees.clear()
 	return [r.values().all(func(b: Variant) -> bool: return b == true), str(r)]
 
 
@@ -96,7 +103,15 @@ func _vu(b: Partenaire, condition: Callable, secondes := 12.0) -> Dictionary:
 		var d: Variant = await b.dire("atelier")
 		if d is Dictionary and condition.call(d):
 			return d
+	await _expire(b)
 	return {}
+
+
+## Une attente a expiré : où, et ce que chacun croit de la liaison.
+func _expire(b: Partenaire) -> void:
+	var d: Variant = await b.dire("lire")
+	var ou: Array = get_stack().filter(func(x: Dictionary) -> bool: return not str(x.source).ends_with("suite_reseau.gd"))
+	_expirees.append("attente expirée%s (hôte « %s », invité « %s »)" % [" ligne %d" % ou[0].line if not ou.is_empty() else "", _s().etat, "%s %s" % [d.etat, d.message] if d is Dictionary else "muet"])
 
 
 ## Si une étape a échoué : ce que le jeu a répondu à l'invité, pour le bilan.
