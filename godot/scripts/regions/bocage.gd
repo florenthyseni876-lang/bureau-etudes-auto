@@ -9,12 +9,15 @@ const PAS := 5.5
 const PASSAGE := 7.0                 ## m ouverts au milieu d'une limite : on passe d'un champ à l'autre
 const VERTS: Array[Color] = [Color("4f7434"), Color("5b7d38"), Color("47693a"), Color("667f3c")]
 
+const COUCHE_HAIES := 16              ## couche physique 5 : haies qu'on traverse ; seule la caméra de poursuite s'arrête devant
+
 static var materiau: ShaderMaterial
 
 var dec: DecorRegion
 var rng := RandomNumberGenerator.new()
 var arbres := true
 var solide := true                   ## les haies arrêtent une voiture (pas au bord de la ville : on y fuit la police)
+var _souple: StaticBody3D
 # le maillage : sommets partagés d'une section de haie à la suivante (quatre fois moins de mémoire que des triangles séparés)
 var _points := PackedVector3Array()
 var _normales := PackedVector3Array()
@@ -35,6 +38,12 @@ func _init(p_dec: DecorRegion, graine: int) -> void:
 	essences = [int(dec.feuillus[i]), int(dec.feuillus[(i + 1 + rng.randi() % maxi(1, dec.feuillus.size() - 1)) % dec.feuillus.size()])]
 
 
+## Construction abandonnée avant `terminer` : ce bloc n'est dans aucune scène.
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_PREDELETE and is_instance_valid(_souple) and _souple.get_parent() == null:
+		_souple.free()
+
+
 ## Massif de feuilles de a à b : deux flancs bombés qui se rejoignent à la ligne de cimes. `h` : hauteur, `larg` : largeur au pied.
 func haie(a: Vector2, b: Vector2, h: float, larg: float = 1.9, couleur := Color(0, 0, 0, 0)) -> void:
 	var l := a.distance_to(b)
@@ -50,7 +59,7 @@ func haie(a: Vector2, b: Vector2, h: float, larg: float = 1.9, couleur := Color(
 	for i in n + 1:
 		var bout := i == 0 or i == n
 		var e := (0.8 if bout else 1.0) * rng.randf_range(0.86, 1.14)
-		var hh := h * (0.8 if bout else rng.randf_range(0.84, 1.16))
+		var hh := h * silhouette(a + d * (l * i / n)) * (0.8 if bout else rng.randf_range(0.9, 1.1))
 		var c := a + d * (l * i / n) + cote * rng.randf_range(-0.16, 0.16) * larg
 		var demi := larg * 0.5 * e
 		var u := u0 + l * i / n
@@ -73,13 +82,17 @@ func haie(a: Vector2, b: Vector2, h: float, larg: float = 1.9, couleur := Color(
 	_pieds.append_array([a, b])
 	if h >= 2.0:
 		_rideaux.append_array([a, b])
-	if solide:
-		# sans nœud : il y a des milliers de haies
-		var boite := BoxShape3D.new()
-		boite.size = Vector3(larg * 0.8, 2.0, l)
-		var k := dec.corps.create_shape_owner(dec.corps)
-		dec.corps.shape_owner_set_transform(k, Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3((a.x + b.x) * 0.5, 1.0, (a.y + b.y) * 0.5)))
-		dec.corps.shape_owner_add_shape(k, boite)
+	if not solide and _souple == null:
+		_souple = StaticBody3D.new()
+		_souple.collision_layer = COUCHE_HAIES
+		_souple.collision_mask = 0
+	# sans nœud : il y a des milliers de haies
+	var corps: StaticBody3D = dec.corps if solide else _souple
+	var boite := BoxShape3D.new()
+	boite.size = Vector3(larg * 0.8, h, l)
+	var k := corps.create_shape_owner(corps)
+	corps.shape_owner_set_transform(k, Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3((a.x + b.x) * 0.5, h * 0.5, (a.y + b.y) * 0.5)))
+	corps.shape_owner_add_shape(k, boite)
 
 
 # ═══════════ Matières unies : rien de plus à dessiner, elles sont dans le maillage des haies ═══════════
@@ -145,6 +158,13 @@ func ballot(p: Vector2, cap: float, couleur: Color) -> void:
 	dec.collision(Vector3(p.x, 0.8, p.y), Vector3(1.5, 1.6, 1.5))
 
 
+## Hauteur d'une haie le long de son tracé (1 en moyenne) : elle ondule, et par endroits il n'en reste que le pied. Verdure la suit.
+static func silhouette(p: Vector2) -> float:
+	var o := 1.0 + 0.24 * sin(p.x * 0.23 + 1.9 * sin(p.y * 0.05)) * cos(p.y * 0.21 + 1.3 * sin(p.x * 0.043)) + 0.2 * sin(p.x * 0.083 - p.y * 0.097)
+	var trouee := sin(p.x * 0.061 + p.y * 0.134 + 2.0 * sin(p.x * 0.019)) * sin(p.y * 0.053 - p.x * 0.117)
+	return o * lerpf(1.0, 0.36, smoothstep(0.66, 0.8, trouee))
+
+
 func _sommet(p: Vector3, n: Vector3, uv: Vector2) -> void:
 	_points.append(p)
 	_normales.append(n)
@@ -208,7 +228,8 @@ func limite(a: Vector2, b: Vector2, libre: Callable, part := 0.8) -> void:
 			var s := o.x + rng.randf_range(2.0, 7.0)
 			while arbres and s < o.y - 1.5:
 				var p := a + d * s
-				dec.arbre(p.x, p.y, rng.randf_range(1.0, 1.25) if rideau else rng.randf_range(0.85, 1.35), false, false, essences[0 if rideau or rng.randf() < 0.6 else 1])
+				var haut_jet := not rideau and rng.randf() < 0.22
+				dec.arbre(p.x, p.y, rng.randf_range(1.7, 2.1) if haut_jet else rng.randf_range(1.0, 1.25) if rideau else rng.randf_range(0.8, 1.35), false, false, essences[0 if rideau or rng.randf() < 0.6 else 1])
 				s += rng.randf_range(6.5, 8.5) if rideau else rng.randf_range(15.0, 32.0)
 
 
@@ -236,6 +257,8 @@ func terminer(racine: Node3D, portee: float, nom := "Bocage") -> void:
 	mi.visibility_range_end_margin = 25.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	racine.add_child(mi)
+	if _souple:
+		racine.add_child(_souple)
 	Regions.instance.rideaux.append_array(_rideaux)
 	Regions.instance.haies_hautes.append([_pieds, _feuilles])
 

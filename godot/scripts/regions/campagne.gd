@@ -18,8 +18,8 @@ const HAMEAUX: Array[Dictionary] = [
 	{"id": "tilleuls", "e": "RN3", "s0": 300.0, "s1": 420.0, "place": 360.0},
 ]
 ## [couleur, type du shader des champs (0 pré, 0,5 céréales, 1 labour), pré clôturé ?]
-const CULTURES: Array = [[0xd8c060, 0.5, false], [0x7ab050, 0.0, false], [0x8a6a46, 1.0, false], [0xe8d640, 0.5, false], [0x9cc070, 0.0, true], [0xa8c878, 0.0, true], [0xc8b050, 0.5, false]]
-const GRANDES_CULTURES: Array = [[0xd8c060, 0.5], [0x7ab050, 0.0], [0x8a6a46, 1.0], [0xe8d640, 0.5], [0xc8b050, 0.5]]
+const CULTURES: Array = [[0xd8c060, 0.5, false], [0x7ab050, 0.0, false], [0x8a6a46, 1.0, false], [0xd6ab4c, 0.5, false], [0x9cc070, 0.0, true], [0xa8c878, 0.0, true], [0xc8b050, 0.5, false]]
+const GRANDES_CULTURES: Array = [[0xd8c060, 0.5], [0x7ab050, 0.0], [0x8a6a46, 1.0], [0xd6ab4c, 0.5], [0xc8b050, 0.5]]
 const BOIS := Color("7a5a3a")
 const TERRE := Color(0.52, 0.46, 0.365)
 

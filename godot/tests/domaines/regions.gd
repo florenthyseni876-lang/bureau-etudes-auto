@@ -26,6 +26,7 @@ func tests() -> Array:
 		["Corniche du Mistral : relief, routes à plat, garage, mer", _test_montagne],
 		["Campagne entre les régions : champs, hameaux, limitations, horizon", _test_campagne],
 		["Plan moyen : d'un point au hasard, l'horizon est coupé aux trois quarts avant 250 m ; aucune haie sur une route ni dans un bâtiment", _test_plan_moyen],
+		["Caméra de poursuite : jamais dans une haie, pleine ou traversable", _test_camera_haies],
 		["Semer une case de campagne (herbes, feuilles des haies) ne fait pas d'image longue", _test_cases_campagne, MESURE],
 		["Commerces, terrasses, bancs et abribus de chaque lieu, occupés à son approche", _test_commerces],
 		["Abords des routes : herbes, talus et panneaux jamais sur une chaussée", _test_abords],
@@ -1220,6 +1221,39 @@ func _test_trafic_joueur() -> Array:
 	cam.queue_free()
 	return [erreurs.is_empty(), "arrêt à %.1f m derrière le joueur ; choc à %.0f km/h rendu ; repart ensuite ; %.2f ms par image avec %d voitures%s" % [
 		ecart, vitesse * 3.6, ms, n, "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
+
+
+func _test_camera_haies() -> Array:
+	var reg := _regions()
+	await reg.preparer_autour(-1420.0, 430.0, true)
+	await reg.preparer_autour(0.0, 300.0, true)
+	await _images(3)
+	var cam := jeu.camera
+	var v := jeu.voiture
+	cam.changer_mode("poursuite")
+	var essais := [0, 0]
+	var faux: Array[String] = []
+	for lot: Array in reg.haies_hautes:
+		for i in range(0, (lot[0] as PackedVector2Array).size(), 2):
+			var a: Vector2 = lot[0][i]
+			var b: Vector2 = lot[0][i + 1]
+			var ville := maxf(absf(a.x), absf(a.y)) < 345.0
+			if essais[int(ville)] >= 30 or a.distance_to(b) < 12.0:
+				continue
+			essais[int(ville)] += 1
+			var larg: float = lot[1][i / 2 * 5 + 1]
+			var n := (b - a).normalized().orthogonal()
+			var p := (a + b) * 0.5 + n * (larg * 0.5 + 3.0)
+			v.placer(Vector3(p.x, 0, p.y), atan2(n.x, n.y))          # la haie dans le dos
+			cam._initialise = false
+			await get_tree().physics_frame
+			for k in 3:
+				cam._poursuite(1.0 / 60.0)
+			var c := Vector2(cam.global_position.x, cam.global_position.z)
+			if c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b)) < larg * 0.4:
+				faux.append("caméra en %s" % c)
+	v.placer(Vector3(0, 0, Ville.VOIE), 0.0)
+	return [faux.is_empty() and essais[0] >= 20 and essais[1] >= 20, "%d haies de campagne, %d en bord de ville ; %d fautes %s" % [essais[0], essais[1], faux.size(), faux.slice(0, 4)]]
 
 
 ## Le minimum de sept essais par case (une machine occupée ne l'est pas à chaque fois), routes cherchées à neuf comme à la première visite.

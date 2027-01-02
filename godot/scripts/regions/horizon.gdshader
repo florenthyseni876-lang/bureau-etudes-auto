@@ -44,7 +44,7 @@ void vertex() {
 	float plat = 0.04 + 0.018 * onde(x * 0.35, 31.0 + rang) + 0.006 * onde(x * 1.9, 33.0);
 	float poids = nord + ouest + sud + 0.25;
 	float h = (mont * nord + dome * (ouest + 0.25) + plat * sud) / poids;
-	h *= mix(1.0, 0.5, rang) * (1.0 - est * 0.97) * ampleur;
+	h *= 1.4 * mix(1.0, 0.56, rang) * (1.0 - est * 0.97) * ampleur;
 	v_haut = UV.y;
 	v_angle = a;
 	v_rang = rang;
@@ -59,9 +59,9 @@ void fragment() {
 		discard;
 	}
 	float masse = onde(v_angle * 46.0 + v_haut * 3.0, 51.0) * 0.5 + onde(v_angle * 150.0 - v_haut * 7.0, 53.0) * 0.5;
-	vec3 c = teinte * mix(0.93, 0.7, v_rang);
+	vec3 c = teinte * mix(0.8, 0.5, v_rang);
 	c = mix(c, c * vec3(0.84, 0.97, 0.86), 0.9 * v_rang);           // le rang proche est vert sombre
 	c *= 1.0 - 0.1 * v_rang * masse;
 	// le pied se perd dans la brume
-	ALBEDO = mix(teinte, c, smoothstep(0.0, 0.55, v_haut));
+	ALBEDO = mix(teinte, c, smoothstep(-0.1, 0.45, v_haut));
 }

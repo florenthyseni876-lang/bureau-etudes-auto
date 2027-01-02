@@ -25,7 +25,16 @@ void fragment() {
 	// la crête : des cimes inégales, puis les feuilles du bord
 	float cime = gs_bruit(vec2(UV.x * 0.55, 3.0)) * 0.6 + gs_bruit(vec2(UV.x * 1.9, 8.0)) * 0.4;
 	float bord = UV.y + (gs_bruit(p * 7.0) - 0.5) * 0.16 * (1.0 - smoothstep(0.05, 0.25, pixel));
-	if (feuillage && bord > 0.86 + 0.46 * cime) {
+	if (feuillage) {
+		// tout près, ou vu du dedans : le massif s'efface comme les feuilles posées dessus (arbre.gdshader)
+		float d = length(VERTEX);
+		float dedans = step(dot(v_face, CAMERA_POSITION_WORLD - v_monde), 0.0) * (1.0 - smoothstep(6.0, 12.0, d));
+		if (smoothstep(1.0, 2.6, d) * (1.0 - dedans) < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) * 0.98 + 0.01) {
+			discard;
+		}
+	}
+	// de près, le massif reste sous les feuilles que Verdure pose dessus : sa crête ne se voit pas
+	if (feuillage && bord > (0.86 + 0.46 * cime) * mix(0.62, 1.0, smoothstep(12.0, 45.0, length(VERTEX)))) {
 		discard;
 	}
 	float fin = 1.0 - smoothstep(0.02, 0.07, pixel);
