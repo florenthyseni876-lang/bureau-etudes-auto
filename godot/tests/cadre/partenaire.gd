@@ -7,6 +7,9 @@ extends Node
 ##   b.tuer()                                                      coupure brutale
 
 var pid := -1
+var scene := "res://tests/cadre/second_joueur.tscn"
+var moteur: Array[String] = []          ## options en plus pour le moteur
+var options: Array[String] = []         ## options en plus pour la scène
 var _serveur := TCPServer.new()
 var _fil: StreamPeerTCP
 var _recu := ""
@@ -15,7 +18,7 @@ var _recu := ""
 func lancer() -> bool:
 	_serveur.listen(0, "127.0.0.1")
 	pid = OS.create_process(OS.get_executable_path(), ["--headless", "--audio-driver", "Dummy", "--path", ProjectSettings.globalize_path("res://"),
-		"--max-fps", "60", "res://tests/cadre/second_joueur.tscn", "--", "--pilote=%d" % _serveur.get_local_port()])
+		"--max-fps", "60"] + moteur + [scene, "--", "--pilote=%d" % _serveur.get_local_port()] + options)
 	var fin := Time.get_ticks_msec() + 90000
 	while not _serveur.is_connection_available():
 		if Time.get_ticks_msec() > fin:
@@ -62,12 +65,15 @@ func attendre(condition: Callable, secondes := 20.0) -> Dictionary:
 
 
 func vivant() -> bool:
-	return pid > 0 and OS.is_process_running(pid)
+	if pid > 0 and not OS.is_process_running(pid):
+		pid = -1                                # une fois fini, le système ne le connaît plus : ne plus demander
+	return pid > 0
 
 
 func tuer() -> void:
 	if vivant():
 		OS.kill(pid)
+		pid = -1
 
 
 func _exit_tree() -> void:

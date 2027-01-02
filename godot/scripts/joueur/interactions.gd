@@ -39,12 +39,15 @@ func raison_dite(i: Interactif) -> String:
 
 
 func ajouter(i: Interactif) -> Interactif:
+	i.retire = false
 	liste.append(i)
 	return i
 
 
 func retirer_par_nom(prefixe: String) -> void:
-	liste = liste.filter(func(i: Interactif) -> bool: return not i.nom.begins_with(prefixe))
+	liste = liste.filter(func(i: Interactif) -> bool:
+		i.retire = i.nom.begins_with(prefixe)
+		return not i.retire)
 
 
 ## Appelé à chaque image par le piéton : `oeil` = position des yeux, `regard` = direction (unitaire).

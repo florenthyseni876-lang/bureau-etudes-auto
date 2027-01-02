@@ -15,6 +15,7 @@ extends RefCounted
 ##  · `portee` : distance maxi (m) depuis les yeux du joueur.
 
 var nom := ""
+var retire := false           ## enlevé de la scène (voiture partie) : qui le tient encore ne doit plus rien lui demander, ses fonctions peuvent viser un geste libéré
 var noeud: Node3D
 var decalage := Vector3.ZERO
 var libelle: Callable
@@ -46,7 +47,7 @@ func position() -> Vector3:
 
 
 func est_visible() -> bool:
-	if noeud == null or not is_instance_valid(noeud) or not noeud.is_inside_tree():
+	if retire or noeud == null or not is_instance_valid(noeud) or not noeud.is_inside_tree():
 		return false
 	return visible.call() if visible.is_valid() else true
 
