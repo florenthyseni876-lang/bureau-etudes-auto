@@ -491,6 +491,16 @@ func _test_refus() -> Array:
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; refus après %.1f s ; suivi à %.1f m" % [r, t, ecart]]
 
 
+## La voiture de police ne bouge pas de `ici`. Sa fiche, sa physique et son corps ensemble : sinon l'écart double à chaque pas, jusqu'à l'infini.
+func _clouer(u: UnitePolice, ici: Vector2) -> void:
+	u.x = ici.x
+	u.z = ici.y
+	if u.phys:
+		u.phys.x = ici.x
+		u.phys.z = ici.y
+	u.poser()
+
+
 ## Arrêté au point `o`, la police à 60 m : {fin, t}. `mur` : sa voiture reste où elle est, comme derrière un mur.
 func _attendre_police(p: Police, o: Vector2, niveau: int, mur: bool) -> Dictionary:
 	_derriere(p, 0.0, -130.0)
@@ -498,8 +508,7 @@ func _attendre_police(p: Police, o: Vector2, niveau: int, mur: bool) -> Dictiona
 	jeu.voiture.placer(Vector3(o.x, 0, o.y), 0.0)
 	var u: UnitePolice = p.unites[0]
 	if mur:
-		u.x = o.x + 30.0
-		u.z = o.y
+		_clouer(u, o + Vector2(30.0, 0.0))
 	p.lancer_affaire(u, {"type": "feu"}, "temoin", {"niveau": niveau})
 	var t := 0.0
 	while p.affaire and p.affaire.phase in ["sommation", "poursuite"] and t < 80.0:
@@ -509,8 +518,7 @@ func _attendre_police(p: Police, o: Vector2, niveau: int, mur: bool) -> Dictiona
 		t += 1.0 / 30.0
 		if mur and p.affaire:
 			for v: UnitePolice in p.affaire.engagees:
-				v.x = o.x + 30.0
-				v.z = o.y
+				_clouer(v, o + Vector2(30.0, 0.0))
 	var r := {"fin": "contrôle" if p.affaire and not p.affaire.phase in ["sommation", "poursuite"] else ("toujours là" if p.affaire else "abandon"), "t": t, "dettes": p.dossier.dettes.size()}
 	r.lu = " ".join(Interface.notifications_visibles() + Interface._en_attente.map(func(m: Dictionary) -> String: return m.texte))
 	Interface.fermer_tout()
