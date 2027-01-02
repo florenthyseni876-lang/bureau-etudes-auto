@@ -816,6 +816,19 @@ func _test_fin_poursuite() -> Array:
 		r["chez_ami_%s" % invite] = dit.all(func(t: String) -> bool: return ("dans la partie de Léa" in t and "rien n'est pris dans la vôtre" in t) == invite) and (Partie.argent == argent) == invite
 		Interface.fermer_tout()
 		p.finir_affaire()
+		# flashé, puis semé : mêmes mots
+		for quoi: String in ["flashe", "seme"]:
+			var derriere := _derriere(p, 0.0, -60.0)
+			Interface.effacer_notifications()
+			var dettes := p.dossier.dettes.size()
+			if quoi == "flashe":
+				p.flasher({"type": "vitesse", "exces": 12.0, "limite": 50, "vitesse": 62.0})
+			else:
+				p.lancer_affaire(derriere, {"type": "feu"}, "temoin")
+				p.affaire._echapper()
+			var lu := " ".join(Interface.notifications_visibles() + Interface._en_attente.map(func(m: Dictionary) -> String: return m.texte))
+			r["%s_%s" % [quoi, invite]] = ("dans la partie de Léa" in lu) == invite and ("par courrier" in lu) != invite and p.dossier.dettes.size() == dettes + 1
+		p.dossier.dettes.clear()
 	# le joueur garde sa voiture, qui roule, et n'est ni déplacé ni immobilisé
 	var avant := jeu.voiture.global_position
 	r.voiture = jeu.voiture_conduite == jeu.voiture and jeu.voitures.has(jeu.voiture) and jeu.voiture.reglages.is_empty()

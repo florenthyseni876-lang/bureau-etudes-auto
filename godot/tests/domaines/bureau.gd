@@ -33,6 +33,7 @@ func tests() -> Array:
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 		["Marque fondée de nos jours : la voiture proposée au départ peut se vendre ; une norme oubliée se lit à l'étape où elle se corrige, pas à la dernière", _test_homologation],
 		["Marque installée sur le terrain industriel : une usine à son nom, solide et éclairée, plus rien « à vendre » ; faillite : le terrain revient à la vente ; partie rechargée : l'usine revient", _test_enseigne_siege],
+		["Pages du constructeur courtes : à l'écran ce qui sert à choisir, le reste derrière « Détails », qui reste ouvert et garde la sélection", _test_pages_courtes],
 		["De l'usine achetée à la marque : l'objectif dit où la fonder, et reste quand on redevient salarié ; usine pleine : agrandir, attendre les travaux, ou seulement les prix", _test_objectif_marque],
 		["Mission d'ingénieur dont la demande principale est manquée : le compte rendu dit laquelle, ce qu'elle coûte, et si elle compte pour la promotion", _test_compte_rendu],
 	]
@@ -1819,6 +1820,67 @@ func _test_homologation() -> Array:
 	if not "Vente interdite" in texte.call(etape) or "Vente interdite" in texte.call("carrosserie") or (ConceptionBE.problemes(e, "vente").bloque as Array).is_empty():
 		mal.append("norme « %s » mal signalée" % norme.need)
 	return [mal.is_empty(), "%s ; %s" % [", ".join(dit), "rien à redire" if mal.is_empty() else " ; ".join(mal)]]
+
+
+## Mots que l'on voit sur la page ouverte, défilement compris.
+func _mots_vus(p: EcranBE) -> int:
+	var t := 0
+	for x: Node in p._onglets.get_current_tab_control().find_children("*", "Control", true, false):
+		if (x is Label or x is Button) and (x as Control).is_visible_in_tree():
+			t += str(x.get("text")).replace("\n", " ").split(" ", false).size()
+	return t
+
+
+## À l'écran ce qui sert à choisir, le reste derrière « Détails » : des pages courtes, rien de perdu, et la sélection ne se perd pas.
+func _test_pages_courtes() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var err: Array[String] = []
+	var mesures: Array[String] = []
+	for y: int in [1900, 1950, 2026]:
+		var e := EntrepriseBE.new()
+		e.fonder({"co": "Essai", "y": y, "cash": 2e9, "fac": 3, "rep": 50.0})
+		car.marque = e
+		e.proposer()
+		e.lancer_modele("Modèle 1", ConceptionBE.prix_conseille(e))
+		for i in 6:
+			e.trimestre()
+			if not MarketingBE.decision(e).is_empty():
+				MarketingBE.decider(e, 0)
+		e.G.pendingNews = []
+		CompetitionBE.etat(e).show = []
+		e.proposer()
+		for x: Array in [["Moteur", 600], ["Recherche", 400], ["Marché", 300], ["Marketing", 300]]:
+			var p: EcranBE = EcranConception.ouvrir(car, e) if x[0] == "Moteur" else EcranMarque.ouvrir(car)
+			await _images(2)
+			if x[0] != "Moteur":
+				p.choisir_onglet({"Recherche": 2, "Marché": 4, "Marketing": 5}[x[0]])
+			await _images(3)
+			var page := p._onglets.get_current_tab_control()
+			var court := _mots_vus(p)
+			var plus := page.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.has_meta("details") and b.is_visible_in_tree())
+			for b: Button in plus:
+				b.button_pressed = true
+			await _images(2)
+			var long := _mots_vus(p)
+			mesures.append("%s %d : %d, puis %d" % [x[0], y, court, long])
+			if court > int(x[1]):
+				err.append("%s en %d : %d mots" % [x[0], y, court])
+			if x[0] != "Recherche" and (plus.is_empty() or long < court * 3 / 2):
+				err.append("%s en %d : détails vides (%d → %d)" % [x[0], y, court, long])
+			# la page se refait (un choix, un trimestre) : détails toujours ouverts, même bouton choisi
+			if not plus.is_empty():
+				var rang := plus.size() - 1
+				(plus[rang] as Button).grab_focus()
+				p.rafraichir()
+				if p is EcranConception:
+					(p as EcranConception)._tout()
+				await _images(2)
+				plus = page.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.has_meta("details") and b.is_visible_in_tree())
+				if _mots_vus(p) != long or plus.size() <= rang or get_viewport().gui_get_focus_owner() != plus[rang]:
+					err.append("%s en %d : page refaite, détails ou sélection perdus (%d mots, %s)" % [x[0], y, _mots_vus(p), get_viewport().gui_get_focus_owner()])
+			Interface.fermer_tout()
+			await _images(1)
+	return [err.is_empty(), "%s ; %s" % [", ".join(mesures), "rien à signaler" if err.is_empty() else " | ".join(err)]]
 
 
 ## De l'usine achetée à la marque dirigée : l'objectif dit toujours où aller, et « À faire maintenant » ne demande que ce qui est possible.

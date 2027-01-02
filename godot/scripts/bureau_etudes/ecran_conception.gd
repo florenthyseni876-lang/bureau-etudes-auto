@@ -478,13 +478,16 @@ func _etape(o: Container, id: String) -> void:
 		titre_section(o, "Projet")
 		_bases(o)
 	for g: Dictionary in OutilsBE.table("UI")[id]:
-		titre_section(o, g.t)
 		var nom := str(g.t)
+		_cacher = bloc(o, nom)
 		if MotsReglagesBE.GROUPES.has(nom):
-			note(o, MotsReglagesBE.GROUPES[nom], GRIS)
+			_cacher.call(note(o, MotsReglagesBE.GROUPES[nom], GRIS))
 		if ConceptionBE.note(nom, e) != "":
 			var l := note(o, "")
-			_maj.append(func() -> void: l.text = ConceptionBE.note(nom, e))
+			_cacher.call(l)
+			_maj.append(func() -> void:
+				l.text = ConceptionBE.note(nom, e)
+				montrer_range(l, nom in ["Architecture", "Style", "Implantation du moteur", "Boîte de vitesses"]))      # ce qui guide le choix ; le reste est un calcul à lire
 		for it: Dictionary in g.items:
 			match str(it.type):
 				"myeng":
@@ -504,6 +507,8 @@ func _etape(o: Container, id: String) -> void:
 				"paint":
 					_peintures(o)
 
+
+var _cacher := Callable()          ## range une explication dans les détails du groupe de réglages en cours ; la ligne d'aide, en bas, la montre aussi
 
 func _tete(o: Container, titre_: String, aide: String) -> Array:
 	var v := VBoxContainer.new()
@@ -534,9 +539,10 @@ func _curseur(o: Container, it: Dictionary) -> void:
 	s.custom_minimum_size.y = 24.0
 	s.value_changed.connect(func(x: float) -> void: _change(k, x, false))
 	t[0].add_child(s)
+	_cacher.call(t[0])
 	var lim := note(t[0], "", ORANGE)
 	if aide != "":
-		note(t[0], aide, GRIS)
+		_cacher.call(note(t[0], aide, GRIS))
 	_maj.append(func() -> void:
 		var r := EpoquesBE.limites(k, e.S, e.epoque())
 		var bas := maxf(float(it.min), float(r.get("min", it.min)))
@@ -555,6 +561,7 @@ func _curseur(o: Container, it: Dictionary) -> void:
 		s.editable = non == ""
 		s.focus_mode = Control.FOCUS_ALL if non == "" else Control.FOCUS_NONE
 		(t[0] as Control).modulate.a = 1.0 if non == "" else 0.5
+		montrer_range(t[0], non == "")           # un réglage sans objet (pas de turbo…) attend dans les détails
 		t[1].text = ConceptionBE.libelle(it, e.S)
 		t[2].text = ConceptionBE.valeur(it, float(e.S[k]), e.moteur))
 
@@ -578,12 +585,15 @@ func _choix(o: Container, it: Dictionary, opts: Array) -> void:
 		var quoi := MotsReglagesBE.choix(k, v)
 		var long := str(op[2]) if op.size() > 2 else ""
 		l.append([v, b, long + (" : " if long != "" and quoi != "" else "") + quoi, "%s : %s" % [op[1], quoi] if quoi != "" else ""])
+	_cacher.call(t[0])
 	var choisi := note(t[0], "", Color(0.98, 0.86, 0.6))      # ce que veut dire le choix en cours ; les autres se lisent en passant dessus
+	_cacher.call(choisi)
 	if aide != "":
-		note(t[0], aide, GRIS)
+		_cacher.call(note(t[0], aide, GRIS))
 	var ep := e.epoque()
 	_maj.append(func() -> void:
 		choisi.text = ""
+		var possibles := 0
 		for x: Array in l:
 			var b: Button = x[1]
 			var actif: bool = (float(e.S[k]) == float(x[0])) if x[0] is float or x[0] is int else e.S[k] == x[0]
@@ -593,9 +603,11 @@ func _choix(o: Container, it: Dictionary, opts: Array) -> void:
 			b.set_pressed_no_signal(actif)
 			b.disabled = non != ""
 			b.tooltip_text = non if non != "" else x[2]
+			possibles += 1 if non == "" else 0
 			if actif:
 				choisi.text = x[3]
-		choisi.visible = choisi.text != "")
+		montrer_range(choisi)
+		montrer_range(t[0], possibles > 1))      # un seul choix possible : rien à choisir
 
 
 func _bascule(o: Container, it: Dictionary) -> void:
@@ -604,8 +616,12 @@ func _bascule(o: Container, it: Dictionary) -> void:
 	b.text = str(it.l)
 	b.toggled.connect(func(x: bool) -> void: _change(k, x))
 	o.add_child(b)
+	_cacher.call(b)
 	var r := note(o, "", GRIS)
+	_cacher.call(r)
 	var aide := MotsReglagesBE.aide(it)
+	if aide != "":
+		_cacher.call(note(o, aide, GRIS))
 	var ep := e.epoque()
 	_maj.append(func() -> void:
 		var non := EpoquesBE.raison(k, true, ep)
@@ -613,8 +629,10 @@ func _bascule(o: Container, it: Dictionary) -> void:
 			non = ConceptionBE.impossible(k, true, e.S)
 		b.set_pressed_no_signal(bool(e.S[k]))
 		b.disabled = non != ""
-		r.text = non if non != "" else aide
-		r.visible = r.text != "")
+		b.tooltip_text = non if non != "" else aide
+		r.text = non
+		montrer_range(r)
+		montrer_range(b, non == "" or bool(e.S[k])))
 
 
 func _liste(o: Container, titre_: String, aide: String) -> OptionButton:
@@ -623,7 +641,8 @@ func _liste(o: Container, titre_: String, aide: String) -> OptionButton:
 	ob.fit_to_longest_item = false
 	ob.custom_minimum_size.y = 38.0
 	t[0].add_child(ob)
-	note(t[0], aide, GRIS)
+	ob.tooltip_text = aide
+	_cacher.call(note(t[0], aide, GRIS))
 	return ob
 
 

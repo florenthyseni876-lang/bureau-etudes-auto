@@ -10,10 +10,14 @@ static func _points(n: int) -> String:
 ## À deux, chez l'hôte : l'amende et les points sont ceux de cette partie-là (Partie.prelever ne prend rien à un invité, et son dossier à lui
 ## revient quand il rentre). "" quand on joue dans sa partie.
 static func chez_ami(jeu: Jeu) -> String:
+	return "[color=#7fe08a]%s[/color]" % phrase_ami(jeu) if Partie.invite else ""
+
+
+static func phrase_ami(jeu: Jeu) -> String:
 	if not Partie.invite:
 		return ""
 	var nom := jeu.atelier.nom_ami if jeu.atelier.nom_ami != "" else "votre ami"
-	return "[color=#7fe08a]Cette amende et ces points restent dans la partie %s : rien n'est pris dans la vôtre, ni argent, ni point.[/color]" % OutilsBE.de(nom)
+	return "Cette amende et ces points restent dans la partie %s : rien n'est pris dans la vôtre, ni argent, ni point." % OutilsBE.de(nom)
 
 
 static func controle(a: AffairePolice) -> Panneau:
