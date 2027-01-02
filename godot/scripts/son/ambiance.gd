@@ -101,6 +101,7 @@ static var _complet := false
 static var _complet_lieux := false
 static var _arret := false
 static var _tache := -1
+static var calcul := true        ## faux dans les essais qui n'écoutent rien : douze secondes de calcul par partie lancée
 
 
 func _ready() -> void:
@@ -110,7 +111,7 @@ func _ready() -> void:
 	_lire_le_monde.call_deferred()
 	if _complet:
 		_installer_sons.call_deferred()
-	if not _complet_lieux and _tache < 0:
+	if calcul and not _complet_lieux and _tache < 0:
 		_arret = false
 		_tache = WorkerThreadPool.add_task(_calculer_sons, false, "Sons d'ambiance")
 
