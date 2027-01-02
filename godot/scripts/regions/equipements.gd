@@ -53,7 +53,17 @@ static func _aire(u: Dictionary, regions: Regions) -> void:
 		var x := r.position.x + 5.0
 		while x < r.end.x - 3.0:
 			m.dalle(Rect2(x - 0.06, r.position.y + (12.0 if r.size.y > 30.0 else 0.7), 0.12, 5.0), 0.035, RouteMaillage.BLANC)
+			if r.size.y > 30.0 and x > 446.0 and x < 530.0 and absi(hash(roundi(x))) % 5 < 2:
+				dec.voiture_garee(x + 1.6, r.position.y + 14.5, (0.0 if absi(hash(roundi(x * 3.0))) % 3 else PI) + 0.02)
 			x += 3.2
+	# places des camions, au fond, et flèches du sens de circulation
+	for i in 15:
+		m.dalle(Rect2(434.0 + i * 5.0, 486.5, 0.14, 15.5), 0.035, RouteMaillage.BLANC)
+	m.dalle(Rect2(434.0, 501.9, 70.14, 0.14), 0.035, RouteMaillage.BLANC)
+	for x: float in [444.0, 480.0, 516.0, 546.0]:
+		m.dalle(Rect2(x, 467.9, 3.0, 0.18), 0.035, RouteMaillage.BLANC)
+		for k in 5:
+			m.dalle(Rect2(x + 3.0 + k * 0.24, 467.99 - (0.5 - k * 0.1), 0.24, 1.0 - k * 0.2), 0.035, RouteMaillage.BLANC)
 	if not await regions.tranche():
 		return
 	for i in 4:

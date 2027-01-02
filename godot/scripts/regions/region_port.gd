@@ -62,7 +62,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	plan.size = Vector2(486, 712)
 	sol.mesh = plan
 	var mat_sol := ShaderMaterial.new()
-	mat_sol.shader = preload("res://scripts/regions/quai_sol.gdshader")
+	mat_sol.shader = load("res://scripts/regions/quai_sol.gdshader") as Shader
 	sol.material_override = mat_sol
 	sol.position = Vector3(1783, 0.012, 440)
 	sol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -130,15 +130,17 @@ void fragment() {
 				fond = t;
 				vec2 m = ou + dir * t;
 				float u = a.x > a.y ? m.y : m.x;
-				float ombre = a.x > a.y ? 0.82 : 1.0;
-				vec3 k = teintes_blocs[i].rgb * ombre;
+				float ombre = a.x > a.y ? mix(0.82, 0.68, jour) : 1.0;
+				vec3 k = teintes_blocs[i].rgb;
+				k = max(mix(vec3(dot(k, vec3(0.3, 0.6, 0.1))), k, 1.0 + 0.7 * jour), vec3(0.02)) * ombre * (1.0 - 0.12 * jour);      // plus de couleur en plein jour
+				k *= 1.0 - 0.25 * jour * step(y, 0.9);      // soubassement
 				vec2 q = vec2(u / 2.8, y / 3.1);
 				vec2 z = fract(q);
 				float fen = step(0.28, z.x) * step(z.x, 0.72) * step(0.3, z.y) * step(z.y, 0.82) * step(y, teintes_blocs[i].w - 0.5);
 				float flou = clamp(1.4 - fwidth(q.x) * 2.0, 0.0, 1.0);
 				k *= clarte * mix(vec3(1.5, 1.2, 0.85), vec3(1.0), jour);      // la nuit, l'éclairage public
 				float allumee = step(0.55, hasard(q + blocs[i].xy)) * (1.0 - jour);
-				k = mix(k, mix(vec3(0.24, 0.29, 0.35) * clarte, vec3(0.95, 0.78, 0.45), allumee), fen * flou * 0.9);
+				k = mix(k, mix(mix(vec3(0.24, 0.29, 0.35), vec3(0.1, 0.14, 0.2), jour) * clarte, vec3(0.95, 0.78, 0.45), allumee), fen * flou * 0.9);
 				c = mix(k, ciel_bas, clamp(t / 700.0, 0.0, 0.35));
 			}
 		}

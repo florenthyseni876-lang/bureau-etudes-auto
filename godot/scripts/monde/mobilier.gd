@@ -545,7 +545,7 @@ func _arbres() -> void:
 	# arbres d'alignement des allées, tirés à part : ceux des rues et des pelouses ne bougent pas
 	var tirage := RandomNumberGenerator.new()
 	tirage.seed = 41
-	for m in CoeursIlot.mail():
+	for m in CoeursIlot.mail() + _bosquets():
 		var p := Vector3(m[0], 0.0, m[1])
 		var e: float = float(m[3]) * tirage.randf_range(0.92, 1.08)
 		arbres.append([m[2], p])
@@ -558,6 +558,27 @@ func _arbres() -> void:
 		var semis := Arbres.semer(self, essence, par_essence[essence][0], par_essence[essence][1], 0.0)[0]          # sans portée : elle se mesurerait depuis le centre de la ville
 		semis.name = "Arbres%d" % essence
 		_semis.append(SemisVisible.new(semis, par_essence[essence][0], par_essence[essence][1]))
+
+
+## Bosquets des grandes pelouses au bord de la ville : [x, z, essence, taille], de trois à cinq arbres, loin des rues.
+func _bosquets() -> Array[Array]:
+	var l: Array[Array] = []
+	var tirage := RandomNumberGenerator.new()
+	tirage.seed = 58
+	var faits := 0
+	for essai in 400:
+		if faits >= 13:
+			break
+		var c := Vector2(tirage.randf_range(-272.0, 272.0), tirage.randf_range(-272.0, 272.0))
+		if maxf(absf(c.x), absf(c.y)) < 176.0 or _pres(c.x, Monde.RX, 24.0) or _pres(c.y, Monde.RZ, 24.0) or not _libre(c.x, c.y, 9.0) \
+				or l.any(func(a: Array) -> bool: return c.distance_to(Vector2(a[0], a[1])) < 42.0):
+			continue
+		faits += 1
+		var essence: int = [Arbres.Essence.CHENE, Arbres.Essence.BOULEAU, Arbres.Essence.SAPIN, Arbres.Essence.TILLEUL][faits % 4]
+		for i in tirage.randi_range(3, 5):
+			var p := c + Vector2.from_angle(i * 2.4 + tirage.randf()) * (2.0 + i * 1.3)
+			l.append([p.x, p.y, essence if tirage.randf() < 0.75 else Arbres.Essence.CHENE, tirage.randf_range(0.7, 1.05)])
+	return l
 
 
 ## Masse de feuillage découpée : icosphère subdivisée, sommets déplacés au hasard, facettes à plat, plus sombre dessous

@@ -21,14 +21,16 @@ var ville: Ville
 var _semis: Array[MultiMeshInstance3D] = []
 var _cases := {}                 ## Vector2i → un tampon par genre (PackedFloat32Array)
 var _batis := {}                 ## Vector2i → Array[Rect2]
+var _cultures := {}              ## de même : champs cultivés
 var _paves := {}                 ## de même : cours, allées et parvis des régions
 var _devants := {}               ## de même : devant les façades d'entrée, rien de plus haut que l'herbe
 var _haies := {}                 ## feuilles des haies des régions (DecorRegion.haie) : case → tampon prêt pour le moteur
 var _haies_lues := 0
-var _lus := Vector3i.ZERO        ## bâtiments et sols des régions déjà rangés
+var _lus := Vector4i.ZERO        ## bâtiments et sols des régions déjà rangés
 var _reserves: Array[Rect2] = [] ## devant les lieux : ni haie ni massif
 var _portes: PackedVector2Array
 var _centre := Vector2i.MAX
+var _ilots: Array[Rect2] = []
 var _portee := 0.0
 var _matiere: ShaderMaterial
 
@@ -125,7 +127,7 @@ func _lire_les_regions() -> void:
 		if _cases.erase(k):
 			_centre = Vector2i.MAX
 		_haies_lues += 1
-	var nb := Vector3i(regions.batis.size(), regions.paves.size(), regions.devants.size())
+	var nb := Vector4i(regions.batis.size(), regions.paves.size(), regions.devants.size(), regions.cultures.size())
 	if nb == _lus:
 		return
 	for i in range(_lus.x, regions.batis.size()):
@@ -134,6 +136,8 @@ func _lire_les_regions() -> void:
 		_ranger(_paves, regions.paves[i])
 	for i in range(_lus.z, regions.devants.size()):
 		_ranger(_devants, regions.devants[i])
+	for i in range(_lus.w, regions.cultures.size()):
+		_ranger(_cultures, regions.cultures[i])
 	_lus = nb
 
 
@@ -206,14 +210,18 @@ func _semer(k: Vector2i) -> Array[PackedFloat32Array]:
 	var bati: Array = _batis.get(k, [])
 	var o := Vector2(k) * CASE
 	var en_ville := absf(o.x + CASE * 0.5) < 300.0 and absf(o.y + CASE * 0.5) < 300.0
-	if o.x > 1400.0 or not en_ville and not _pres_d_un_bati(k):             # le port est tout de béton ; la campagne a ses propres herbes
+	# le port est tout de béton, la Corniche a son relief
+	if o.x > 1400.0 or o.y < -950.0 and not _pres_d_un_bati(k):
 		return t
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(k)
 	var case := Rect2(o, Vector2.ONE * CASE)
 	for r: Rect2 in bati:
 		_au_pied_des_murs(r, case, rng, t)
-	_dans_les_pelouses(case, rng, t)
+	if en_ville or _pres_d_un_bati(k):
+		_dans_les_pelouses(case, rng, t)
+	if o.y > -950.0 and not _amenage(case.get_center()):
+		_friche(case, rng, t)
 	if en_ville:
 		_au_bord_des_rues(case, rng, t)
 	return t
@@ -266,6 +274,44 @@ func _dans_les_pelouses(case: Rect2, rng: RandomNumberGenerator, t: Array[Packed
 			var p := c + Vector2(rng.randfn(0.0, 0.7), rng.randfn(0.0, 0.7))
 			if pelouse(p, 0.1):
 				_herbe(t[2], p, rng)
+
+
+## Dans un cœur d'îlot aménagé (CoeursIlot), l'herbe est tondue.
+func _amenage(p: Vector2) -> bool:
+	if _ilots.is_empty():
+		for o: Dictionary in CoeursIlot.ILOTS:
+			var r := Rect2()
+			for e in CoeursIlot.emprises_de(o):
+				r = e if r.size == Vector2.ZERO else r.merge(e)
+			_ilots.append(r.grow(8.0))
+	return _ilots.any(func(r: Rect2) -> bool: return r.has_point(p))
+
+
+## Grandes pelouses sans rien : l'herbe monte en nappes irrégulières, avec des coulées de fleurs et quelques fourrés. Loin des murs et des
+## trottoirs ; rien n'est solide.
+func _friche(case: Rect2, rng: RandomNumberGenerator, t: Array[PackedFloat32Array]) -> void:
+	var ton: Color = AbordsRoute.FLEURS[rng.randi() % AbordsRoute.FLEURS.size()]
+	ton.a = 0.0
+	var fourres := 0
+	var champs: Array = _cultures.get(_case_de(case.get_center()), [])
+	for essai in 90:
+		var p := case.position + Vector2(rng.randf(), rng.randf()) * CASE
+		var v := sin(p.x * 0.11 + 1.3 * sin(p.y * 0.063)) * sin(p.y * 0.127 + 1.1 * sin(p.x * 0.057))          # nappes d'une vingtaine de mètres
+		if v < 0.1 or champs.any(func(r: Rect2) -> bool: return r.grow(1.0).has_point(p)) or not pelouse(p, 4.0):
+			continue
+		if v > 0.45 and fourres < 2 and rng.randf() < 0.12 and not gene(p):
+			fourres += 1
+			var feuillage := Arbres.teinte(Arbres.Essence.BUISSON, rng)
+			for i in rng.randi_range(3, 6):
+				var q := p + Vector2(rng.randfn(0.0, 1.5), rng.randfn(0.0, 1.5))
+				var e := rng.randf_range(0.6, 0.95)
+				if gene(q) or not pelouse(q, 1.0):
+					continue
+				_ajouter(t[1], q, rng.randf() * TAU, Vector3(e, e * rng.randf_range(0.8, 1.0), e), 0.3, feuillage * rng.randf_range(0.88, 1.1))
+			continue
+		var h := rng.randf_range(0.5, 0.75) + 0.35 * v
+		var fleurs := v > 0.5 and rng.randf() < 0.45
+		_ajouter(t[2], p, rng.randf() * TAU, Vector3(h * 1.35, h, h * 1.35), -0.02, ton if fleurs else Color("7c9a3c").lerp(Color("b0a75a"), rng.randf()))
 
 
 ## La lisière d'une pelouse le long d'un trottoir : quelques haies taillées, des touffes par plaques.

@@ -1,6 +1,8 @@
 // Talus herbeux des autoroutes : même herbe que le sol (sol.gdshader), plus sèche vers la crête.
 shader_type spatial;
 
+#include "res://scripts/monde/grain_sol.gdshaderinc"
+
 varying vec3 pm;
 
 float hasard(vec2 p) {
@@ -23,6 +25,8 @@ void fragment() {
 	vec3 c = mix(vec3(0.12, 0.23, 0.045), vec3(0.21, 0.31, 0.08), bruit(p * 0.35));
 	c = mix(c, vec3(0.31, 0.29, 0.12), smoothstep(0.5, 2.2, pm.y) * (0.3 + 0.5 * bruit(p * 0.12)));
 	c *= 0.78 + 0.3 * bruit(p * 2.3) + 0.12 * bruit(p * 9.0);
+	vec2 fp = fwidth(p);
+	c *= gs_brins(p, gs_pres(max(fp.x, fp.y)));
 	ALBEDO = c;
 	ROUGHNESS = 0.96;
 	SPECULAR = 0.15;

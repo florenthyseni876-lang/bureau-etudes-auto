@@ -1,6 +1,8 @@
 // Relief de la Corniche : prés, pelouse alpine, roche à strates, éboulis et neige selon l'altitude et la pente.
 shader_type spatial;
 
+#include "res://scripts/monde/grain_sol.gdshaderinc"
+
 varying vec3 pm;
 varying vec3 nm;
 
@@ -27,6 +29,10 @@ void fragment() {
 	float fin = bruit(pm.xz * 1.3);
 	vec3 pre = mix(vec3(0.115, 0.25, 0.055), vec3(0.17, 0.3, 0.075), g) * (0.85 + 0.3 * fin);
 	vec3 alpe = mix(vec3(0.2, 0.27, 0.09), vec3(0.27, 0.27, 0.14), g) * (0.85 + 0.3 * fin);
+	vec2 fp = fwidth(pm.xz);
+	float pres = gs_pres(max(fp.x, fp.y));
+	pre = gs_plaques(pre, pm.xz) * gs_brins(pm.xz, pres);
+	alpe *= gs_brins(pm.xz + 7.0, pres);
 	// strates inclinées, cassées par le bruit
 	float h = pm.y + pm.x * 0.12 + g * 9.0;
 	float strate = 0.5 + 0.5 * sin(h * 0.9) * (1.0 - smoothstep(0.4, 1.4, fwidth(h * 0.9)));

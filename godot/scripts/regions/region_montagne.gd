@@ -213,7 +213,7 @@ static func _poser_relief(racine: Node3D, dec: DecorRegion, regions: Regions) ->
 		_relief = _calcul
 		_calcul = {}
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://scripts/regions/relief.gdshader")
+	mat.shader = load("res://scripts/regions/relief.gdshader") as Shader
 	for t: Array in _relief.maillages:
 		var am := ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)

@@ -192,6 +192,8 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 static func _champ(st: SurfaceTool, p: Rect2, culture: Array) -> void:
 	var col := Monde.couleur(culture[0]).srgb_to_linear()
 	col.a = culture[1]
+	if float(culture[1]) > 0.25 and Regions.instance:
+		Regions.instance.cultures.append(p)
 	st.set_color(col)
 	for q: Vector2 in [p.position, Vector2(p.end.x, p.position.y), p.end, p.position, p.end, Vector2(p.position.x, p.end.y)]:
 		st.add_vertex(Vector3(q.x, 0.012, q.y))
@@ -208,7 +210,7 @@ static func _bordure(dec: DecorRegion, p: Rect2, rng: RandomNumberGenerator) -> 
 static func _mat_champs() -> ShaderMaterial:
 	if materiau_champs == null:
 		materiau_champs = ShaderMaterial.new()
-		materiau_champs.shader = preload("res://scripts/regions/champ.gdshader")
+		materiau_champs.shader = load("res://scripts/regions/champ.gdshader") as Shader
 	return materiau_champs
 
 
