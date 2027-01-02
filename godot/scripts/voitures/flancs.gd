@@ -172,22 +172,34 @@ static func airbumps(S: FormeCaisse, o: Dictionary) -> void:
 static func ecopes(S: FormeCaisse, o: Dictionary) -> void:
 	if str(S.car.get("body", "")) != "mid":
 		return
-	# grande prise d'air entre la porte et la roue, garnie de lames, avec un jonc peint
-	var z1 := S.arz + S.arch_r(S.tR.rt) + 0.045
-	var z0 := z1 + 0.27
-	var yh := S.hb - 0.05
+	# grande prise d'air entre la porte et la roue, garnie de lames, avec un jonc peint ; hors du bourrelet de l'aile
+	var z1 := S.arz + S.arch_r(S.tR.rt) + 0.062
+	var z0 := z1 + 0.25
 	var yl := S.gc + 0.2
+	# sous le pli d'épaule : à cheval dessus, la pièce se déchirait contre la tôle
+	var yh := S.hb - 0.05
+	for k in 4:
+		var z := lerpf(z1, z0, k / 3.0)
+		var large := 0.0
+		var pli := yh
+		for m in 41:
+			var y := lerpf(yl + 0.1, S.hb - 0.05, m / 40.0)
+			if S.x_flanc(z, y) > large + 0.0005:
+				large = S.x_flanc(z, y)
+				pli = y
+		yh = minf(yh, pli - 0.022)
+	yh = maxf(yh, yl + 0.2)
 	for sg: float in [-1.0, 1.0]:
 		var bord := func(s2: float, t: float) -> Vector2:
 			var y := lerpf(lerpf(yh - 0.07, yh, s2), lerpf(yl + 0.14, yl + 0.03, s2), t)
 			return Vector2(lerpf(z0 - 0.06 * t, z1, s2), y)
-		o.dark.append(A.applique_flanc(S, sg, bord, 8, 10, 0.006))
+		o.dark.append(A.applique_flanc(S, sg, bord, 14, 18, 0.006))
 		for k in range(1, 6):
 			var t0 := k / 6.0
 			o.trim.append(A.applique_flanc(S, sg, func(s2: float, t: float) -> Vector2:
 				return bord.call(0.06 + 0.88 * s2, t0 + (t - 0.5) * 0.045), 6, 1, 0.014))
 		o.paint.append(A.applique_flanc(S, sg, func(s2: float, t: float) -> Vector2:
-			var q: Vector2 = bord.call(0.0, s2)
+			var q: Vector2 = bord.call(0.0, lerpf(-0.07, 1.07, s2))
 			return Vector2(q.x + 0.018 - 0.03 * t, q.y), 12, 1, 0.02))
 
 
