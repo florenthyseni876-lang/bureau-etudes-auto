@@ -33,6 +33,7 @@ func tests() -> Array:
 		["« Prochain événement » : dit toujours pourquoi il s'arrête, aucune décision sautée, jamais de faillite sans arrêt avant", _test_prochain_evenement],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 		["Marque fondée de nos jours : la voiture proposée au départ peut se vendre ; une norme oubliée se lit à l'étape où elle se corrige, pas à la dernière", _test_homologation],
+		["Terrain réservé : 5 000 € comptés dans les 48 000 € et rendus si l'on renonce ; le chantier avance à 50 et 75 %, sans reculer ; partie relue", _test_terrain_reserve],
 		["Marque installée sur le terrain industriel : une usine à son nom, solide et éclairée, plus rien « à vendre » ; faillite : le terrain revient à la vente ; partie rechargée : l'usine revient", _test_enseigne_siege],
 		["Pages du constructeur courtes : à l'écran ce qui sert à choisir, le reste derrière « Détails », qui reste ouvert et garde la sélection", _test_pages_courtes],
 		["De l'usine achetée à la marque : l'objectif dit où la fonder, et reste quand on redevient salarié ; usine pleine : agrandir, attendre les travaux, ou seulement les prix", _test_objectif_marque],
@@ -1932,6 +1933,95 @@ func _test_objectif_marque() -> Array:
 	r.maximum = "déjà la plus grande" in dit.call() and not "agrandissez" in dit.call()
 	Interface.fermer_tout()
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+func _test_terrain_reserve() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var r := {}
+	var z := Monde.zone("terrain")
+	var vieille := jeu.ville.get_node("EnseigneTerrain") as Node3D
+	var conteneur := jeu.ville.get_node("ChantierTerrain") as Node3D
+	var plein := func(u: float, v: float) -> bool:
+		var q := PhysicsPointQueryParameters3D.new()
+		q.position = Monde.loc(z, u, v) + Vector3(0, 1.0, 0)
+		q.collision_mask = Outils3D.COUCHE_MURS
+		return not jeu.get_world_3d().direct_space_state.intersect_point(q, 1).is_empty()
+	# ancienne partie, ou simple mécanicien : rien
+	Partie.argent = 20000.0
+	r.pas_encore = not TerrainReserve.possible(car) and not TerrainReserve.reserver(car, "Vallon") and car.immo.chantier == null and Partie.argent == 20000.0
+	car.embaucher("ing")
+	Partie.argent = 4999.0
+	r.trop_pauvre = not TerrainReserve.reserver(car, "Vallon") and Partie.argent == 4999.0
+	Partie.argent = 20000.0
+	r.sans_nom = not TerrainReserve.reserver(car, "  ")
+	# par la vraie fenêtre
+	var p := PanneauxImmo.terrain(car)
+	(p.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Automobiles Vallon"
+	r.bouton = p.appuyer("Réserver le terrain")
+	await _images(4)
+	r.reserve = Partie.argent == 15000.0 and not TerrainReserve.reserver(car, "Autre") and Partie.argent == 15000.0
+	r.dit = "Réuni : 20\u202f000,00 €" in MotsBE.lu(_p()) and "dont 5\u202f000,00 €" in MotsBE.lu(_p())
+	Interface.fermer_tout()
+	r.panneau = z.court == "Terrain réservé" and "Automobiles Vallon" in z.nom and not vieille.visible and conteneur.visible and car.immo.chantier.etape == 1
+	# l'argent rentre : fondations, puis charpente ; il ressort : le chantier reste
+	var laissee := jeu.ajouter_voiture(Color.WHITE, Monde.loc(z, -6.0, 24.0), 0.0)
+	Partie.gagner(3999.0)
+	await _images(3)
+	r.pas_a_49 = car.immo.chantier.etape == 1
+	Partie.gagner(1.0)
+	await _images(3)
+	r.a_50 = car.immo.chantier.etape == 2 and not conteneur.visible and plein.call(0.0, ChantierMarque.CLOTURE) and not plein.call(0.0, 4.0) and not plein.call(0.0, 10.0)
+	var sortie := laissee.global_position - Monde.loc(z, 0.0, ChantierMarque.CLOTURE)
+	r.voiture_sortie = Vector2(sortie.x, sortie.z).dot(z.n) > 1.0      # devant la clôture, ou dans la rue
+	Partie.gagner(12000.0)
+	await _images(3)
+	r.a_75 = car.immo.chantier.etape == 3
+	Partie.depenser(30000.0)
+	await _images(3)
+	r.acquis = car.immo.chantier.etape == 3 and Partie.argent == 1000.0
+	# relue
+	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
+	TerrainReserve.annuler(car)
+	await _images(3)
+	r.rendu = Partie.argent == 6000.0 and not TerrainReserve.annuler(car) and Partie.argent == 6000.0 and vieille.visible and conteneur.visible and z.court == "Terrain à vendre" \
+		and not is_instance_valid(car.immo.chantier) and not plein.call(0.0, ChantierMarque.CLOTURE)
+	car.lire(d)
+	await _images(3)
+	r.relue = car.immo.chantier != null and car.immo.chantier.etape == 3 and TerrainReserve.acompte(car) == 5000.0
+	var vieux := d.duplicate(true)
+	vieux.erase("terrain")
+	car.lire(vieux)
+	await _images(3)
+	r.ancienne_partie = not TerrainReserve.reserve(car) and vieille.visible and not is_instance_valid(car.immo.chantier)
+	car.lire(d)
+	# 43 000 € en poche et 5 000 € versés : c'est assez, et la marque reçoit tout
+	jeu.atelier.reputation = 85.0
+	car.c.grade = 1
+	Partie.argent = 42999.0
+	r.il_manque_un_euro = not car.peut_fonder(48000.0)
+	Partie.argent = 43000.0
+	r.compte = car.peut_fonder(48000.0)
+	var attendu := 48000.0 + car.investisseurs()
+	r.fondee = car.fonder_marque("") and absf(float(car.marque.G.cash) - attendu) < 1.0 and Partie.argent == 0.0 and float(car.c.foundedIn.apport) == 48000.0 and car.marque.G.co == "Automobiles Vallon"
+	await _images(3)
+	r.usine = car.immo.usine != null and not is_instance_valid(car.immo.chantier) and not TerrainReserve.annuler(car) and Partie.argent == 0.0
+	car.clore_marque()
+	await _images(3)
+	r.apres_faillite = z.court == "Terrain à vendre" and vieille.visible
+	# fondée dans une usine achetée : l'acompte rejoint l'apport aussi
+	car.embaucher("ing")
+	car.c.grade = 1
+	car.immo.s.owned["usine1"] = {"mode": "cash", "day": 1}
+	Partie.argent = 20000.0
+	TerrainReserve.reserver(car, "Vallon Deux")
+	attendu = 20000.0 + car.investisseurs()
+	r.en_usine = car.fonder_marque("Vallon Deux", "usine1") and absf(float(car.marque.G.cash) - attendu) < 1.0
+	await _images(3)
+	r.terrain_libre = z.court == "Terrain à vendre" and not is_instance_valid(car.immo.chantier)
+	car.clore_marque()
+	jeu.retirer_voiture(laissee)
+	var faux := r.keys().filter(func(k: String) -> bool: return not r[k])
+	return [faux.is_empty(), "%d vérifications ; faux : %s" % [r.size(), faux]]
 
 
 func _test_enseigne_siege() -> Array:

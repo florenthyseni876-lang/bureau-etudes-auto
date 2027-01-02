@@ -8,7 +8,6 @@ const Banc := preload("res://tests/reglages_marque.gd")
 
 func tests() -> Array:
 	return [
-		["Terrain réservé : 5 000 €, comptés dans les 48 000 €, rendus si l'on renonce, gardés dans la partie", _test_terrain],
 		["« Finir la journée » du préparateur et du carrossier : seulement sans voiture en cours, jamais à deux", _test_finir],
 		["Marque moins riche : seule, elle finit par perdre ; bien menée, elle prospère ; personne ne tombe avant deux ans", _test_richesse],
 		["Marque du mode Constructeur : rien n'y change", _test_constructeur],
@@ -26,34 +25,6 @@ func _absente(quoi: String) -> Array:
 func _bilan(r: Dictionary) -> Array:
 	var faux := r.keys().filter(func(k: String) -> bool: return not r[k])
 	return [faux.is_empty(), "%d vérifications ; faux : %s" % [r.size(), faux]]
-
-
-func _test_terrain() -> Array:
-	var car := _car()
-	for f: String in ["reserver_terrain", "renoncer_terrain"]:
-		if not car.has_method(f):
-			return _absente("Carriere." + f)
-	var r := {}
-	Partie.argent = 4000.0
-	r.trop_pauvre = not bool(car.call("reserver_terrain")) and Partie.argent == 4000.0
-	Partie.argent = 20000.0
-	r.reserve = bool(car.call("reserver_terrain")) and Partie.argent == 15000.0
-	r.une_fois = not bool(car.call("reserver_terrain")) and Partie.argent == 15000.0
-	r.renonce = bool(car.call("renoncer_terrain")) and Partie.argent == 20000.0
-	r.pas_deux_fois = not bool(car.call("renoncer_terrain")) and Partie.argent == 20000.0
-	# 43 000 € en poche et 5 000 € réservés : les 48 000 € y sont, et la marque les reçoit en entier
-	jeu.atelier.reputation = 80.0
-	car.embaucher("ing")
-	car.c.grade = 1
-	Partie.argent = 47999.0
-	car.call("reserver_terrain")
-	r.il_manque_un_euro = not car.peut_fonder(48000.0)
-	Partie.argent = 43000.0
-	r.compte = car.peut_fonder(48000.0)
-	var attendu := 48000.0 + car.investisseurs()
-	r.fondee = car.fonder_marque("Essai") and absf(float(car.marque.G.cash) - attendu) < 1.0
-	r.plus_de_remboursement = not bool(car.call("renoncer_terrain"))
-	return _bilan(r)
 
 
 func _test_finir() -> Array:

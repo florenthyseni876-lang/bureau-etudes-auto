@@ -262,6 +262,8 @@ static func _garder_le_nom(car: Carriere, champ: LineEdit) -> void:
 	var s := car.immo.s
 	s.brand = champ.text.strip_edges()
 	Interface.notifier("Nom de la marque enregistré : %s." % s.brand if s.brand != "" else "Aucun nom saisi : « Automobiles Nouvelles » sera utilisé.", "bien")
+	if TerrainReserve.reserve(car):
+		car.immo.maj_monde()               # le panneau du terrain réservé porte ce nom
 
 
 ## Carte « Fonder la marque » : conditions, investisseurs, bouton. `champ` = saisie du nom, ou null.
@@ -271,7 +273,7 @@ static func _fonder(car: Carriere, pan: Panneau, o: Container, capital: float, u
 		return
 	var ok := car.peut_fonder(capital)
 	PanneauxPatron._carte_boutons(pan, o, "Fonder la marque", "\n".join(car.conditions_fondation(capital).map(func(x: Dictionary) -> String: return "%s %s (%s)" % ["✓" if x.ok else "✗", x.t, x.now])) \
-		+ "\nToute votre épargne et vos dettes éventuelles passent à l'entreprise. Des investisseurs, séduits par votre parcours, complètent votre apport : %s aujourd'hui." % _e(car.investisseurs_annonces(Partie.argent, car.investisseurs())),
+		+ "\nToute votre épargne et vos dettes éventuelles passent à l'entreprise. Des investisseurs, séduits par votre parcours, complètent votre apport : %s aujourd'hui." % _e(car.investisseurs_annonces(Partie.argent + TerrainReserve.acompte(car), car.investisseurs())),
 		[], boutons + [["Fonder ma marque ici" if usine != "" else "Acheter le terrain et fonder ma marque", func() -> void:
 			if champ and champ.text.strip_edges() == "":          # un seul clic, et toute l'épargne partait dans une marque sans nom choisi
 				_dire("Donnez d'abord un nom à votre marque.")
@@ -288,20 +290,53 @@ static func _fonder(car: Carriere, pan: Panneau, o: Container, capital: float, u
 static func terrain(car: Carriere) -> Panneau:
 	if car.siege(""):
 		return EcranMarque.ouvrir(car)
-	var pan := Panneau.creer("Terrain industriel à vendre", "Vous avez %s" % _e(Partie.argent))
+	var reserve := TerrainReserve.reserve(car)
+	var pan := Panneau.creer("Terrain réservé" if reserve else "Terrain industriel à vendre", "Vous avez %s" % _e(Partie.argent))
 	var o := pan.corps()
-	pan.texte(o, "Un grand terrain industriel est à vendre. Une usine de taille moyenne, avec ses bureaux et son quai, s'y élève dès que vous fondez votre marque d'automobiles.\n[color=#9aa0a8]Concevoir et lancer un premier modèle de nos jours coûte plusieurs dizaines de millions : la contribution des investisseurs dépend de votre réputation et de votre grade d'ingénieur, ou de votre expérience de patron de garage.[/color]")
+	pan.texte(o, ("Ce terrain est réservé à votre future marque." if reserve else "Un grand terrain industriel est à vendre.") + " Une usine de taille moyenne, avec ses bureaux et son quai, s'y élève dès que vous fondez votre marque d'automobiles.\n[color=#9aa0a8]Concevoir et lancer un premier modèle de nos jours coûte plusieurs dizaines de millions : la contribution des investisseurs dépend de votre réputation et de votre grade d'ingénieur, ou de votre expérience de patron de garage.[/color]")
 	pan.texte(o, "[b]Nom de votre marque[/b]")
 	var champ := LineEdit.new()
 	champ.max_length = 30
 	champ.text = str(car.immo.s.get("brand", ""))
 	champ.placeholder_text = "Automobiles…"
 	o.add_child(champ)
-	_fonder(car, pan, o, float((ReglesCarriere.donnees().fondation as Dictionary).capital), "", champ, [["Enregistrer le nom", _garder_le_nom.bind(car, champ)]] if car.marque.G.is_empty() else [])
+	var capital := float((ReglesCarriere.donnees().fondation as Dictionary).capital)
+	var pret := car.peut_fonder(capital)
+	if not pret:
+		_reserver(car, pan, o, champ)
+	_fonder(car, pan, o, capital, "", champ, [["Enregistrer le nom", _garder_le_nom.bind(car, champ)]] if car.marque.G.is_empty() else [])
+	if pret:
+		_reserver(car, pan, o, champ)
 	champ.text_submitted.connect(func(_t: String) -> void: _garder_le_nom(car, champ))
 	pan.bouton_pied("Fermer", pan.fermer, true)
 	Interface.ouvrir(pan)
 	return pan
+
+
+## Carte du terrain réservé, ou à réserver (TerrainReserve) ; rien si l'on ne peut pas encore fonder ici.
+static func _reserver(car: Carriere, pan: Panneau, o: Container, champ: LineEdit) -> void:
+	var prix := _e(TerrainReserve.PRIX)
+	if TerrainReserve.reserve(car):
+		pan.carte(o, "Votre chantier", TerrainReserve.texte(car), [], [["Annuler la réservation", func() -> void:
+			var q := Panneau.creer("Annuler la réservation ?", "", 600.0, 280.0)
+			q.texte(q.corps(), "%s vous sont rendus en entier. Le chantier disparaît et le terrain est de nouveau à vendre." % prix)
+			q.bouton_pied("Garder le terrain", q.fermer, true)
+			q.bouton_pied("Annuler la réservation", func() -> void:
+				q.fermer()
+				pan.fermer()
+				TerrainReserve.annuler(car))
+			Interface.ouvrir(q)]], ORANGE)
+	elif TerrainReserve.possible(car):
+		var assez := Partie.argent >= TerrainReserve.PRIX
+		PanneauxPatron._carte_boutons(pan, o, "Réserver le terrain · %s" % prix, "Cette somme compte dans votre apport : elle ne vous coûte rien de plus, et elle vous est rendue en entier si vous renoncez. Le panneau porte aussitôt le nom de votre marque ; les fondations, puis la charpente s'élèvent à mesure que votre argent est réuni."
+			+ ("" if assez else "\nIl vous faut %s." % prix), [], [["Réserver le terrain", func() -> void:
+			if champ.text.strip_edges() == "":
+				_dire("Donnez d'abord un nom à votre marque.")
+				champ.grab_focus()
+				return
+			if TerrainReserve.reserver(car, champ.text):
+				pan.fermer()
+				terrain(car), assez]], VERT if assez else ORANGE)
 
 
 ## Porte du siège de la marque.

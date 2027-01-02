@@ -52,6 +52,7 @@ func _init() -> void:
 	c.arn = arnaque.s
 	marque = EntrepriseBE.new()
 	Sauvegarde.apres_chargement.connect(_au_chargement)
+	Partie.argent_change.connect(func(_x: float) -> void: TerrainReserve.avancer(self))
 	immo = Immobilier.new(self)
 	logis = Logements.new()
 	logis.carriere = self
@@ -178,9 +179,10 @@ func travailler_a(zone: String) -> bool:
 ## Conditions pour fonder sa marque (js/42 foundLines) avec cet apport personnel : [{ok, t, now}].
 func conditions_fondation(capital: float) -> Array:
 	var f: Dictionary = ReglesCarriere.donnees().get("fondation", {})
-	var net := Partie.argent - du()
+	var acompte := TerrainReserve.acompte(self)
+	var net := Partie.argent - du() + acompte
 	var poste: bool = (c.emp == "ing" and int(c.get("grade", 0)) >= 1) or (not garages_possedes().is_empty() and niveau("moteur") >= int(f.niv.moteur))
-	return [{"ok": net >= capital, "t": "Apport personnel d'au moins %s (hors prêts à rembourser)" % Partie.euros(capital), "now": "vous : " + Partie.euros(net)},
+	return [{"ok": net >= capital, "t": "Apport personnel d'au moins %s (hors prêts à rembourser)" % Partie.euros(capital), "now": "vous : " + Partie.euros(net) + (", dont %s déjà versés pour le terrain" % Partie.euros(acompte) if acompte > 0.0 else "")},
 		{"ok": reputation() >= float(f.rep), "t": "Réputation : %d" % int(f.rep), "now": "vous : %d" % int(ReglesAtelier.rond(reputation()))},
 		{"ok": poste, "t": "Ingénieur confirmé, ou propriétaire de garage avec moteur niveau %d" % int(f.niv.moteur), "now": "vous : " + str(employeur().nom)}]
 
@@ -222,6 +224,8 @@ func fonder_marque(nom: String, usine := "") -> bool:
 	if nom == "":
 		nom = str(immo.s.get("brand", "")) if str(immo.s.get("brand", "")) != "" else "Automobiles Nouvelles"
 	var perso := Partie.argent
+	var acompte := TerrainReserve.acompte(self)      # déjà versé pour le terrain : il fait partie de l'apport
+	c.terrain = null
 	var dettes := du()
 	var apport := investisseurs()
 	var fac := int(i.fac if usine != "" else f.fac)
@@ -230,6 +234,7 @@ func fonder_marque(nom: String, usine := "") -> bool:
 		immo.s.brand = ""
 		immo.maj_monde()
 	Partie.prelever(perso, "Apport au capital " + OutilsBE.de(nom))
+	perso += acompte
 	c.loans = []
 	c.emp = "fondateur"
 	c.payFrom = jour()                     # premier salaire versé par sa marque au prorata (PaieFondateur)
@@ -800,10 +805,10 @@ func objectifs() -> Array:
 func _etapes_epargne() -> Array:
 	var l := []
 	if marque.G.is_empty() and (c.emp == "ing" or not garages_possedes().is_empty()):
-		var part := (Partie.argent - du()) / float((ReglesCarriere.donnees().fondation as Dictionary).capital)
+		var part := TerrainReserve.part(self)
 		if part >= 0.25 and str(immo.s.get("brand", "")) == "":
 			l.append({"id": "etape:nom", "titre": "Choisir le nom de votre marque", "zone": "terrain",
-				"pret": "Vous avez %s de l'apport. Au terrain industriel à vendre, écrivez déjà son nom : il est gardé." % _pour_cent(part)})
+				"pret": "Vous avez %s de l'apport. Au terrain industriel à vendre, écrivez déjà son nom : il est gardé. Vous pouvez aussi réserver le terrain." % _pour_cent(part)})
 		if part >= 0.5 and not c.stats.has("usine_vue"):
 			l.append({"id": "etape:usine", "titre": "Visiter l'usine à vendre", "zone": "usine1",
 				"pret": "Vous avez %s de l'apport pour votre marque. L'usine se visite à pied, sans rien acheter : chaîne en marche, bureau d'études, quai." % _pour_cent(part)})

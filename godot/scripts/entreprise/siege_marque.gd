@@ -47,9 +47,10 @@ static func poser(jeu: Jeu, p_marque: String) -> SiegeMarque:
 	return s
 
 
-## Conteneur, citernes et panneau « à vendre » de la ville : là tant qu'aucune usine n'est posée.
-static func chantier(ville: Ville, visible_: bool) -> void:
+## Panneau « à vendre », conteneur et citernes de la ville : là tant que le terrain n'est pas réservé, ou que rien n'y est bâti.
+static func chantier(ville: Ville, a_vendre: bool, conteneur: bool) -> void:
 	for nom: String in ["EnseigneTerrain", "ChantierTerrain"]:
+		var visible_ := a_vendre if nom == "EnseigneTerrain" else conteneur
 		var n := ville.get_node_or_null(nom) as Node3D
 		if n == null:
 			continue
