@@ -26,6 +26,7 @@ func tests() -> Array:
 		["Corniche du Mistral : relief, routes à plat, garage, mer", _test_montagne],
 		["Campagne entre les régions : champs, hameaux, limitations, horizon", _test_campagne],
 		["Plan moyen : d'un point au hasard, l'horizon est coupé aux trois quarts avant 250 m ; aucune haie sur une route ni dans un bâtiment", _test_plan_moyen],
+		["Semer une case de campagne (herbes, feuilles des haies) ne fait pas d'image longue", _test_cases_campagne, MESURE],
 		["Commerces, terrasses, bancs et abribus de chaque lieu, occupés à son approche", _test_commerces],
 		["Abords des routes : herbes, talus et panneaux jamais sur une chaussée", _test_abords],
 		["Enseignes des lieux : aucune coupée par le toit ni enfoncée dans le mur", _test_enseignes],
@@ -1219,6 +1220,38 @@ func _test_trafic_joueur() -> Array:
 	cam.queue_free()
 	return [erreurs.is_empty(), "arrêt à %.1f m derrière le joueur ; choc à %.0f km/h rendu ; repart ensuite ; %.2f ms par image avec %d voitures%s" % [
 		ecart, vitesse * 3.6, ms, n, "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
+
+
+## Le minimum de sept essais par case (une machine occupée ne l'est pas à chaque fois), routes cherchées à neuf comme à la première visite.
+func _test_cases_campagne() -> Array:
+	var reg := _regions()
+	var v := jeu.ville.verdure
+	var pire := 0.0
+	var ou := Vector2i.ZERO
+	var feuilles := 0
+	var cases := 0
+	for centre: Vector2 in [Vector2(-1420, 430), Vector2(0, 1300), Vector2(500, -900), Vector2(480, 480), Vector2(-700, 300)]:
+		await reg.preparer_autour(centre.x, centre.y, true)
+		v._lire_les_regions()
+		var c := Verdure._case_de(centre)
+		for i in range(-14, 15, 2):
+			for j in range(-14, 15, 2):
+				var k := c + Vector2i(i, j)
+				var ms := INF
+				var t: Array[PackedFloat32Array] = []
+				for essai in 7:
+					v._routes.erase(k)
+					var debut := Time.get_ticks_usec()
+					t = v._semer(k)
+					ms = minf(ms, (Time.get_ticks_usec() - debut) / 1000.0)
+					if ms < 0.5:
+						break
+				cases += 1
+				feuilles += t[1].size() / 16
+				if ms > pire:
+					pire = ms
+					ou = k
+	return [pire < 4.0 and feuilles > 1000, "%d cases, %d arbustes ; la plus longue %.2f ms en %s" % [cases, feuilles, pire, ou]]
 
 
 ## Haies, lisières et petits bois (Bocage) : ils ferment la vue partout à la campagne, sans rien barrer.

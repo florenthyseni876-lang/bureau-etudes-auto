@@ -30,6 +30,7 @@ var _haies := {}                 ## feuilles des haies des régions (DecorRegion
 var _haies_lues := 0
 var _hautes := {}                ## haies hautes (Bocage) : case → [a, b, hauteur, largeur, teinte]
 var _hautes_lues := 0
+var _routes := {}                ## voir _routes_de
 var _lus := Vector4i.ZERO        ## bâtiments et sols des régions déjà rangés
 var _reserves: Array[Rect2] = [] ## devant les lieux : ni haie ni massif
 var _portes: PackedVector2Array
@@ -205,7 +206,34 @@ func pelouse(p: Vector2, marge: float) -> bool:
 		for r: Rect2 in l.get(_case_de(p), []):
 			if r.grow(marge).has_point(p):
 				return false
-	return Regions.instance != null and Regions.instance.reseau.plus_proche(p.x, p.y, marge + TROTTOIR_REGION).is_empty()
+	if Regions.instance == null:
+		return false
+	for e: Array in _routes_de(_case_de(p)):
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, e[0], e[1])) < float(e[2]) + marge:
+			return false
+	for g: Dictionary in Regions.instance.reseau.giratoires:
+		var d := p.distance_to(Vector2(g.cx, g.cz))
+		if d < float(g.ro) + marge + TROTTOIR_REGION and d > float(g.ri) - 1.0 - marge - TROTTOIR_REGION:
+			return false
+	return true
+
+
+## Les bouts de route qui passent près d'une case : [de, à, demi-largeur avec trottoir]. Cherchés une fois, pas pour chaque brin d'herbe.
+func _routes_de(k: Vector2i) -> Array:
+	if not _routes.has(k):
+		var l: Array = []
+		var case := Rect2(Vector2(k) * CASE, Vector2.ONE * CASE)
+		for e: Dictionary in Regions.instance.reseau.troncons:
+			var demi := float(e.c.demi) + TROTTOIR_REGION
+			var autour := case.grow(demi + MARGE_MAX)
+			if not autour.intersects(e.boite, true):
+				continue
+			var pts := (e.chemin as Chemin).pts
+			for i in pts.size() - 1:
+				if autour.intersects(Rect2(pts[i], Vector2.ZERO).expand(pts[i + 1]), true):
+					l.append([pts[i], pts[i + 1], demi])
+		_routes[k] = l
+	return _routes[k]
 
 
 ## Une plante haute gênerait-elle ici un trajet, une porte, une enseigne ou la vue sur un carrefour ?
