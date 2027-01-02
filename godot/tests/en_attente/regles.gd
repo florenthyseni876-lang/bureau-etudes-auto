@@ -10,7 +10,6 @@ func tests() -> Array:
 	return [
 		["Terrain réservé : 5 000 €, comptés dans les 48 000 €, rendus si l'on renonce, gardés dans la partie", _test_terrain],
 		["« Finir la journée » du préparateur et du carrossier : seulement sans voiture en cours, jamais à deux", _test_finir],
-		["« Jusqu'au prochain événement » : s'arrête dès qu'il y a quelque chose à voir, et dit pourquoi", _test_prochain],
 		["Marque moins riche : seule, elle finit par perdre ; bien menée, elle prospère ; personne ne tombe avant deux ans", _test_richesse],
 		["Marque du mode Constructeur : rien n'y change", _test_constructeur],
 	]
@@ -75,52 +74,6 @@ func _test_finir() -> Array:
 	if not r.prepa_propose and not r.style_propose:
 		return [false, "EN ATTENTE : le bouton n'est proposé qu'à l'ingénieur"]
 	return _bilan(r)      # à compléter avec le code : voiture en cours sur son pont, pas de bouton
-
-
-func _marque() -> EntrepriseBE:
-	var e := EntrepriseBE.new()
-	e.graine = 7920
-	e.fonder({"co": "Essai", "y": 2026, "cash": 1.2e8, "debt": 0.0, "fac": 2, "rep": 42.0})
-	e.lancer_modele("Modèle 1", ConceptionBE.prix_conseille(e))
-	e.G.wiz = null
-	return e
-
-
-## `EntrepriseBE.jusqu_au_prochain() -> String` : passe les trimestres (20 au plus) et rend la raison de l'arrêt, en clair.
-func _test_prochain() -> Array:
-	var e := _marque()
-	if not e.has_method("jusqu_au_prochain"):
-		return _absente("EntrepriseBE.jusqu_au_prochain")
-	var r := {}
-	var passes := 0
-	var trop := 0
-	var muets := 0
-	var sautees := 0
-	for i in 40:
-		var avant := e.trimestre_absolu()
-		var raison := str(e.call("jusqu_au_prochain"))
-		var n := e.trimestre_absolu() - avant
-		passes += n
-		trop += 1 if n < 1 or n > 20 else 0
-		muets += 1 if raison.strip_edges() == "" and n < 20 else 0
-		if not MarketingBE.decision(e).is_empty():
-			MarketingBE.decider(e, int(MarketingBE.decision(e).get("def", 0)))
-		elif (e.G.mk.log as Array).size() > 0 and int(e.G.mk.log[0].y) * 4 + int(e.G.mk.log[0].q) > avant:
-			sautees += 1                  # une décision prise sans le joueur
-		e.G.pendingNews = []
-		CompetitionBE.etat(e).show = []
-		if e.G.over:
-			break
-	r.avance = trop == 0
-	r.toujours_dit_pourquoi = muets == 0
-	r.aucune_decision_sautee = sautees == 0
-	# bientôt à court d'argent : il s'arrête tout de suite
-	e = _marque()
-	e.G.cash = 1.0
-	var t0 := e.trimestre_absolu()
-	e.call("jusqu_au_prochain")
-	r.manque_d_argent = e.trimestre_absolu() - t0 == 1
-	return _bilan(r)
 
 
 ## Le banc d'essai sans aucun réglage joue les vraies règles : il doit trouver d'elles ce qu'il trouvait du mélange.

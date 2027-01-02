@@ -30,6 +30,7 @@ func tests() -> Array:
 		["Bureau d'études depuis le menu principal : la partie enregistrée reste intacte, le projet est gardé à part", _test_menu_libre],
 		["Quitter le jeu depuis le mode libre du menu : partie identique octet pour octet, projet gardé", _test_quitter_libre],
 		["Plus grande interface à 1280 × 720 : conception, chiffres, banc et montage tiennent dans l'écran", _test_grande_interface],
+		["« Prochain événement » : dit toujours pourquoi il s'arrête, aucune décision sautée, jamais de faillite sans arrêt avant", _test_prochain_evenement],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 		["Marque fondée de nos jours : la voiture proposée au départ peut se vendre ; une norme oubliée se lit à l'étape où elle se corrige, pas à la dernière", _test_homologation],
 		["Marque installée sur le terrain industriel : une usine à son nom, solide et éclairée, plus rien « à vendre » ; faillite : le terrain revient à la vente ; partie rechargée : l'usine revient", _test_enseigne_siege],
@@ -2196,3 +2197,89 @@ func _test_fin_de_journee_coupee() -> Array:
 		Sauvegarde.effacer()
 		Sauvegarde.fichier = garde
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+func _marque_essai(graine: int, cash: float) -> EntrepriseBE:
+	var e := EntrepriseBE.new()
+	e.graine = graine
+	e.fonder({"co": "Essai", "y": 2026, "cash": cash, "debt": 0.0, "fac": 2, "rep": 42.0})
+	e.proposer()
+	e.lancer_modele("Modèle 1", ConceptionBE.prix_conseille(e))
+	e.G.wiz = null
+	return e
+
+
+## Ferme ce qui s'est ouvert par-dessus (lancement, course, décision).
+func _revenir(ecran: Panneau) -> void:
+	for k in 30:
+		if Interface.panneau_actif() == ecran or Interface.panneau_actif() == null:
+			return
+		var marque: EntrepriseBE = (jeu.get_meta("carriere") as Carriere).marque
+		if not MarketingBE.decision(marque).is_empty():
+			MarketingBE.decider(marque, int(MarketingBE.decision(marque).get("def", 0)))      # sans réponse, la question se rouvre
+		Interface.panneau_actif().fermer()
+		await get_tree().create_timer(0.1).timeout
+
+
+func _test_prochain_evenement() -> Array:
+	var r := {"avance": true, "dit": true, "rien_saute": true, "faillite_prevenue": true}
+	var raisons := {}
+	var faillites := 0
+	var presses := 0
+	for cas: Array in [[11, 1.2e8], [12, 1.2e8], [13, 6e8], [14, 1.2e7], [15, 2e7]]:
+		var e := _marque_essai(cas[0], cas[1])
+		for i in 50:
+			var avant := e.trimestre_absolu()
+			var decouvert := int(e.G.negQ) > 0
+			var x := ProchainEvenementBE.avancer(e)
+			presses += 1
+			r.avance = r.avance and int(x.n) >= 1 and int(x.n) <= 20 and (e.G.over or e.trimestre_absolu() - avant == int(x.n))
+			r.dit = r.dit and str(x.t) != "" and str(x.d) != ""
+			for t: String in [x.t] + x.aussi:
+				raisons[t] = raisons.get(t, 0) + 1
+			if e.G.over:
+				faillites += 1
+				r.faillite_prevenue = r.faillite_prevenue and decouvert and int(x.n) == 1
+				break
+			# une décision ou une course n'attend jamais depuis plus d'un trimestre
+			if not MarketingBE.decision(e).is_empty():
+				r.rien_saute = r.rien_saute and (e.G.news as Array).any(func(y: Dictionary) -> bool: return "Décision à prendre" in y.t and int(y.y) * 4 + int(y.q) >= e.trimestre_absolu() - 1)
+				MarketingBE.decider(e, int(MarketingBE.decision(e).get("def", 0)))
+			e.G.pendingNews = []
+			CompetitionBE.etat(e).show = []
+			if i == 12 and cas[0] == 13:             # il renouvelle sa gamme et retire l'ancien modèle
+				e.arreter(e.en_vente()[0])
+			if i == 14 and cas[0] == 13:
+				e.proposer()
+				e.lancer_modele("Modèle 2", ConceptionBE.prix_conseille(e))
+				e.G.wiz = null
+	for mot: String in ["Une décision vous attend", "Vos ventes baissent", "vous dépasse", "usine tourne à plein", "est en vente", "L'argent va manquer", "Aucune voiture à vendre"]:
+		r[mot] = raisons.keys().any(func(t: String) -> bool: return mot in t)
+	r.faillites_vues = faillites >= 1
+	# l'écran : le bouton, la raison en haut du quartier général, et la sélection qui reste pour appuyer encore
+	var car: Carriere = jeu.get_meta("carriere")
+	car.marque = _marque_essai(11, 1.2e8)
+	car.marque.G.spd = 0.0
+	var ecran := EcranMarque.ouvrir(car, 4)
+	await _images(2)
+	ecran.appuyer("Prochain événement")
+	await _images(3)
+	await _revenir(ecran)
+	r.ecran = ecran.onglet_courant() == 0 and "Arrêt : " in MotsBE.lu(ecran) and "passé" in MotsBE.lu(ecran)
+	var bouton: Button = ecran._pied.get_children().filter(func(b: Node) -> bool: return b is Button and (b as Button).text == "Prochain événement")[0]
+	bouton.grab_focus()
+	car.marque.G.pendingNews = []
+	ecran.prochain_evenement()
+	await _revenir(ecran)
+	r.selection = bouton.has_focus()
+	ecran.avancer(1)
+	r.efface = ecran._arret.is_empty()
+	await _revenir(ecran)
+	var t0 := car.marque.trimestre_absolu()
+	car.marque.G.negQ = 1                    # à découvert : il demande avant
+	ecran.prochain_evenement()
+	await _images(2)
+	r.prevenu = car.marque.trimestre_absolu() == t0 and Interface.panneau_actif() != ecran and "faillite" in MotsBE.lu(Interface.panneau_actif())
+	Interface.fermer_tout()
+	var faux := r.keys().filter(func(k: String) -> bool: return not r[k])
+	return [faux.is_empty(), "faux : %s ; %d pressions, %d faillites ; %s" % [faux, presses, faillites, raisons]]
