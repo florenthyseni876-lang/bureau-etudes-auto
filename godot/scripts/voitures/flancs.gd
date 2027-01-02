@@ -90,19 +90,57 @@ static func poignees(S: FormeCaisse, o: Dictionary) -> void:
 	S.reperes.poignee_z = S.reperes.poignees[0]
 
 
-## Rétroviseurs : coque peinte en goutte sur l'angle avant de la porte, miroir sombre, répétiteur orange, pied court.
+## Rétroviseurs : coque peinte fermée par un cadre noir, glace plate tournée vers le conducteur, répétiteur orange sur l'avant, pied effilé sur la porte.
 static func retroviseurs(S: FormeCaisse, o: Dictionary) -> void:
 	var mz := S.zS - 0.045
 	while S.sh.has("vitre_ar") and S.win_top(mz) < S.ybw_z(mz) + 0.13:
 		mz -= 0.01      # pas dans la pointe avant de la vitre
-	var my := S.ybw + 0.075
+	var my := S.ybw + 0.078
+	var z0 := mz - 0.036                       # plan du cadre
 	for sg: float in [-1.0, 1.0]:
 		var xb := S.side_x(mz, S.ybw + 0.02) - 0.008
-		var xc := xb + 0.115
-		o.paint.append(GeoVoiture.ellipsoide(0.098, 0.058, 0.05, Vector3(sg * xc, my, mz), 0.0, 16))
-		o.paint.append(GeoVoiture.ellipsoide(0.06, 0.035, 0.035, Vector3(sg * (xb + 0.035), S.ybw + 0.035, mz + 0.005), 0.0, 10))
-		o.mirror.append(GeoVoiture.ellipsoide(0.086, 0.047, 0.012, Vector3(sg * (xc + 0.004), my + 0.002, mz - 0.04), 0.0, 14))
-		o.amber.append(GeoVoiture.ellipsoide(0.05, 0.007, 0.014, Vector3(sg * (xc + 0.03), my - 0.05, mz + 0.012), 0.0, 8))
+		var xc := xb + 0.127
+		var coeur := Vector3(sg * xc, my, mz)
+		# contour : rectangle aux coins très ronds, un peu plus haut du côté de la porte
+		var bord := func(a: float, k: float, z: float) -> Vector3:
+			var u := signf(cos(a)) * pow(absf(cos(a)), 0.62)
+			var v := signf(sin(a)) * pow(absf(sin(a)), 0.62)
+			return Vector3(sg * (xc + 0.097 * u * k), my + (0.059 - 0.007 * u) * v * k, z)
+		var coque := func(a: float, s: float) -> Vector3:
+			return bord.call(a, pow(maxf(0.0, 1.0 - pow(s, 2.3)), 0.5), z0 + 0.088 * s)
+		o.paint.append(_vers_dehors(GeoVoiture.nappe(22, 7, func(u: float, t: float) -> Vector3: return coque.call(TAU * u, t)), coeur))
+		var cadre := [[1.0, 0.0], [0.985, -0.005], [0.91, -0.005], [0.885, 0.012]]
+		o.dark.append(GeoVoiture.nappe(22, 3, func(u: float, t: float) -> Vector3:
+			var q: Array = cadre[roundi(t * 3.0)]
+			return bord.call(TAU * u, q[0], z0 + float(q[1])), Vector3.FORWARD))
+		o.mirror.append(GeoVoiture.nappe(22, 2, func(u: float, t: float) -> Vector3:
+			var q: Vector3 = bord.call(TAU * u, 0.893 * t, 0.0)
+			return Vector3(q.x, q.y, z0 + 0.005 - (absf(q.x) - xc) * 0.07), Vector3.FORWARD))      # 4° vers le conducteur
+		o.amber.append(_vers_dehors(GeoVoiture.nappe(12, 4, func(u: float, t: float) -> Vector3:
+			var q: Vector3 = coque.call(lerpf(-0.3, -0.06, t), lerpf(0.28, 0.82, u))
+			return q + (q - coeur).normalized() * 0.0015), coeur))
+		# platine noire dans l'angle de la vitre, vue de dehors et de dedans : le pied s'y appuie
+		for cote: float in [1.0, -1.0]:
+			o.dark.append(GeoVoiture.nappe(6, 3, func(u: float, t: float) -> Vector3:
+				var z := lerpf(S.zS + 0.03, mz - 0.062, u)
+				var haut := minf(S.ybw + lerpf(0.1, 0.012, u * u), S.win_top(z) + 0.004)
+				var y := lerpf(S.ybw - 0.006, maxf(haut, S.ybw + 0.004), t)
+				return Vector3(sg * (S.side_x(z, y) + (0.0045 if cote > 0.0 else -0.0035)), y, z), Vector3(sg * cote, 0, 0)))
+		var pied := PackedVector3Array([Vector3(sg * (xb - 0.014), S.ybw + 0.022, mz + 0.004), Vector3(sg * (xb + 0.018), S.ybw + 0.03, mz + 0.004), Vector3(sg * (xb + 0.062), my - 0.032, mz + 0.006)])
+		o.paint.append(_vers_dehors(GeoVoiture.nappe(10, 2, func(u: float, t: float) -> Vector3:
+			var k := roundi(t * 2.0)
+			var a := TAU * u
+			return pied[k] + Vector3(0, sin(a) * [0.021, 0.015, 0.015][k], cos(a) * [0.046, 0.034, 0.028][k])), (pied[0] + pied[2]) * 0.5))
+
+
+## Retourne la pièce si ses faces regardent vers son milieu `c`.
+static func _vers_dehors(g: GeoVoiture, c: Vector3) -> GeoVoiture:
+	var s := 0.0
+	for k in g.p.size():
+		s += g.n[k].dot(g.p[k] - c)
+	if s < 0.0:
+		g.retourner()
+	return g
 
 
 ## Galet II : bourrelets sur le bas des portes, panneau souple sombre à bulles carrées.
@@ -378,35 +416,46 @@ static func _balai(S: FormeCaisse, cx: float, lg: float, z: float) -> GeoVoiture
 	return g
 
 
+const PROFOND := 0.034       ## m : de quoi passer derrière le rebord d'une aile marquée (3 cm)
+const PIED := 5              ## points de chaque pied droit d'un passage de roue, sous l'axe de la roue
+
+
 ## Coquilles de passage de roue (pare-boue en plastique noir) : l'intérieur de l'aile est sombre, comme sur une vraie voiture.
+## Près du bord, la coquille suit la tôle par derrière, et ne se resserre qu'une fois le rebord de l'aile fini : si elle le croisait en pente douce, leurs
+## facettes différentes dessineraient des dents de scie.
 static func coquilles_de_roue(S: FormeCaisse, o: Dictionary) -> void:
 	for r: Array in S.roues:
 		var z0: float = r[0]
 		var rt: float = r[1]
-		var R := S.arch_r(rt) - 0.004
-		# contour : un pied droit, l'arrondi (points de la tôle, 1 cm en dedans), l'autre pied
+		var R := S.arch_r(rt)
+		# contour : un pied droit, l'arrondi (points de la tôle, 1,4 cm en dedans), l'autre pied
 		var contour: Array[Vector2] = []
+		var bord: Array[Vector2] = []           # le même, au ras de la tôle
+		var larg := PackedFloat32Array()        # demi-largeur de la tôle en face
 		for bout: float in [1.0, -1.0]:
-			var bas := Vector2(z0 + bout * (R - 0.01), minf(rt - 0.02, S.yfl(z0 + bout * (R + 0.03)) + 0.012))
+			var bas := minf(rt - 0.02, S.yfl(z0 + bout * (R + 0.026)) + 0.012)
+			for k in PIED:
+				var y := lerpf(bas, rt, float(k if bout > 0.0 else PIED - k - 1) / PIED)
+				contour.append(Vector2(z0 + bout * (R - 0.014), y))
+				bord.append(Vector2(z0 + bout * (R - 0.0015), y))
+				# au ras du bas de caisse, la tôle s'arrondit vers le dedans : la coquille rentre avec elle
+				larg.append(S.x_flanc(z0 + bout * (R + 0.014), maxf(y, S.gc + 0.06)) - S.hw * 0.07 * pow(clampf(1.0 - (y - bas) / 0.09, 0.0, 1.0), 2.0))
 			if bout > 0.0:
-				contour.append(bas)
 				for k in FormeCaisse.ARCHE + 1:
 					var a := PI * k / FormeCaisse.ARCHE
-					contour.append(Vector2(z0 + (R - 0.01) * cos(a), rt + (R - 0.01) * sin(a) * 0.97))
-			else:
-				contour.append(bas)
+					var d := Vector2(cos(a), sin(a) * 0.97)
+					contour.append(Vector2(z0, rt) + d * (R - 0.014))
+					bord.append(Vector2(z0, rt) + d * (R - 0.0015))
+					larg.append(absf(bord_d_arche(S, 1.0, z0, rt, R, a, 0.0, 0.0).x))
 		var n := contour.size() - 1
 		for sg: float in [-1.0, 1.0]:
 			var x_in := sg * S.hw * 0.52
 			var fn := func(s: float, t: float) -> Vector3:
 				var k := roundi(s * n)
-				var q := contour[k]
-				if t > 0.9 and k > 0 and k < n:
-					q = Vector2(z0, rt) + (q - Vector2(z0, rt)) * (R / (R - 0.01))   # le bord extérieur rejoint celui de la tôle
-				var a := PI * clampf(float(k - 1) / FormeCaisse.ARCHE, 0.0, 1.0)
-				var x_ext := absf(bord_d_arche(S, sg, z0, rt, R, a, 0.0, 0.0).x) - (0.004 if k > 0 and k < n else S.hw * 0.05)
-				return Vector3(lerpf(x_in, sg * x_ext, t), q.y, q.x)
-			o.dark.append(GeoVoiture.nappe(n, 2, fn, Vector3(0, -1, 0)))
+				var rang := roundi(t * 3.0)
+				var q := bord[k] if rang >= 2 else contour[k]
+				return Vector3(x_in if rang == 0 else sg * (larg[k] - [0.0, PROFOND + 0.002, PROFOND, 0.005][rang]), q.y, q.x)
+			o.dark.append(GeoVoiture.nappe(n, 3, fn, Vector3(0, -1, 0)))
 			# paroi intérieure (pare-boue) : ferme le vide de la caisse derrière la roue ; moyeu, freins et bras restent devant
 			var y_bas := maxf(S.gc + 0.04, rt - R * 0.45)
 			o.dark.append(GeoVoiture.nappe(n, 2, func(s: float, t: float) -> Vector3:

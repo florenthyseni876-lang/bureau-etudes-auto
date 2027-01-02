@@ -113,6 +113,9 @@ static func construire(S: FormeCaisse, coque: GeoVoiture, habitacle: GeoVoiture,
 			var z := lerpf(S.zc - 0.03, avant, s)
 			return S.dans_l_habitacle(Vector3((2.0 * t - 1.0) * S.half_w(z) * 0.97, S.top(z), z), 0.004), Vector3.DOWN).colorer(JOINT))
 	g.ajouter(_cloison(S, arriere, Vector3.BACK))
+	for k in g.p.size():
+		if g.p[k].y < S.hb - 0.1:
+			g.p[k] = CaisseVoiture.sous_l_ourlet(S, g.p[k], 0.006)
 	return g
 
 
