@@ -138,6 +138,12 @@ float joints(float x, float w, float l) {
 	return mix(part, w, smoothstep(0.6, 1.0, l));
 }
 
+// Part d'un pixel (large de l) couverte par une barre de demi-largeur w, à x de son milieu : plus fine qu'un pixel, elle pâlit au lieu de
+// clignoter d'une image à l'autre.
+float barre(float x, float w, float l) {
+	return clamp(min(x + l * 0.5, w) - max(x - l * 0.5, -w), 0.0, l) / max(l, 0.00001);
+}
+
 // matière du mur (sans les ouvertures) : brique, pierre, enduit, béton
 vec3 matiere(int style, vec3 teinte, float s, float h, inout float rugosite) {
 	float grain = bruit(vec2(s, h) * 9.0) * 0.5 + bruit(vec2(s, h) * 31.0) * 0.5;
@@ -324,8 +330,10 @@ void fragment() {
 				rugosite = 0.5;
 			} else if (fenetre) {
 				float traverse = type_fenetre == 0 ? 0.6 : (type_fenetre == 2 ? -1.0 : yb + (yh - yb) * 0.72);
-				float croisee = step(abs(f.x - 0.5), 0.036 / pas) + step(abs(f.y - traverse), 0.012);
-				croisee += step(lf - 0.05 / pas, abs(f.x - 0.5)) + step(f.y, yb + 0.016) + step(yh - 0.016, f.y);   // dormant
+				vec2 lp = taille_pixel / vec2(pas, etage_h);
+				float fx = abs(f.x - 0.5);
+				float croisee = 1.0 - (1.0 - barre(fx, 0.036 / pas, lp.x)) * (1.0 - barre(f.y - traverse, 0.012, lp.y))
+					* (1.0 - barre(fx - lf + 0.025 / pas, 0.025 / pas, lp.x)) * (1.0 - barre(f.y - yb - 0.008, 0.008, lp.y)) * (1.0 - barre(f.y - yh + 0.008, 0.008, lp.y));      // et le dormant
 				vec3 bois = type_fenetre == 2 ? vec3(0.12, 0.13, 0.14) : (hash(vec2(id_bat, 9.0)) < 0.25 ? vec3(0.3, 0.2, 0.13) : vec3(0.85, 0.85, 0.82));
 				vec3 fond = vec3(0.07, 0.09, 0.12) + 0.05 * hash(floor(cellule) * 3.1);
 				// voilages : ouverts, tirés d'un côté ou baissés selon le logement
@@ -334,16 +342,16 @@ void fragment() {
 				if (rideau > 0.72 || (rideau > 0.4 && bord > 0.55 + 0.2 * rideau) || (rideau < 0.12 && f.y > yb + (yh - yb) * (0.35 + 3.0 * rideau))) {
 					fond = mix(vec3(0.42, 0.41, 0.38), vec3(0.4, 0.34, 0.27), hash(floor(cellule) + 8.0)) * (0.82 + 0.18 * sin(f.x * pas * 42.0));
 				}
-				albedo = croisee > 0.0 ? bois : fond;
-				rugosite = croisee > 0.0 ? 0.6 : 0.05;
-				metal = croisee > 0.0 ? 0.0 : (fond.r > 0.2 ? 0.25 : 0.7);
-				if (croisee == 0.0) {
+				albedo = mix(fond, bois, croisee);
+				rugosite = mix(0.05, 0.6, croisee);
+				metal = mix(fond.r > 0.2 ? 0.25 : 0.7, 0.0, croisee);
+				{
 					// chacun sa lampe et son heure : on allume l'un après l'autre à la tombée du jour, on éteint l'un après l'autre
 					float lampe = hash(floor(cellule) * 2.3 + id_bat * 17.0);
 					float allume = step(1.0 - logements_eclaires(heure), id) * smoothstep(0.55 * lampe, 0.55 * lampe + 0.15, nuit);
 					vec3 ton = lampe > 0.94 ? vec3(0.26, 0.38, 0.62) : mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.84, 0.62), fract(lampe * 7.0));      // un téléviseur de temps en temps
 					float clarte = (0.3 + 0.4 * fract(lampe * 13.0)) * (0.7 + 0.5 * smoothstep(yb, yh, f.y));
-					emission = ton * clarte * allume * nuit * (fond.r > 0.2 ? fond * 2.2 : vec3(1.0));       // derrière un rideau, plus doux
+					emission = ton * clarte * allume * nuit * (1.0 - croisee) * (fond.r > 0.2 ? fond * 2.2 : vec3(1.0));       // derrière un rideau, plus doux
 				}
 			} else if (appui || linteau) {
 				albedo = vec3(0.86, 0.85, 0.81);
