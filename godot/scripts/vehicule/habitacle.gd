@@ -643,7 +643,7 @@ func _ecran_central(cb: float, lev: float) -> void:
 	var b := Basis(Vector3.RIGHT, pente)
 	var cadre := GarnituresHabitacle.coussin(self, self, Vector3(t.x + 0.014, t.y + 0.014, 0.02), centre, _plastique, 0.16, 20, 6)
 	cadre.basis = b * Basis.from_scale(cadre.scale)
-	Outils3D.boite(self, Vector3(0.07, 0.05, 0.05), centre + Vector3(0, -t.y * 0.5 - 0.005, 0.015), _plastique)
+	Outils3D.boite(self, Vector3(0.07, 0.05, 0.04), centre + Vector3(0, -t.y * 0.5 - 0.012, 0.034), _plastique)
 	var e := Carrosserie.maille()
 	var q := QuadMesh.new()
 	q.size = t
