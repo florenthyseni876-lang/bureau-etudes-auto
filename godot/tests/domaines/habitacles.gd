@@ -516,6 +516,7 @@ func _test_niveaux() -> Array:
 func _test_montants() -> Array:
 	var fautes: Array[String] = []
 	var points := 0
+	var prises := 0
 	for id: String in _modeles():
 		var c := Carrosserie.new()
 		add_child(c)
@@ -533,5 +534,16 @@ func _test_montants() -> Array:
 						pire = maxf(pire, absf(v.x) - S.x_flanc(float(r[0]) + signf(e) * (R + 0.014), maxf(v.y, S.gc + 0.06)) - float(cas[2]))
 			if pire > 0.0:
 				fautes.append("%s %s : %.0f mm" % [id, cas[0], pire * 1000.0])
+		# prise d'air d'un moteur central : le milieu de chaque facette reste devant la tôle (à cheval sur un pli, elle s'y déchirait)
+		var f := {"dark": [], "trim": [], "paint": []}
+		FlancsVoiture.ecopes(S, f)
+		for g: GeoVoiture in f.dark:
+			var dedans := 0
+			for k in range(0, g.i.size(), 3):
+				var m := (g.p[g.i[k]] + g.p[g.i[k + 1]] + g.p[g.i[k + 2]]) / 3.0
+				dedans += 1 if absf(m.x) < S.x_flanc(m.z, m.y) + 0.002 else 0
+			prises += 1
+			if dedans > 0:
+				fautes.append("%s prise d'air : %d facettes dans la tôle" % [id, dedans])
 		c.free()
-	return [fautes.is_empty() and points > 1000, "66 modèles, %d points ; %s" % [points, "aucun ne sort" if fautes.is_empty() else " | ".join(fautes.slice(0, 12))]]
+	return [fautes.is_empty() and points > 1000 and prises == 6, "66 modèles, %d points, %d prises d'air ; %s" % [points, prises, "aucun ne sort" if fautes.is_empty() else " | ".join(fautes.slice(0, 12))]]
