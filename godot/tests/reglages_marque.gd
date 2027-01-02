@@ -15,6 +15,12 @@ class EntrepriseEssai extends EntrepriseBE:
 	var de := 3                    ## tailles d'usine concernées par « fixes » : de… à…
 	var a := 9
 	var structure := 0.0
+	var diff := "nor"              ## difficulté ; elle ne se choisit que dans le mode Constructeur à part
+	var annee := 2026              ## autre que 2026 : marque du mode Constructeur, avec le capital et l'usine de son époque
+	var graines := 3
+	var depart := 1                ## première graine
+	var usines := [2, 4]
+	var poche := 150000.0
 	var sursis := 0                ## trimestres avant que les charges en plus ne commencent
 
 	func f_age(m: Dictionary) -> float:
@@ -74,13 +80,13 @@ func _derouler() -> void:
 		essais = JSON.parse_string(args[1])
 	var courbes := "courbes" in args
 	for nom: String in essais:
-		for usine: int in [2, 4]:
+		for usine: int in (essais[nom] as Dictionary).get("usines", [2, 4]):
 			for j: String in JOUEURS:
 				var l := []
-				for g in [1, 2, 3]:
-					l.append(_partie(essais[nom], j, g, usine, ans))
+				for g in int(essais[nom].get("graines", 3)):
+					l.append(_partie(essais[nom], j, int(essais[nom].get("depart", 1)) + g, usine, ans))
 				var b := func(k: String) -> String: return "/".join(l.map(func(r: Dictionary) -> String: return str(r[k])))
-				print("REG;%s;usine %d;%s;caisse M€ 5 ans %s;10 ans %s;%d ans %s;bénéfice de la dernière année %s;faillite au trimestre %s;caisse la plus basse %s;décisions après 10 ans %s;arrêts %s;dont après 10 ans %s;part à la fin %s" % [nom, usine, j, b.call("c5"), b.call("c10"), ans, b.call("fin"), b.call("dernier"), b.call("faillite"), b.call("bas"), b.call("dec"), b.call("arrets"), b.call("ev10"), b.call("part")])
+				print("REG;%s;usine %d;%s;caisse M€ 5 ans %s;10 ans %s;%d ans %s;bénéfice de la dernière année %s;faillite au trimestre %s;caisse la plus basse %s;décisions après 10 ans %s;arrêts %s;dont après 10 ans %s;part à la fin %s;choix proposés par le jeu après 10 ans %s" % [nom, usine, j, b.call("c5"), b.call("c10"), ans, b.call("fin"), b.call("dernier"), b.call("faillite"), b.call("bas"), b.call("dec"), b.call("arrets"), b.call("ev10"), b.call("part"), b.call("choix")])
 				if "poche" in args:
 					for k: String in POCHES:
 						print("POCHE;%s;usine %d;%s;%s;k€ nets après 1, 3, 5, 10, 15 ans : %s" % [nom, usine, j, k, b.call("poche" + k)])
@@ -99,8 +105,13 @@ func _partie(reglages: Dictionary, joueur: String, graine: int, usine: int, ans:
 	seed(graine)
 	e.graine = graine * 7919 + 1
 	var f: Dictionary = ReglesCarriere.donnees().fondation
-	e.fonder({"co": "Essai", "y": 2026, "cash": float(f.capital) + ReglesAtelier.rond(float(f.investBase) * 60.0 / 1e5) * 1e5 + 1.0, "debt": 0.0, "fac": usine, "rep": 42.0})
-	var r := {"faillite": "-", "courbe": [], "dec": 0, "arrets": 0, "ev10": 0, "c5": "-", "c10": "-", "fin": "-", "dernier": "-"}
+	if x.annee != 2026:
+		e.nouvelle({"co": "Essai", "y": x.annee, "diff": x.diff})
+	else:
+		e.fonder({"co": "Essai", "y": 2026, "cash": float(f.capital) + ReglesAtelier.rond(float(f.investBase) * 60.0 / 1e5) * 1e5 + 1.0, "debt": 0.0, "fac": usine, "rep": 42.0})
+		e.G.diff = x.diff
+		e.G.cash = float(e.G.cash) * (1.8 if x.diff == "fac" else (0.6 if x.diff == "dur" else 1.0))
+	var r := {"faillite": "-", "courbe": [], "dec": 0, "choix": 0, "arrets": 0, "ev10": 0, "c5": "-", "c10": "-", "fin": "-", "dernier": "-"}
 	var bas := float(e.G.cash)
 	var avant := {}
 	_dernier = 0
@@ -113,6 +124,7 @@ func _partie(reglages: Dictionary, joueur: String, graine: int, usine: int, ans:
 		bas = minf(bas, float(e.G.cash) - float(e.G.debt))
 		var decision := not MarketingBE.decision(e).is_empty()
 		if decision:
+			r.choix += 1 if t >= 40 else 0
 			MarketingBE.decider(e, int(MarketingBE.decision(e).get("def", 0)))
 		e.G.pendingNews = []
 		CompetitionBE.etat(e).show = []
