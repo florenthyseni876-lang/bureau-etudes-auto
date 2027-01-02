@@ -14,6 +14,9 @@ const VITESSE := 2.2             ## m/s (8 km/h) ; un peu moins en marche arriè
 const RAYONS := [5.2, 4.5, 3.9]
 const ATTENTE := 20.0            ## quelqu'un reste devant : au-delà, la voiture est posée à l'arrivée
 
+const PAR_IMAGE := 400           ## µs de recherche par image, pour vers_la_rue
+static var pire_image := 0       ## µs, la plus longue part de cette recherche dans une image (essai « cour »)
+
 var jeu: Jeu
 var voiture: Voiture
 var poses: Array = []
@@ -116,74 +119,131 @@ func _quelqu_un_devant() -> bool:
 ## Morceaux [poses de l'essieu arrière, sens (1 ou −1)] de la cour au poste. Garée au ras de la façade, la voiture recule parfois d'abord,
 ## puis s'écarte pour prendre une porte bien droite ; dedans, elle se remet droite plus ou moins tôt pour passer entre les ponts.
 static func trajet(p_jeu: Jeu, v: Voiture, zone: String, pos_cour: Vector3, cap_cour: float, pos: Vector3, cap: float) -> Array:
-	var g := Garage.de_zone(zone)
-	if g == null:
-		return []
-	var e := v.physique.WB * 0.5
-	var depart := [pos_cour.x - sin(cap_cour) * e, pos_cour.z - cos(cap_cour) * e, cap_cour]
-	var arrivee := [pos.x - sin(cap) * e, pos.z - cos(cap) * e, cap]
-	var but := g.to_local(pos)
-	var but_u := but.x * g.su
-	var portes: Array = []
-	for u: float in g.portes_u:
-		for v_porte: float in [-3.6, -2.6, -1.6]:
-			var q := g.W(u, v_porte)
-			portes.append([absf(but_u - u) + absf(q.x - pos_cour.x) * 0.5 + absf(v_porte + 2.6), [q.x, q.z, g.cap_pont()], u])
-	portes.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	for porte: Array in portes:
-		var dedans: Array = []
+	var r := Recherche.new(p_jeu, v, zone, pos_cour, cap_cour, pos, cap)
+	while not r.avancer():
+		pass
+	return r.resultat
+
+
+## La même recherche, étalée à raison de PAR_IMAGE par image (à attendre : `await`).
+static func trajet_etale(p_jeu: Jeu, v: Voiture, zone: String, pos_cour: Vector3, cap_cour: float, pos: Vector3, cap: float) -> Array:
+	var r := Recherche.new(p_jeu, v, zone, pos_cour, cap_cour, pos, cap)
+	var depuis := Time.get_ticks_usec()
+	while not r.avancer():
+		pire_image = maxi(pire_image, Time.get_ticks_usec() - depuis)
+		if Time.get_ticks_usec() - depuis > PAR_IMAGE:
+			await p_jeu.get_tree().process_frame
+			if not is_instance_valid(v) or not v.is_inside_tree():
+				return []
+			depuis = Time.get_ticks_usec()
+	return r.resultat
+
+
+## La recherche d'un trajet, une étape à la fois : d'un trait (trajet) ou étalée sur plusieurs images (vers_la_rue).
+class Recherche:
+	var resultat: Array = []
+	var _jeu: Jeu
+	var _v: Voiture
+	var _g: Garage
+	var _e := 0.0
+	var _cap_cour := 0.0
+	var _cap := 0.0
+	var _depart: Array
+	var _arrivee: Array
+	var _but := Vector3.ZERO
+	var _but_u := 0.0
+	var _portes: Array = []
+	var _dedans: Array = []
+	var _dehors: Array = []
+	var _fin: Array = []           ## de la porte au poste, une fois trouvé
+	var _porte: Array = []
+
+	func _init(p_jeu: Jeu, v: Voiture, zone: String, pos_cour: Vector3, cap_cour: float, pos: Vector3, cap: float) -> void:
+		_g = Garage.de_zone(zone)
+		if _g == null:
+			return
+		_jeu = p_jeu
+		_v = v
+		_cap_cour = cap_cour
+		_cap = cap
+		_e = v.physique.WB * 0.5
+		_depart = [pos_cour.x - sin(cap_cour) * _e, pos_cour.z - cos(cap_cour) * _e, cap_cour]
+		_arrivee = [pos.x - sin(cap) * _e, pos.z - cos(cap) * _e, cap]
+		_but = _g.to_local(pos)
+		_but_u = _but.x * _g.su
+		for u: float in _g.portes_u:
+			for v_porte: float in [-3.6, -2.6, -1.6]:
+				var q := _g.W(u, v_porte)
+				_portes.append([absf(_but_u - u) + absf(q.x - pos_cour.x) * 0.5 + absf(v_porte + 2.6), [q.x, q.z, _g.cap_pont()], u])
+		_portes.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+
+	## Un essai de plus ; vrai quand c'est fini (trouvé, ou plus rien à essayer).
+	func avancer() -> bool:
+		if not _dehors.is_empty():
+			return _essayer_dehors(_dehors.pop_front())
+		if not _dedans.is_empty():
+			_essayer_dedans(_dedans.pop_front())
+			return false
+		if _portes.is_empty():
+			return true
+		_porte = _portes.pop_front()
 		for r: float in RAYONS:
 			for dv: float in [0.0, 1.5, 3.0, 4.5, 6.0]:
-				var milieu: Array = arrivee
+				var milieu: Array = _arrivee
 				if dv > 0.0:
-					var m := g.W(but_u, but.z - e - dv)
-					milieu = [m.x, m.z, cap]
-				var ch := dubins(porte[1], milieu, r)
-				if not ch.is_empty() and ch[1] + dv < but.z + absf(but_u - float(porte[2])) + 9.0:
-					dedans.append([ch[1] + dv, ch, r, dv, milieu])
-		dedans.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-		var fin: Array = []
-		for c: Array in dedans:
-			var l := _echantillons(porte[1], c[1], c[2])
-			if c[3] > 0.0:
-				l.append_array(_echantillons(c[4], [["S"], c[3], [c[3]]], c[2]))
-			l.append(arrivee)
-			if _passe(p_jeu, v, l, e, 1.0):
-				fin = l
-				break
-		if fin.is_empty():
-			continue
-		var dehors: Array = []
-		var loin := Vector2(float(porte[1][0]) - float(depart[0]), float(porte[1][1]) - float(depart[1])).length() + 9.0      # au-delà : une boucle inutile
+					var m := _g.W(_but_u, _but.z - _e - dv)
+					milieu = [m.x, m.z, _cap]
+				var ch := ManoeuvreAuto.dubins(_porte[1], milieu, r)
+				if not ch.is_empty() and ch[1] + dv < _but.z + absf(_but_u - float(_porte[2])) + 9.0:
+					_dedans.append([ch[1] + dv, ch, r, dv, milieu])
+		_dedans.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		return false
+
+	func _essayer_dedans(c: Array) -> void:
+		var l := ManoeuvreAuto._echantillons(_porte[1], c[1], c[2])
+		if c[3] > 0.0:
+			l.append_array(ManoeuvreAuto._echantillons(c[4], [["S"], c[3], [c[3]]], c[2]))
+		l.append(_arrivee)
+		if not ManoeuvreAuto._passe(_jeu, _v, l, _e, 1.0):
+			return
+		_fin = l
+		_dedans.clear()
+		var loin := Vector2(float(_porte[1][0]) - float(_depart[0]), float(_porte[1][1]) - float(_depart[1])).length() + 9.0      # au-delà : une boucle inutile
 		for recul: float in [0.0, 3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0]:
-			var d := [float(depart[0]) - sin(cap_cour) * recul, float(depart[1]) - cos(cap_cour) * recul, cap_cour]
+			var d := [float(_depart[0]) - sin(_cap_cour) * recul, float(_depart[1]) - cos(_cap_cour) * recul, _cap_cour]
 			for r: float in RAYONS:
-				var ch := dubins(d, porte[1], r)
+				var ch := ManoeuvreAuto.dubins(d, _porte[1], r)
 				if not ch.is_empty() and ch[1] < maxf(34.0, loin):
-					dehors.append([ch[1] + recul * 1.5, ch, r, recul, d])
-		dehors.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-		for c: Array in dehors:
-			var l := _echantillons(c[4], c[1], c[2])
-			var arriere_: Array = []
-			if c[3] > 0.0:
-				arriere_ = _echantillons(c[4], [["S"], c[3], [c[3]]], c[2])
-				arriere_.append(depart)
-				arriere_.reverse()
-			if (arriere_.is_empty() or _passe(p_jeu, v, arriere_, e, 0.0)) and _passe(p_jeu, v, l, e, 0.0):
-				l.append_array(fin)
-				var morceaux := [[_regulier(l), 1]]
-				if not arriere_.is_empty():
-					morceaux.push_front([_regulier(arriere_), -1])
-				return morceaux
-	return []
+					_dehors.append([ch[1] + recul * 1.5, ch, r, recul, d])
+		_dehors.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+
+	func _essayer_dehors(c: Array) -> bool:
+		var l := ManoeuvreAuto._echantillons(c[4], c[1], c[2])
+		var arriere_: Array = []
+		if c[3] > 0.0:
+			arriere_ = ManoeuvreAuto._echantillons(c[4], [["S"], c[3], [c[3]]], c[2])
+			arriere_.append(_depart)
+			arriere_.reverse()
+		if not (arriere_.is_empty() or ManoeuvreAuto._passe(_jeu, _v, arriere_, _e, 0.0)) or not ManoeuvreAuto._passe(_jeu, _v, l, _e, 0.0):
+			return false
+		l.append_array(_fin)
+		resultat = [[ManoeuvreAuto._regulier(l), 1]]
+		if not arriere_.is_empty():
+			resultat.push_front([ManoeuvreAuto._regulier(arriere_), -1])
+		return true
+
+
+## Le nez vers le garage, ou de travers dans la cour : elle ne peut pas partir droit devant elle.
+static func mal_tournee(v: Voiture, g: GarageAtelier) -> bool:
+	return not g.places.is_empty() and absf(wrapf(v.physique.ry - float(g.places[0][1]), -PI, PI)) >= 1.0
 
 
 ## Le client reprend sa voiture, le nez vers le garage (sur un pont, ou ressortie en marche arrière par le joueur) : il recule dans la cour en
-## tournant, jusqu'à être dans le sens de la rue. Morceaux prêts à suivre, [] si elle est déjà bien tournée ou si rien ne passe.
+## tournant, jusqu'à être dans le sens de la rue. Morceaux prêts à suivre, [] si rien ne passe. À attendre (`await`) : la recherche peut demander
+## 200 ms, elle s'étale à raison de PAR_IMAGE par image (le client cherche ses clés).
 static func vers_la_rue(p_jeu: Jeu, v: Voiture, g: GarageAtelier, zone: String) -> Array:
-	var cap := float(g.places[0][1]) if not g.places.is_empty() else 0.0
-	if g.places.is_empty() or absf(wrapf(v.physique.ry - cap, -PI, PI)) < 1.0:
-		return []
+	var cap := float(g.places[0][1])
+	var depuis := Time.get_ticks_usec()
 	var e := v.physique.WB * 0.5
 	var ici := Vector2(v.physique.x, v.physique.z)
 	var a := [ici.x - sin(v.physique.ry) * e, ici.y - cos(v.physique.ry) * e, v.physique.ry]
@@ -204,6 +264,12 @@ static func vers_la_rue(p_jeu: Jeu, v: Voiture, g: GarageAtelier, zone: String) 
 	var attendues := p_jeu.voitures.filter(func(x: Voiture) -> bool: return is_instance_valid(x) and x != v and x.has_meta("destination") and not x.commande_externe.is_empty()).map(func(x: Voiture) -> Vector3: return x.get_meta("destination"))
 	var bloquee := []                               # celle d'où il recule bien, mais derrière une voiture garée : s'il n'y a pas mieux
 	for c: Array in l:
+		pire_image = maxi(pire_image, Time.get_ticks_usec() - depuis)
+		if Time.get_ticks_usec() - depuis > PAR_IMAGE:
+			await p_jeu.get_tree().process_frame
+			if not is_instance_valid(v) or not v.is_inside_tree():
+				return []
+			depuis = Time.get_ticks_usec()
 		var poses_ := _echantillons(c[3], c[1], c[2])
 		poses_.append(a)
 		if not _passe(p_jeu, v, poses_, e, 1.0):
@@ -222,8 +288,15 @@ static func vers_la_rue(p_jeu: Jeu, v: Voiture, g: GarageAtelier, zone: String) 
 			bloquee = [[_regulier(poses_), -1]]
 	if not bloquee.is_empty():
 		return bloquee
-	for i in g.places.size():                       # pont décalé de la porte : le trajet d'une place au pont, à l'envers
-		var tr := trajet(p_jeu, v, zone, g.places[i][0], g.places[i][1], Vector3(ici.x, 0, ici.y), v.physique.ry)
+	for i in g.places.size():                       # pas la place de tourner : il recule jusqu'à une place libre, et de là s'en va. Le trajet d'une place au pont, à l'envers
+		if not _passe(p_jeu, v, [[g.places[i][0].x, g.places[i][0].z, float(g.places[i][1])]], 0.0, 0.0):
+			continue
+		await p_jeu.get_tree().process_frame
+		if not is_instance_valid(v) or not v.is_inside_tree():
+			return []
+		var tr: Array = await trajet_etale(p_jeu, v, zone, g.places[i][0], g.places[i][1], Vector3(ici.x, 0, ici.y), v.physique.ry)
+		if not is_instance_valid(v):
+			return []
 		if not tr.is_empty():
 			tr.reverse()
 			for m: Array in tr:

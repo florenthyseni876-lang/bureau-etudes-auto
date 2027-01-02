@@ -169,7 +169,7 @@ func _test_cout_logique() -> Array:
 	var v := jeu.voiture
 	v.placer(Vector3(-100.0, 0, Ville.VOIE), PI * 0.5)
 	v.commande_externe = {"gaz": 0.6, "volant": 0.0}
-	await _images(30)
+	await _images(360)          # les abords finissent de se construire : deux fois plus cher, mais cinq secondes seulement
 	# temps réel mesuré autour des images (avec --fixed-fps, les moniteurs de temps de Godot ne sont pas fiables)
 	var n := 300
 	var debut := Time.get_ticks_usec()

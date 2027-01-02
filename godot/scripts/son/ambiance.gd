@@ -55,6 +55,8 @@ const DE_LA_VILLE := ["oiseau", "pigeon", "klaxon", "passage", "voix", "chien", 
 const COTES := ["AmbianceExterieur", "AmbianceGauche", "AmbianceDroite"]
 const FORCES_CONTINUES := {"eau": 0.4, "terrasse": 0.4}
 const VARIANTES := 3
+## Bruits qui reviennent le plus en dix minutes : six variantes, les autres trois.
+const NOMBREUX := ["oiseau", "pigeon", "moineau", "pinson", "merle", "mesange", "rougegorge", "pas", "voix", "passage", "voiture_rapide", "cliquet", "cle_a_chocs"]
 const VILLE := Rect2(-310, -310, 620, 620)
 const REGIONS := {"banlieue": "pavillons", "campagne": "campagne", "montagne": "campagne", "port": "industrie"}
 const BRUME_ROUTE := 300.0       ## m : au-delà, une route rapide ne s'entend plus
@@ -99,6 +101,7 @@ static var _complet := false
 static var _complet_lieux := false
 static var _arret := false
 static var _tache := -1
+static var calcul := true        ## faux dans les essais qui n'écoutent rien : douze secondes de calcul par partie lancée
 
 
 func _ready() -> void:
@@ -108,7 +111,7 @@ func _ready() -> void:
 	_lire_le_monde.call_deferred()
 	if _complet:
 		_installer_sons.call_deferred()
-	if not _complet_lieux and _tache < 0:
+	if calcul and not _complet_lieux and _tache < 0:
 		_arret = false
 		_tache = WorkerThreadPool.add_task(_calculer_sons, false, "Sons d'ambiance")
 
@@ -171,38 +174,58 @@ func _bus(nom: String, vers: String) -> int:
 
 # ═══════════ Calcul des sons (fil d'arrière-plan) ═══════════
 
+## Ceux de la ville d'abord, en une fois (1 s) ; puis les autres lieux par petits lots, un par tâche (_process). D'un seul bloc (5 s, trois fois plus sur un petit ordinateur), il
+## occupait le seul fil d'arrière-plan d'une machine à deux cœurs : les modèles de voitures attendaient derrière, clients compris.
+const LOT_MS := 120
+static var _lieux: SyntheLieux
+
 static func _calculer_sons() -> void:
+	var debut := Time.get_ticks_msec()
 	if _synthe == null:
 		_synthe = SyntheAmbiance.new(1977)
 	if not _complet:
-		for nom: String in COUCHES:
-			if not _un_son(_cache, nom, func() -> AudioStreamWAV: return SyntheAmbiance.wav(_synthe.call(nom), true)):
-				return
-		for nom: String in DE_LA_VILLE:
-			for k in VARIANTES:
-				if not _un_son(_cache, "%s_%d" % [nom, k], func() -> AudioStreamWAV: return SyntheAmbiance.wav(_synthe.call(nom))):
-					return
-		for nom: String in ["porte_bus_ouvre", "porte_bus_ferme"]:
-			if not _un_son(_cache, nom, func() -> AudioStreamWAV: return SyntheAmbiance.wav(_synthe.porte_bus(nom == "porte_bus_ferme"))):
+		for x: Array in _sons_de_la_ville():
+			if not _un_son(_cache, x[0], x[1]):
 				return
 		_complet = true
-	var lieux := SyntheLieux.new(2027)
-	for genre: String in SonsTrafic.VOLUMES:
-		if not _un_son(_cache_lieux, "trafic_" + genre, func() -> AudioStreamWAV: return SyntheAmbiance.wav(lieux.moteur_trafic(genre), true)):
+		return
+	if _lieux == null or _cache_lieux.is_empty():
+		_lieux = SyntheLieux.new(2027)
+	for x: Array in _sons_des_lieux():
+		if _cache_lieux.has(x[0]):
+			continue
+		if Time.get_ticks_msec() - debut >= LOT_MS or not _un_son(_cache_lieux, x[0], x[1]):
 			return
+	_lieux = null
+	_complet_lieux = true
+
+
+static func _sons_de_la_ville() -> Array:
+	var l := []
+	for nom: String in COUCHES:
+		l.append([nom, func() -> AudioStreamWAV: return SyntheAmbiance.wav(_synthe.call(nom), true)])
+	for nom: String in DE_LA_VILLE:
+		for k in variantes(nom):
+			l.append(["%s_%d" % [nom, k], func() -> AudioStreamWAV: return SyntheAmbiance.wav(_synthe.call(nom))])
+	for nom: String in ["porte_bus_ouvre", "porte_bus_ferme"]:
+		l.append([nom, func() -> AudioStreamWAV: return SyntheAmbiance.wav(_synthe.porte_bus(nom == "porte_bus_ferme"))])
+	return l
+
+
+static func _sons_des_lieux() -> Array:
+	var l := []
+	for genre: String in SonsTrafic.VOLUMES:
+		l.append(["trafic_" + genre, func() -> AudioStreamWAV: return SyntheAmbiance.wav(_lieux.moteur_trafic(genre), true)])
 	for sol: String in PasJoueur.SOLS:
 		for k in PasJoueur.PAR_SOL:
-			if not _un_son(_cache_lieux, "pas_%s_%d" % [sol, k], func() -> AudioStreamWAV: return SyntheAmbiance.wav(lieux.pas_sur(sol))):
-				return
+			l.append(["pas_%s_%d" % [sol, k], func() -> AudioStreamWAV: return SyntheAmbiance.wav(_lieux.pas_sur(sol))])
 	for nom: String in COUCHES_LIEUX + CONTINUES:
-		if not _un_son(_cache_lieux, nom, func() -> AudioStreamWAV: return SyntheAmbiance.wav(lieux.call(nom), true)):
-			return
+		l.append([nom, func() -> AudioStreamWAV: return SyntheAmbiance.wav(_lieux.call(nom), true)])
 	for nom: String in EVENEMENTS:
 		if nom not in DE_LA_VILLE:
-			for k in VARIANTES:
-				if not _un_son(_cache_lieux, "%s_%d" % [nom, k], func() -> AudioStreamWAV: return SyntheAmbiance.wav(lieux.call(nom))):
-					return
-	_complet_lieux = true
+			for k in variantes(nom):
+				l.append(["%s_%d" % [nom, k], func() -> AudioStreamWAV: return SyntheAmbiance.wav(_lieux.call(nom))])
+	return l
 
 
 ## Calcule un son s'il manque ; faux si la partie se ferme.
@@ -484,6 +507,8 @@ func _process(delta: float) -> void:
 	if _tache >= 0 and WorkerThreadPool.is_task_completed(_tache):
 		WorkerThreadPool.wait_for_task_completion(_tache)
 		_tache = -1
+		if not _complet_lieux:
+			_tache = WorkerThreadPool.add_task(_calculer_sons, false, "Sons d'ambiance")
 	if not pret:
 		if _complet:
 			_installer_sons()
@@ -589,15 +614,20 @@ func _tirer_evenements(e: Dictionary) -> void:
 				jouer(nom, float(d[2]), "AmbianceInterieur" if lieu in INTERIEURS else COTES[_rng.randi() % COTES.size()])
 
 
+static func variantes(nom: String) -> int:
+	return VARIANTES * 2 if nom in NOMBREUX else VARIANTES
+
+
 static func _facteur(d: Array, e: Dictionary) -> float:
 	return float(d[1][0]) + float(d[1][1]) * float(e.moments[d[1][2]])
 
 
 ## Joue un événement sur un lecteur libre, avec une autre variante que la dernière fois. Faux si rien n'est joué.
 func jouer(nom: String, db: float = -14.0, bus_nom: String = "AmbianceExterieur") -> bool:
-	var n: int = (int(_dernieres.get(nom, _rng.randi() % VARIANTES)) + 1 + _rng.randi() % (VARIANTES - 1)) % VARIANTES
+	var v := variantes(nom)
+	var n: int = (int(_dernieres.get(nom, _rng.randi() % v)) + 1 + _rng.randi() % (v - 1)) % v
 	var flux: AudioStreamWAV = _sons.get("%s_%d" % [nom, n])
-	if flux == null or nom in SEULS and _lecteurs.any(func(l: AudioStreamPlayer) -> bool: return l.playing and range(VARIANTES).any(func(k: int) -> bool: return l.stream == _sons.get("%s_%d" % [nom, k]))):
+	if flux == null or nom in SEULS and _lecteurs.any(func(l: AudioStreamPlayer) -> bool: return l.playing and range(v).any(func(k: int) -> bool: return l.stream == _sons.get("%s_%d" % [nom, k]))):
 		return false
 	for l in _lecteurs:
 		if not l.playing:
@@ -625,7 +655,7 @@ func _placer_sources(e: Dictionary) -> void:
 			var choix: String = ["cle_a_chocs", "cliquet", "chute_outil", "compresseur"][_rng.randi() % 4] if src.type == "atelier" else ("marteau" if src.type == "chantier" else ["radio_police", "radio_police", "portiere"][_rng.randi() % 3])
 			if not _sons.has(choix + "_0"):
 				continue
-			s.stream = _sons.get("%s_%d" % [choix, _rng.randi() % VARIANTES])
+			s.stream = _sons.get("%s_%d" % [choix, _rng.randi() % variantes(choix)])
 			s.volume_db = -6.0
 			s.play()
 
@@ -697,7 +727,7 @@ func enregistrer(lieu: String, secondes: float, chemin: String, graine: int = 7)
 			var d: Array = EVENEMENTS[nom]
 			for ou: String in d[0]:
 				if rng.randf() < float(d[0][ou]) / 60.0 * PAS_ANALYSE * float(e.poids.get(ou, 0.0)) * _facteur(d, e) and _sons.has(nom + "_0"):
-					var s := _echantillons(_sons["%s_%d" % [nom, rng.randi() % VARIANTES]])
+					var s := _echantillons(_sons["%s_%d" % [nom, rng.randi() % variantes(nom)]])
 					var g := db_to_linear(float(d[2]) + rng.randf_range(-3.0, 2.0))
 					var debut := int(t * SyntheAmbiance.FREQ)
 					for i in mini(s.size(), n - debut):

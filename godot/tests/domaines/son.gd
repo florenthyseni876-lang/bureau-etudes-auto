@@ -11,6 +11,7 @@ func tests() -> Array:
 		["Coût de l'ambiance par image", _test_cout],
 		["Enregistrements WAV des ambiances", _test_wav],
 		["Partie fermée pendant le calcul des sons", _test_fermeture_pendant_calcul],
+		["Calcul des sons par petits lots : il ne tient jamais longtemps le fil d'arrière-plan, les modèles de voitures passent entre deux", _test_lots_de_sons, MESURE],
 		["Sons générés : le générateur survit à son lecteur", _test_flux_generes],
 		["Moteurs : quatre calculés au plus, les plus proches ; douze voitures ne coûtent pas plus que quatre, une voiture qui approche s'entend", _test_moteurs_proches],
 		["Moteur : un ralenti s'entend (harmoniques), dedans comme dehors ; klaxon sans claquement ; un choc s'entend, puis s'éteint", _test_timbre],
@@ -21,6 +22,8 @@ func tests() -> Array:
 		["Circulation : trois lecteurs au plus, sur les plus proches ; camions et bus plus graves ; effet de passage ; on s'éteint en fondu", _test_circulation],
 		["Pas du joueur : selon le sol, au rythme de la marche, jamais deux fois le même de suite ; rien à l'arrêt ni au volant", _test_pas],
 		["Budget : moteurs de la circulation dans une ville pleine", _test_budget_circulation, MESURE],
+		["Conduite : creux du moteur à chaque passage de rapport ; freinage, herbe et gravier s'entendent, et cessent", _test_conduite_son],
+		["Derniers bruits de conduite : trottoir selon la vitesse et jamais au pas, pneus en fin de freinage fort, levier à bord en boîte manuelle", _test_petits_bruits],
 		["Garde du son : active à chaque image, même en pause, et presque gratuite", _test_garde_audio, MESURE],
 	]
 
@@ -234,7 +237,7 @@ func _test_repetition() -> Array:
 	var bilan: Array[String] = []
 	var manque: Array[String] = []
 	for nom: String in Ambiance.EVENEMENTS:
-		for k in Ambiance.VARIANTES:
+		for k in Ambiance.variantes(nom):
 			if not a._sons.has("%s_%d" % [nom, k]):
 				manque.append(nom)
 	for cas: Array in [["ville", Vector2(-30, 2)], ["campagne", Vector2(-1400, 250)], ["bord de l'A2", Vector2(300, 455)], ["atelier", Vector2(-72, 24)], ["port", Vector2(1900, 420)]]:
@@ -380,6 +383,120 @@ func _test_budget_circulation() -> Array:
 	return [mieux < 0.1, "%.3f ms par image en moyenne, choix des plus proches compris (budget 0,1 ms) ; %d suivis" % [mieux, s._voix.filter(func(q: Dictionary) -> bool: return q.v != null).size()]]
 
 
+func _test_conduite_son() -> Array:
+	var r := {}
+	var v := jeu.voiture
+	jeu.monter(v)
+	v.placer(Vector3(-340, 0, 2.0), -PI * 0.5)
+	(jeu.get_node("TraficRegions") as TraficRegions).set_process(false)
+	(jeu.get_node("TraficRegions") as TraficRegions).vider()
+	var pleins: Array[float] = []
+	var creux: Array[float] = []
+	Input.action_press("avancer")
+	for i in 60 * 7:
+		await _images(1)
+		(creux if v.physique.gmp.en_passage > 0.0 else pleins).append(v.son.charge)
+	Input.action_release("avancer")
+	r.passage = creux.size() > 5 and creux.max() < 0.2 and pleins.max() > 0.95
+	Input.action_press("reculer")
+	await _images(20)
+	r.frein = v.son.frein > 0.5
+	Input.action_release("reculer")
+	await _images(5)
+	r.frein_lache = v.son.frein == 0.0
+	r.sols = PasJoueur.surface(jeu, Vector3(-340, 0, 2)) == "dur" and PasJoueur.surface(jeu, Vector3(-1400, 0, 250)) == "herbe" and PasJoueur.surface(jeu, Vector3(-1480, 0, 412)) == "gravier"
+	# ce que fabrique le synthétiseur à 43 km/h, moteur au ralenti
+	var f := {}
+	for cas: Array in [["route", "dur", 0.0, 12.0], ["herbe", "herbe", 0.0, 12.0], ["gravier", "gravier", 0.0, 12.0], ["libre", "dur", 0.0, 27.0], ["freine", "dur", 1.0, 27.0]]:
+		var m := SonMoteur.new()
+		m.sol = cas[1]
+		m.frein = cas[2]
+		m.vitesse = cas[3]
+		m.generer(22050)
+		f[cas[0]] = _force(m.generer(11025))
+		m.frein = 0.0
+		m.sol = "dur"
+		m.vitesse = 0.0
+		m.generer(33000)
+		r["fin_" + cas[0]] = _force(m.generer(4000)) < -55.0
+		m.free()
+	r.herbe = f.herbe > f.route + 2.0
+	r.gravier = f.gravier > f.herbe + 2.0
+	r.freinage = f.freine > f.libre + 2.0
+	return [r.values().all(func(b: bool) -> bool: return b), "charge pendant un passage : %.2f au plus ; %s ; %s" % [creux.max() if creux else -1.0, f, r]]
+
+
+func _test_petits_bruits() -> Array:
+	var r := {}
+	var f := {}
+	# trottoir : au synthétiseur, puis en vrai
+	for v: float in [1.5, 4.0, 12.0]:
+		var m := SonMoteur.new()
+		m.cogner(0.15, v)
+		f["trottoir %.0f km/h" % (v * 3.6)] = _force(m.generer(4000))
+		m.generer(8000)
+		r["fin %.0f" % v] = m._bosse == 0.0 and _force(m.generer(2000)) < -60.0
+		m.free()
+	r.trottoir = f["trottoir 5 km/h"] < -60.0 and f["trottoir 14 km/h"] < f["trottoir 43 km/h"] - 3.0 and f["trottoir 43 km/h"] > -30.0
+	var v := jeu.voiture
+	jeu.monter(v)
+	for cas: Array in [["lancé", 6.0], ["au pas", 1.2]]:
+		v.placer(Vector3(30, 0, 3.2), 0.0)      # face au trottoir sud
+		await _images(5)
+		v.son._bosse = 0.0
+		v.physique.u = cas[1]
+		var fort := 0.0
+		for i in 240 if cas[0] == "au pas" else 50:
+			v.physique.u = cas[1]
+			await _images(1)
+			fort = maxf(fort, v.son._bosse)
+		r[cas[0]] = fort > 0.05 if cas[0] == "lancé" else fort == 0.0
+	# levier : boîte manuelle et vue intérieure seulement
+	for cas: Array in [[true, true], [true, false], [false, true]]:
+		var m := SonMoteur.new()
+		m.manuelle = cas[0]
+		m.a_bord = cas[1]
+		m.generer(200)
+		m.passage = true
+		f["levier %s" % [cas]] = _force(m.generer(6000))
+		m.free()
+	r.levier = f["levier [true, true]"] > f["levier [true, false]"] + 6.0 and f["levier [true, true]"] > f["levier [false, true]"] + 6.0
+	# et il dépasse du moteur, dans le creux du passage, sans le couvrir
+	var avec: Array[float] = []
+	for bruit: bool in [false, true]:
+		var m := SonMoteur.new()
+		m.manuelle = bruit
+		m.a_bord = true
+		m.actif = true
+		m.rpm = 4000.0
+		m.charge = 1.0
+		m.vitesse = 15.0
+		m.generer(22050)
+		m.charge = 0.15
+		m.passage = true
+		m.generer(3300)
+		avec.append(_force(m.generer(700)))
+		m.free()
+	f["levier sur le moteur"] = avec[1] - avec[0]
+	r.levier_entendu = avec[1] - avec[0] > 1.0 and avec[1] - avec[0] < 8.0
+	# pneus : en fin de freinage fort venu de loin, pas en se garant
+	for cas: Array in [["fort", 24.0, 1.0, true], ["doux", 24.0, 0.4, false], ["parking", 7.0, 1.0, false]]:
+		v.son.set_process(false)
+		v.son.glissement = 0.0
+		v.son.crissement = 0.0
+		v.son._vite_au_frein = 0.0
+		var pire := 0.0
+		for i in 120:
+			v.son.frein = cas[2]
+			v.son.vitesse = maxf(0.0, float(cas[1]) - float(cas[1]) * i / 110.0)
+			v.son._process(1.0 / 60.0)
+			pire = maxf(pire, v.son.crissement)
+		r[cas[0]] = (pire > 0.08 and pire < 0.25) if cas[3] else pire < 0.01
+		v.son.frein = 0.0
+	v.son.set_process(true)
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s" % [r, f]]
+
+
 ## GardeAudio (défaut de Godot : le fil du son lisait des réglages déjà libérés). Coût mesuré au rythme réel, ambiance en marche.
 func _test_garde_audio() -> Array:
 	var garde := get_tree().root.get_node_or_null("GardeAudio")
@@ -476,6 +593,36 @@ func _test_wav() -> Array:
 		l.append("%s rms %.3f" % [lieu, r.rms])
 		ok = ok and r.rms > 0.01 and FileAccess.file_exists(dossier.path_join("son_ambiance_%s.wav" % lieu))
 	return [ok, "7 extraits de 12 s : " + ", ".join(l)]
+
+
+## D'un seul bloc, les voitures des clients attendaient jusqu'à 15 s derrière les sons, sur une machine à deux cœurs.
+func _test_lots_de_sons() -> Array:
+	await _attendre_sons()
+	while not Ambiance._complet_lieux or Ambiance._tache >= 0:
+		await get_tree().process_frame
+	var ville := Ambiance._cache
+	var lieux := Ambiance._cache_lieux
+	Ambiance._cache = {}
+	Ambiance._cache_lieux = {}
+	Ambiance._complet = false
+	Ambiance._complet_lieux = false
+	Ambiance._synthe = null
+	var pire := 0
+	var total := 0
+	var lots := 0
+	Ambiance._calculer_sons()              # la ville, en une fois : prête dès les premières secondes
+	var ville_prete := Ambiance._complet and not Ambiance._complet_lieux
+	while not Ambiance._complet_lieux and lots < 2000:
+		var debut := Time.get_ticks_msec()
+		Ambiance._calculer_sons()
+		var d := Time.get_ticks_msec() - debut
+		pire = maxi(pire, d)
+		total += d
+		lots += 1
+	var tous := Ambiance._cache.size() == ville.size() and Ambiance._cache_lieux.size() == lieux.size()
+	Ambiance._cache = ville
+	Ambiance._cache_lieux = lieux
+	return [tous and ville_prete and lots > 10 and pire < total / 5, "%d sons en %d lots, %d ms en tout, le plus long %d ms" % [ville.size() + lieux.size(), lots, total, pire]]
 
 
 ## Recommencer ou quitter dans les premières secondes : le calcul s'arrête avec la partie et la suivante le reprend.

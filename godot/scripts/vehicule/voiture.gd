@@ -20,6 +20,7 @@ var physique: PhysiqueVoiture
 var carrosserie: Carrosserie
 var plaque := ""                   ## immatriculation (celle de la fiche du client) ; "" : numéro au hasard
 var son: SonMoteur
+var _sous_les_roues: Array[float] = []      ## hauteur du sol sous chaque roue, à l'image d'avant
 var pilote := false                 ## le joueur est au volant
 var commande_externe := {}          ## si non vide : {gaz, volant, frein} imposés (client, tests)
 var phares_allumes := false
@@ -310,6 +311,13 @@ func _suivre_sol(delta: float) -> void:
 		for o: Vector3 in [Vector3(demi, 0, av), Vector3(-demi, 0, av), Vector3(demi, 0, -av), Vector3(-demi, 0, -av)]:
 			var q := global_position + b * o
 			h.append(float(sol.call(q.x, q.z)))
+		if pilote and _sous_les_roues.size() == 4:      # une bordure franchie : la marche la plus haute des quatre roues
+			var marche := 0.0
+			for i in 4:
+				marche = maxf(marche, absf(float(h[i]) - _sous_les_roues[i]))
+			if marche > 0.06 and marche < 0.5:
+				son.cogner(marche, absf(physique.u))
+		_sous_les_roues.assign(h)
 		cible = (h[0] + h[1] + h[2] + h[3]) * 0.25
 		tangage_sol = atan2((h[0] + h[1]) - (h[2] + h[3]), 2.0 * physique.WB)
 		roulis_sol = atan2((h[0] + h[2]) - (h[1] + h[3]), 2.0 * carrosserie.voie)
@@ -341,7 +349,9 @@ func _animer(entree: Dictionary, delta: float) -> void:
 	son.du_joueur = pilote
 	son.actif = pilote or not commande_externe.is_empty()
 	son.rpm = p.gmp.rpm if son.actif else 0.0
-	son.charge = clampf(float(entree.get("gaz", 0.0)), 0.0, 1.0)
+	# pied levé le temps d'un passage de rapport (js/40w) : c'est ce creux qu'on entend entre deux rapports
+	son.charge = clampf(float(entree.get("gaz", 0.0)), 0.0, 1.0) * (0.15 if p.gmp.en_passage > 0.0 else 1.0)
+	son.frein = clampf(-float(entree.get("gaz", 0.0)), 0.0, 1.0) if p.u > 0.4 else 0.0
 	son.vitesse = absf(p.u)
 	son.limiteur = not p.gmp.ev and p.gmp.rpm > p.gmp.rouge * 0.985 and float(entree.get("gaz", 0.0)) > 0.5
 	son.passage = p.gmp.en_passage > 0.0

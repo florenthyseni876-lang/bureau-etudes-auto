@@ -13,6 +13,7 @@ const DOSSIER := "res://tests/domaines/"
 ## Règles proposées au joueur et pas encore dans le jeu : leurs essais sont écrits d'avance, et échouent tant que la règle n'y est pas.
 ## Jamais dans la suite ; `… lancer.tscn -- --en-attente` les lance seuls. Une règle acceptée : son essai passe dans tests/domaines/.
 const ATTENTE := "res://tests/en_attente/"
+const ECOUTENT := ["son", "zz_ecoute"]        ## domaines qui ont besoin des sons d'ambiance ; les mesures aussi, pour en compter le coût
 
 var resultats: Array[String] = []
 var echecs := 0
@@ -22,6 +23,9 @@ func _ready() -> void:
 	Partie.temps_fige = true
 	PrechauffageVoitures.attendre = false
 	Sauvegarde.fichier = "user://tests_sauvegarde.json"   # jamais la vraie sauvegarde du joueur
+	var demandes := Array(OS.get_cmdline_user_args())
+	var domaines := demandes.filter(func(a: String) -> bool: return a != "" and not a.begins_with("--")).map(func(a: String) -> String: return a.get_slice(":", 0))
+	Ambiance.calcul = domaines.is_empty() or "--mesures" in demandes or domaines.any(func(d: String) -> bool: return d in ECOUTENT)
 	_lancer.call_deferred()
 
 

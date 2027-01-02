@@ -1446,6 +1446,15 @@ func _test_plan_moyen() -> Array:
 		portees.append(haie.visibility_range_end)
 	if portees[1] >= portees[0] or portees[2] >= portees[1] or portees[3] != portees[0] or portees[4] != portees[2] or portees[5] != portees[1] or portees[6] != portees[0]:
 		fautes.append("portées %s" % [portees])
+	# Regions raccourcit aussi les haies en Basse, morceau par morceau : deux allers et retours les laissent comme au départ
+	var u: Dictionary = Regions.instance.unites.filter(func(x: Dictionary) -> bool: return x.etat == "pret" and (x.racine as Node).find_child("Bocage", true, false) != null)[0]
+	var haies := (u.racine as Node).find_child("Bocage", true, false) as MeshInstance3D
+	var portee := haies.visibility_range_end
+	for q: int in [0, 1, 0, 2]:
+		Bocage.regler_qualite(get_tree(), q)
+		Regions.instance._alleger(u, q == 0)
+		if q > 0 and not is_equal_approx(haies.visibility_range_end, portee * Bocage.PORTEES[q]):
+			fautes.append("haies à %.0f m en qualité %d, au lieu de %.0f" % [haies.visibility_range_end, q, portee * Bocage.PORTEES[q]])
 	return [bons >= total * 0.9 and fautes.is_empty(), "%d points sur %d au moins aux trois quarts, %.0f %% en moyenne ; %d haies, %d mal placées%s" % [
 		bons, total, somme / total * 100.0, l.size() / 2, fautes.size(), "" if fautes.is_empty() else " : " + ", ".join(fautes.slice(0, 6))]]
 
@@ -1716,7 +1725,7 @@ func _test_trafic_vrais() -> Array:
 			var l: Array = TraficRegions.NOMBRES[n]
 			r["q%d_%d" % [n, int(nuit)]] = simples + vraies == vues and vues > 8 and (vraies > 0) == (n > 0) \
 				and range(3).all(func(f: int) -> bool: return t.vrais.vraies[f] <= int(l[f][0])) \
-				and t.vrais._halos.multimesh.visible_instance_count == (vraies * 4 if nuit > 0.0 else 0) and (t.ombres.montrees > 0) == (n > 0)
+				and t.vrais._halos.multimesh.visible_instance_count == (vraies * 4 + t.vrais.ronds if nuit > 0.0 else 0) and (t.ombres.montrees > 0) == (n > 0)
 	CorpsVille._prets.clear()
 	t.qualite = 2
 	t._dessiner()
