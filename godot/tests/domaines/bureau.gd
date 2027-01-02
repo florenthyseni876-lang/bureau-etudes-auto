@@ -1801,7 +1801,7 @@ func _test_homologation() -> Array:
 		for t: Array in OutilsBE.table("TECHS"):
 			if float(t[3]) <= y and not v.a_tech(t[0]):
 				v.G.techs.append(t[0])
-		v.concevoir()
+		v.proposer()
 		for et: Array in OutilsBE.table("STEPS"):
 			for b: Dictionary in ConceptionBE.problemes(v, et[0]).bloque:
 				mal.append("%d, étape %s bloquée : %s" % [y, et[1], b.d])
