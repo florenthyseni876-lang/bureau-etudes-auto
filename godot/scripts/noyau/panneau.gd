@@ -472,7 +472,8 @@ func _a_l_ouverture() -> void:
 	_lier_pied()
 	_batir_suite(BUDGET_OUVERTURE)
 	_focus_premier.call_deferred()
-	get_tree().process_frame.connect(_choix_a_l_ecran, CONNECT_ONE_SHOT)
+	if not get_tree().process_frame.is_connected(_choix_a_l_ecran):      # rouverte dans la même image (plusieurs fenêtres fermées d'un coup)
+		get_tree().process_frame.connect(_choix_a_l_ecran, CONNECT_ONE_SHOT)
 
 
 ## La première sélection a eu lieu avant la mise en page : la liste a pu défiler n'importe où. On la remet sur le bouton choisi.

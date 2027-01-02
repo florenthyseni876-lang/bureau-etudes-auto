@@ -1945,6 +1945,14 @@ func _test_fin_de_journee() -> Array:
 			if PrechauffageVoitures.pret(jeu):
 				break
 			await get_tree().process_frame
+		# au départ, les deux ponts sont pris par des voitures finies qui s'en vont : des ponts vides cacheraient une sortie suspendue
+		var sortantes := []
+		for i in 2:
+			var o := jeu.atelier.client_equipe("garage1", {"travaux": ["batterie"], "nom": "Batterie", "mdl": "p208"}, {"niveaux": func(_c: String) -> int: return 6, "niv_max": 5})
+			jeu.atelier.rendre_equipe(o, "")
+			sortantes.append(o.id)
+		var restent := func() -> bool: return jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.id in sortantes)
+		r["ponts_pris_%s" % vite] = sortantes.size() == 2 and jeu.atelier.ponts_libres("garage1").is_empty() and restent.call()
 		var rendues := [0]
 		var compter := func(nom: String, _d: Dictionary) -> void:
 			if nom == "atelier:voiture_equipe":
@@ -1974,6 +1982,7 @@ func _test_fin_de_journee() -> Array:
 			r.trop_tot = FinDeJournee.jusqu_a(car) == 555.0 and "à 10 h" in FinDeJournee.annonce(car)
 			g.rdv[-1].due = Partie.jour * 1440.0 + 900.0
 			await FinDeJournee.finir(car)
+			r.parties = not restent.call()
 			r.rendez_vous = Partie.minute == 855.0 and "Rendez-vous à 15 h" in MotsBE.lu(_p()) and g.rdv.size() == 1
 			Interface.fermer_tout()
 			g.rdv.clear()
@@ -2004,6 +2013,7 @@ func _test_fin_de_journee() -> Array:
 			while Partie.minute < FinDeJournee.SOIR:
 				Partie.minute += 0.1           # six fois l'allure du jeu : les voitures ont le temps de sortir
 				await get_tree().physics_frame
+		r["sorties_%s" % vite] = not restent.call()
 		Partie.evenement.disconnect(compter)
 		resultats.append([rendues[0], float(s.compte) - compte])
 	# mêmes règles, hasard à peine décalé : du même ordre
@@ -2046,12 +2056,13 @@ func _test_fin_de_journee_coupee() -> Array:
 		Partie.a_deux = false
 		var p := Interface.panneau_actif()
 		var titre: String = p.titre if p else ""
+		var pourquoi: String = MotsBE.lu(p) if p else ""
 		Interface.fermer_tout()                       # le bilan, comme toute fenêtre, arrête l'heure tant qu'on le lit
 		for i in 5:
 			await get_tree().process_frame
 		var libre: bool = Interface.detournees == null and not Sauvegarde.differee() and Partie._arrets.is_empty() and (jeu == null or not jeu.atelier.passe_vite)
 		if cas in ["police", "ami"]:                  # le passage s'arrête là, avec son bilan
-			libre = libre and Partie.minute < heure + 10.0 and titre == "Il est %s" % Immobilier.heure(int(Partie.minute))
+			libre = libre and ("La police vous cherche" if cas == "police" else "Un ami vous rejoint") in pourquoi and Partie.minute < heure + 10.0 and titre == "Il est %s" % Immobilier.heure(int(Partie.minute))
 		elif cas == "rechargee":
 			libre = libre and Partie.minute < 510.0 and not titre.begins_with("Il est")
 		r[cas] = en_route and libre

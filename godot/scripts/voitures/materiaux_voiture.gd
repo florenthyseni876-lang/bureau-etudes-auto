@@ -188,12 +188,9 @@ static func dessous_capot() -> StandardMaterial3D:
 		return m)
 
 
-static func pneu() -> StandardMaterial3D:
-	return _mat("pneu", func() -> StandardMaterial3D:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.045, 0.045, 0.05)
-		m.roughness = 0.88
-		return m)
+## Gomme : sculptures, nervures et dimension du flanc dessinées par le shader ; un pneu lointain, sans couleur de sommet, reste uni.
+static func pneu() -> ShaderMaterial:
+	return _mat("pneu", func() -> ShaderMaterial: return _shader("pneu", {}))
 
 
 ## Jante : « steel » (enjoliveur peint), « graph » (graphite), sinon aluminium verni.

@@ -379,6 +379,8 @@ func _poser_garees() -> void:
 		mi.material_override = materiau_garees
 		mi.layers = Carrosserie.COUCHE_VOITURES
 		mi.visibility_range_end = 260.0
+		mi.visibility_range_end_margin = 20.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		racine.add_child(mi)
 		if not await Regions.instance.tranche():
 			return

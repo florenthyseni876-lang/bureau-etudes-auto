@@ -393,6 +393,7 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `modules/conduite.gd` | traces de pneus (`TracesPneus`, js/40s) et lignes de vitesse / vignettage (`LignesVitesse`, js/40v) |
 | `CameraJeu.VUES`, `vue_suivante()` | poursuite vivante (champ 64→84°, recul, glisse, tremblement, secousse de choc), capot, intérieur (C) |
 | `Habitacle` (`vehicule/habitacle.gd`) | habitacle détaillé, compteurs gradués selon la fiche, `regler_eclairage` (allumé par la caméra en vue intérieure) |
+| `GarnituresHabitacle` (`vehicule/garnitures_habitacle.gd`) | sièges, portes, volant, console, bloc central et autoradio en trois niveaux (`niveau(fiche)` : ancienne, courante, haut de gamme) ; une pièce nouvelle prend un matériau de l'habitacle, sinon elle coûte un appel de rendu. Écran : `ecran_habitacle.gdshader`, mis à jour par `Habitacle._afficher` |
 | `carrosserie.oeil_conducteur`, `carrosserie.rayon_roue` | interface avec le lot Voitures : vue intérieure et rotation des roues ; `construire_modele(id, couleur)` est appelé par `changer_modele` s'il existe |
 | `son.carburant` / `son.panne` | son synthétisé : essence, diesel (claquement, filtre fermé), électrique (onduleur) ; ratés, vapeur, pneu qui bat |
 
@@ -429,6 +430,9 @@ celle de l'essieu avant. Les autres les voient par `obstacles()` ; au carrefour 
 ne s'arrête que là où il ne bouche rien (`_sans_boucher`, `_bout_de_file`, `_sortie_libre`, `_passage_pris`) ; `contourner` passe la voiture laissée
 dans la voie ; bloqué 45 s hors de vue, il est remplacé. `impose` fixe leur nombre dans un essai. Toute règle nouvelle se vérifie par les dix
 minutes simulées de `tests/domaines/bus.gd`.
+
+Pneus : sculptures, nervures et dimension du flanc viennent de `pneu.gdshader` ; `RouesVoiture.pneu` lui passe largeur, flanc et jante dans la couleur
+des sommets. Un pneu sans cette couleur (roue lointaine) reste uni.
 
 ### Voitures de police
 `UnitePolice` a un modèle visible (`MODELES`, `POSTES` selon l'état) et une conduite (`MECANIQUES`, même rang). Près du joueur :

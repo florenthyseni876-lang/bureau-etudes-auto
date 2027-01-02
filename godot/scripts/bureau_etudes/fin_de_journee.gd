@@ -79,18 +79,25 @@ static func finir(car: Carriere) -> void:
 	a.passe_vite = true
 	var arbre := car.get_tree()
 	var suite := [true]
+	var arret := ""
 	var rechargee := func() -> void: suite[0] = false
 	Sauvegarde.apres_chargement.connect(rechargee)
 	while Partie.minute < fin:
-		if PrechauffageVoitures.pret(car.jeu):      # partie à peine chargée : l'équipe ne reçoit personne avant que les voitures soient calculées
+		var pret := PrechauffageVoitures.pret(car.jeu)
+		if pret:      # partie à peine chargée : l'équipe ne reçoit personne avant que les voitures soient calculées
 			Partie.minute = minf(Partie.minute + PAS, fin)
-		l.text = "Il est %s." % Immobilier.heure(int(Partie.minute))
+		l.text = "Il est %s.%s" % [Immobilier.heure(int(Partie.minute)), "" if pret else " Le jeu vient de démarrer : les voitures de vos clients se préparent, encore un instant."]
 		await arbre.process_frame
 		# la partie a pu se fermer ou se recharger entre-temps : plus rien d'elle n'est sûr
 		if not suite[0] or not is_instance_valid(car) or not car.is_inside_tree() or not is_instance_valid(p) or not p.is_inside_tree():
 			suite[0] = false
 			break
-		if Partie.a_deux or _police(car):           # un ami ou la police arrive : on reprend la main, à cette heure-là
+		# on reprend la main, à cette heure-là
+		if Partie.a_deux:
+			arret = "Un ami vous rejoint : le temps reprend son cours."
+			break
+		if _police(car):
+			arret = "La police vous cherche : le temps reprend son cours."
 			break
 	Sauvegarde.apres_chargement.disconnect(rechargee)
 	Partie.evenement.disconnect(compter)
@@ -104,14 +111,14 @@ static func finir(car: Carriere) -> void:
 		p.fermer()
 	if not suite[0]:
 		return
-	_bilan(car, vus, comptes, Partie.argent - poche, messages)
+	_bilan(car, vus, comptes, Partie.argent - poche, messages, arret)
 	Sauvegarde.enregistrer_en_fond()
 
 
-static func _bilan(car: Carriere, vus: Dictionary, comptes: Dictionary, gagne: float, messages: Array) -> void:
+static func _bilan(car: Carriere, vus: Dictionary, comptes: Dictionary, gagne: float, messages: Array, arret: String) -> void:
 	var soir := Partie.minute >= SOIR
 	var rdv := [] if soir else rendez_vous(car)
-	var p := Panneau.creer("Il est %s" % Immobilier.heure(int(Partie.minute)), "Votre journée au centre technique est finie." if soir else ("" if rdv.is_empty() else "Rendez-vous à %s : %s." % [Immobilier.heure(int(rdv[0])), rdv[1]]), 760.0, 380.0)
+	var p := Panneau.creer("Il est %s" % Immobilier.heure(int(Partie.minute)), "Votre journée au centre technique est finie." if soir else (arret if arret != "" or rdv.is_empty() else "Rendez-vous à %s : %s." % [Immobilier.heure(int(rdv[0])), rdv[1]]), 760.0, 380.0)
 	var o := p.corps()
 	for z: String in comptes:
 		var v: Dictionary = vus.get(z, {})
