@@ -15,6 +15,7 @@ const TERRE := Color(0.105, 0.066, 0.04, 0.0)
 const SABLE := Color(0.43, 0.35, 0.235, 0.0)
 const ENROBE := Color(0.12, 0.12, 0.125, 1.0)
 const BLANC := Color(0.62, 0.62, 0.59, 0.0)
+const BORDURE := Color(0.42, 0.4, 0.36, 0.0)
 const APPROCHE := 45.0           ## m
 const PORTEE_GAREES := 130.0     ## m
 const LARGEUR_PLACE := 2.5
@@ -31,26 +32,30 @@ const ILOTS: Array[Dictionary] = [
 		"enrobe": [[83.5, 10.0, 6.0, 34.5]],
 		"parkings": [[[62.0, 44.5, 50.0, 16.5], [1, 2, 4, 12, 15, 18], [0, 3, 4, 7, 9, 13, 17], Vector2(83.5, 89.5)]],
 		"allees": [[Vector2(79.0, 61.0), Vector2(79.0, 105.5)], [Vector2(79.0, 84.0), Vector2(45.5, 84.0)], [Vector2(79.0, 73.0), Vector2(94.5, 73.0)]],
-		"sentiers": [[Vector2(42.5, 20.5), Vector2(44.0, 30.0), Vector2(49.0, 38.0), Vector2(56.0, 41.0), Vector2(60.5, 47.0), Vector2(64.0, 53.0)], [Vector2(85.0, 31.0), Vector2(74.0, 36.0), Vector2(64.0, 38.0), Vector2(56.0, 41.0)],
-			[Vector2(79.5, 98.0), Vector2(84.0, 102.5), Vector2(93.0, 104.0), Vector2(101.0, 100.0), Vector2(109.0, 91.0), Vector2(113.0, 80.0), Vector2(119.0, 74.0), Vector2(129.0, 70.0)]],
+		"sentiers": [[Vector2(43.3, 23.5), Vector2(44.0, 30.0), Vector2(49.0, 38.0), Vector2(56.0, 41.0), Vector2(60.5, 47.0), Vector2(64.0, 53.0)], [Vector2(85.0, 31.0), Vector2(74.0, 36.0), Vector2(64.0, 38.0), Vector2(56.0, 41.0)],
+			[Vector2(79.5, 101.4), Vector2(84.0, 103.0), Vector2(93.0, 104.0), Vector2(101.0, 100.0), Vector2(109.0, 91.0), Vector2(113.0, 80.0), Vector2(119.0, 74.0), Vector2(126.0, 71.2)]],
 		"jardinets": [[47.0, 65.0, 7.5, 9.0], [55.5, 65.0, 7.5, 9.0], [64.0, 65.0, 7.5, 9.0], [47.0, 88.0, 7.5, 9.0], [55.5, 88.0, 7.5, 9.0]],
 		"basket": [[94.5, 66.0, 15.0, 14.0]],
 		"boules": [[86.0, 88.0, 4.0, 13.0], [91.5, 88.0, 4.0, 13.0]],
 		"etendoirs": [[116.0, 66.0], [116.0, 70.5], [120.5, 66.0], [120.5, 70.5]],
 		"bennes": [[114.0, 47.0]],
+		"pieces": [["pergola", [77.0, 91.5, 4.0, 8.0]], ["table", [65.6, 77.4, 2.0, 2.0]], ["table", [70.6, 77.6, 2.0, 2.0]], ["pingpong", [64.8, 101.4, 2.8, 1.6]], ["annonces", [80.7, 82.0, 1.5, 0.4]]],
 		"bancs": [[84.0, 91.0, 1.5708], [84.0, 98.0, 1.5708], [92.5, 77.0, 1.5708], [81.6, 66.0, -1.5708], [68.0, 91.0, 3.1416]],
 		"arbres": [[52.5, 34.5], [57.0, 36.5], [54.0, 45.5], [66.0, 34.0], [69.5, 41.0], [116.5, 57.0], [101.5, 90.0], [105.0, 85.5], [107.0, 97.0], [116.5, 88.0], [120.5, 84.5], [71.0, 97.0], [73.5, 100.5], [83.0, 81.0]],
+		"mail": [[75.6, 67, Arbres.Essence.TILLEUL, 0.62], [82.5, 70, Arbres.Essence.TILLEUL, 0.66], [75.6, 88, Arbres.Essence.TILLEUL, 0.6], [49.5, 80.4, Arbres.Essence.BOULEAU, 0.66], [56.5, 80.6, Arbres.Essence.BOULEAU, 0.6], [62.6, 80.4, Arbres.Essence.BOULEAU, 0.64]],
 		"haies": [[Vector2(61.0, 43.6), Vector2(82.5, 43.6)], [Vector2(90.5, 43.6), Vector2(112.0, 43.6)], [Vector2(61.0, 62.0), Vector2(77.0, 62.0)], [Vector2(81.5, 62.0), Vector2(112.0, 62.0)]],
 	},
 	{
 		"nom": "Ecole",          # derrière le Garage du Coin : cour du centre de formation et terrain de sport
 		"allees": [[Vector2(-93.0, 10.6), Vector2(-93.0, 85.0)], [Vector2(-93.0, 85.0), Vector2(-30.0, 85.0)], [Vector2(-30.0, 85.0), Vector2(-30.0, 54.0)], [Vector2(-30.0, 54.0), Vector2(-10.6, 54.0)], [Vector2(-70.0, 85.0), Vector2(-70.0, 91.0)]],
-		"sentiers": [[Vector2(-93.0, 38.0), Vector2(-88.0, 42.0), Vector2(-76.0, 43.5), Vector2(-62.0, 47.0), Vector2(-54.0, 56.0), Vector2(-46.0, 70.0), Vector2(-36.0, 79.0), Vector2(-30.0, 82.0)], [Vector2(-93.0, 85.0), Vector2(-101.0, 93.0), Vector2(-107.0, 104.0), Vector2(-112.0, 127.0)]],
-		"pieces": [["stade", [-88.0, 50.0, 34.0, 28.0]], ["cour", [-87.0, 91.0, 34.0, 20.5]], ["preau", [-84.0, 104.0, 14.0, 5.0]], ["velos", [-61.0, 93.0, 7.0, 2.0]], ["gradins", [-80.0, 79.5, 16.0, 2.4]]],
+		"sentiers": [[Vector2(-93.0, 38.0), Vector2(-88.0, 42.0), Vector2(-76.0, 43.5), Vector2(-62.0, 47.0), Vector2(-54.0, 56.0), Vector2(-46.0, 70.0), Vector2(-36.0, 79.0), Vector2(-30.0, 82.0)], [Vector2(-93.0, 85.0), Vector2(-101.0, 93.0), Vector2(-107.0, 104.0), Vector2(-111.2, 123.5)]],
+		"pieces": [["stade", [-88.0, 50.0, 34.0, 28.0]], ["cour", [-87.0, 91.0, 34.0, 20.5]], ["preau", [-84.0, 104.0, 14.0, 5.0]], ["velos", [-61.0, 93.0, 7.0, 2.0]], ["gradins", [-80.0, 79.5, 16.0, 2.4]],
+			["pergola", [-50.0, 83.0, 8.0, 4.0]], ["agres", [-41.5, 67.0, 8.0, 5.0]], ["pingpong", [-101.2, 61.5, 2.8, 1.6]], ["pingpong", [-101.2, 66.5, 2.8, 1.6]], ["table", [-41.0, 52.6, 2.0, 2.0]], ["table", [-45.6, 53.0, 2.0, 2.0]], ["annonces", [-91.4, 82.4, 1.5, 0.4]]],
 		"basket": [[-119.0, 52.0, 15.0, 14.0]],
 		"gens": [["recreation", -80.0, 97.0, 0.4], ["recreation", -79.0, 97.7, -2.6], ["recreation", -72.5, 94.5, 1.2], ["recreation", -66.0, 97.5, 3.0], ["recreation", -64.8, 98.0, -1.3], ["recreation", -60.0, 103.5, -0.6], ["recreation", -76.0, 103.0, 2.2], ["recreation", -68.5, 103.2, -2.0]],
 		"bancs": [[-95.2, 48.0, 1.5708], [-95.2, 72.0, 1.5708], [-32.2, 66.0, 1.5708], [-48.0, 87.0, 3.1416], [-104.0, 87.0, 3.1416]],
 		"arbres": [[-100.0, 42.0], [-103.5, 45.5], [-99.0, 57.0], [-112.0, 76.0], [-116.0, 80.0], [-109.0, 81.0], [-43.0, 60.0], [-40.0, 64.5], [-26.0, 74.0], [-43.0, 95.0], [-39.5, 100.0], [-104.0, 111.0], [-99.0, 115.0]],
+		"mail": [[-96.6, 40, Arbres.Essence.TILLEUL, 0.66], [-96.8, 55, Arbres.Essence.TILLEUL, 0.62], [-96.6, 64, Arbres.Essence.TILLEUL, 0.68], [-96.7, 78, Arbres.Essence.TILLEUL, 0.62], [-58.5, 82.4, Arbres.Essence.BOULEAU, 0.62], [-38.0, 88.0, Arbres.Essence.BOULEAU, 0.66], [-33.4, 73, Arbres.Essence.TILLEUL, 0.6], [-33.4, 79.6, Arbres.Essence.TILLEUL, 0.64], [-26.8, 64.5, Arbres.Essence.TILLEUL, 0.6]],
 		"haies": [[Vector2(-88.0, 89.0), Vector2(-71.5, 89.0)], [Vector2(-68.5, 89.0), Vector2(-52.0, 89.0)]],
 	},
 	{
@@ -61,7 +66,7 @@ const ILOTS: Array[Dictionary] = [
 		"gens": [["artisan", -103.4, -84.0, 3.1], ["artisan", -93.2, -78.0, -1.3], ["artisan", -72.0, -76.6, 2.9], ["artisan", -71.1, -75.9, -2.5], ["artisan", -88.6, -79.6, 1.3], ["artisan", -112.6, -84.6, 0.2], ["artisan", -66.4, -84.6, -2.9], ["artisan", -74.0, -60.4, 0.4]],
 		"garees": [[-111.0, -80.5, 0.02], [-107.8, -80.4, 3.13], [-94.5, -79.8, 0.0], [-72.0, -80.2, 3.16], [-68.6, -80.4, 0.03], [-83.0, -62.5, 1.58]],
 		"bennes": [[-100.5, -83.0]],
-		"sentiers": [[Vector2(-58.0, -58.0), Vector2(-52.0, -54.0), Vector2(-48.0, -44.0), Vector2(-49.0, -34.0), Vector2(-45.0, -24.0)]],
+		"sentiers": [[Vector2(-58.0, -58.0), Vector2(-52.0, -54.0), Vector2(-48.0, -44.0), Vector2(-49.0, -34.0), Vector2(-47.2, -29.5)]],
 		"arbres": [[-123.5, -50.0], [-119.0, -46.0], [-114.0, -50.5], [-52.0, -47.0], [-55.0, -40.0], [-31.0, -50.0], [-35.0, -55.0], [-28.0, -44.0], [-100.0, -107.0], [-93.0, -112.0], [-86.0, -108.0], [-118.0, -109.0]],
 		"haies": [[Vector2(-121.5, -84.0), Vector2(-121.5, -56.5)], [Vector2(-96.5, -54.5), Vector2(-60.0, -54.5)]],
 	},
@@ -71,10 +76,12 @@ const ILOTS: Array[Dictionary] = [
 			[Vector2(82.0, -84.0), Vector2(79.7, -78.3), Vector2(74.0, -76.0), Vector2(68.3, -78.3), Vector2(66.0, -84.0), Vector2(68.3, -89.7), Vector2(74.0, -92.0), Vector2(79.7, -89.7), Vector2(82.0, -84.0)]],
 		"sentiers": [[Vector2(48.0, -83.0), Vector2(44.0, -74.0), Vector2(35.0, -66.0), Vector2(27.0, -58.0), Vector2(21.0, -51.0)], [Vector2(100.0, -85.0), Vector2(104.0, -95.0), Vector2(112.0, -103.0), Vector2(120.0, -114.0), Vector2(125.0, -126.0)]],
 		"pieces": [["bassin", [70.0, -88.0, 8.0, 8.0]], ["kiosque", [46.0, -110.0, 8.0, 8.0]], ["jeux", [96.0, -74.0, 20.0, 14.0]],
-			["parterre", [60.0, -79.5, 5.0, 3.0]], ["parterre", [60.0, -91.5, 5.0, 3.0]], ["parterre", [83.5, -91.5, 5.0, 3.0]], ["parterre", [78.0, -100.0, 3.0, 6.0]], ["parterre", [67.0, -100.0, 3.0, 6.0]]],
+			["parterre", [60.0, -79.5, 5.0, 3.0]], ["parterre", [60.0, -91.5, 5.0, 3.0]], ["parterre", [83.5, -91.5, 5.0, 3.0]], ["parterre", [78.0, -100.0, 3.0, 6.0]], ["parterre", [67.0, -100.0, 3.0, 6.0]],
+			["pergola", [72.0, -114.5, 4.0, 8.0]], ["table", [57.0, -99.0, 2.0, 2.0]], ["table", [53.0, -103.0, 2.0, 2.0]], ["pingpong", [97.5, -56.0, 2.8, 1.6]], ["annonces", [85.4, -80.6, 1.5, 0.4]]],
 		"gens": [["promenade", 91.2, -60.0, 2.9], ["promenade", 92.0, -60.8, -0.9], ["promenade", 74.6, -98.0, 0.3], ["promenade", 79.5, -73.8, -2.2], ["promenade", 97.5, -60.4, 0.2], ["promenade", 47.5, -84.6, 1.4], ["promenade", 48.3, -84.0, -2.3], ["promenade", 112.5, -61.2, 3.0], ["promenade", 84.6, -98.5, -1.0]],
 		"bancs": [[63.0, -86.2, 0.0], [85.5, -81.8, 3.1416], [71.8, -70.0, 1.5708], [76.2, -110.0, -1.5708], [94.0, -67.0, 1.5708], [40.0, -86.2, 0.0]],
 		"arbres": [[34.0, -100.0], [30.0, -95.0], [37.0, -95.5], [58.0, -118.0], [62.5, -114.0], [88.0, -112.0], [92.0, -106.0], [96.5, -112.5], [112.0, -92.0], [118.0, -95.0], [52.0, -64.0], [57.0, -59.0], [50.0, -57.0]],
+		"mail": [[93.2, -50, Arbres.Essence.TILLEUL, 0.64], [86.8, -63, Arbres.Essence.TILLEUL, 0.62], [86.8, -71, Arbres.Essence.TILLEUL, 0.66], [29, -87.4, Arbres.Essence.BOULEAU, 0.62], [35, -87.6, Arbres.Essence.BOULEAU, 0.66], [52.5, -87.4, Arbres.Essence.BOULEAU, 0.62], [96.5, -87.6, Arbres.Essence.TILLEUL, 0.62], [108, -80.4, Arbres.Essence.TILLEUL, 0.64], [115, -87.5, Arbres.Essence.TILLEUL, 0.6], [70.6, -105, Arbres.Essence.TILLEUL, 0.6], [77.6, -120, Arbres.Essence.TILLEUL, 0.64]],
 		"haies": [[Vector2(95.0, -75.5), Vector2(117.0, -75.5)], [Vector2(76.0, -58.0), Vector2(87.5, -58.0)], [Vector2(24.0, -81.5), Vector2(46.0, -81.5)], [Vector2(52.0, -81.5), Vector2(58.0, -81.5)]],
 	},
 	{
@@ -132,6 +139,14 @@ static func arbres() -> Array[Vector2]:
 	for o in ILOTS:
 		for a: Array in o.get("arbres", []):
 			l.append(Vector2(a[0], a[1]))
+	return l
+
+
+## Arbres d'alignement des allées : en plus, plantés après tous les autres (Mobilier), dont les places ne changent pas.
+static func mail() -> Array[Array]:
+	var l: Array[Array] = []
+	for o in ILOTS:
+		l.append_array(o.get("mail", []))
 	return l
 
 
@@ -216,6 +231,8 @@ func _ilot(o: Dictionary) -> void:
 		var ch := Chemin.new(PackedVector2Array(a))
 		# dalles de trottoir : le dessin attend un écart à l'axe de 3,8 à 5,5 m
 		sols.ruban(ch, [[-0.85, 0.85, 0.022, RouteMaillage.TROTTOIR, -4.67]], 0.0, ch.longueur, 40.0)
+		sols.ruban(ch, [[-0.95, -0.85, 0.016, BORDURE], [0.85, 0.95, 0.016, BORDURE]], 0.0, ch.longueur, 40.0)
+	_plates_bandes(o)
 	for a: Array in o.get("sentiers", []):
 		var ch := Chemin.new(PackedVector2Array(a))
 		sols.ruban(ch, [[-1.0, 0.0, 0.012, SENTIER], [0.0, 1.0, 0.012, SENTIER]], 0.0, ch.longueur, 3.0)
@@ -438,6 +455,47 @@ func _bennes(sols: RouteMaillage, fixe: Node3D, p: Vector2) -> void:
 		_boite(fixe, x, 1.07, p.y + 0.45, 1.3, 0.09, 0.92, c, 0.6)
 
 
+## De part et d'autre des allées et au bord des sentiers : touffes et fleurs en massifs de quelques mètres, d'un côté puis de l'autre, et
+## l'herbe haute derrière. Semées avec les potagers : rien de plus à dessiner.
+func _plates_bandes(o: Dictionary) -> void:
+	var libres := emprises_de(o)
+	var lignes: Array = []
+	for a: Array in o.get("allees", []) + o.get("sentiers", []):
+		for i in a.size() - 1:
+			lignes.append([a[i], a[i + 1]])
+	var nb_allees := 0
+	for a: Array in o.get("allees", []):
+		nb_allees += a.size() - 1
+	for k in lignes.size():
+		var a: Vector2 = lignes[k][0]
+		var b: Vector2 = lignes[k][1]
+		var l := a.distance_to(b)
+		if l < 7.0:
+			continue
+		var d := (b - a) / l
+		var fleurie: bool = k < nb_allees
+		var s := 2.5
+		while s < l - 2.0:
+			var h := absi(hash(Vector3(a.x + s, a.y, k)))
+			var cote := 1.0 if h % 2 else -1.0
+			var long := 3.0 + h / 2 % 40 * 0.1
+			var ton: Color = AbordsRoute.FLEURS[h / 80 % AbordsRoute.FLEURS.size()]
+			ton.a = 0.0
+			var u := 0.0
+			while u < long and s + u < l - 1.5:
+				for rang in 3:
+					var g := absi(hash(Vector3(s + u, k, rang)))
+					var p := a + d * (s + u + (g % 30) * 0.01) + d.orthogonal() * cote * ((1.35 if fleurie else 1.5) + rang * 0.5 + (g / 30 % 20) * 0.01)
+					if libres.any(func(r: Rect2) -> bool: return r.grow(0.3).has_point(p)) or lignes.any(func(q: Array) -> bool: return Geometry2D.get_closest_point_to_segment(p, q[0], q[1]).distance_to(p) < 1.15):
+						continue
+					if fleurie and rang < 2:
+						_plantes.append([2, p, 0.34 + (g % 7) * 0.02, ton])
+					elif g % 3:
+						_plantes.append([2, p, 0.5 + (g % 9) * 0.03, Color("8a9a4a").lerp(Color("6f9a44"), (g % 11) * 0.1)])
+				u += 0.55
+			s += long + 2.5 + h / 40 % 30 * 0.1
+
+
 func _haie(a: Vector2, b: Vector2) -> void:
 	var nb := floori(a.distance_to(b) / 1.5)
 	var ton := Arbres.TEINTES[Arbres.Essence.BUISSON][1] as Color
@@ -489,6 +547,14 @@ func _piece(sols: RouteMaillage, fixe: Node3D, nom: String, r: Rect2, o: Array) 
 			_jeux(sols, fixe, r)
 		"parterre":
 			_parterre(sols, fixe, r)
+		"pergola":
+			_pergola(fixe, r)
+		"pingpong":
+			_pingpong(sols, fixe, r)
+		"agres":
+			_agres(sols, fixe, r)
+		"annonces":
+			_annonces(fixe, r)
 
 
 func _trait(sols: RouteMaillage, r: Rect2, c: Color = BLANC, y: float = 0.028) -> void:
@@ -633,7 +699,7 @@ func _entree(fixe: Node3D, r: Rect2) -> void:
 		var h: float = float(q[1]) * 1.5
 		var pot := Outils3D.cylindre(fixe, q[1], h, Vector3(q[0], sol + h * 0.5, mur - 0.42), Outils3D.materiau(Color("a8583a"), 0.9), 12)
 		(pot.mesh as CylinderMesh).bottom_radius = float(q[1]) * 0.72
-		_plantes.append([1, Vector2(q[0], mur - 0.42), float(q[1]) * 1.15, Color("5f8a3c"), sol + h])
+		_plantes.append([0, Vector2(q[0], mur - 0.42), float(q[0]), Color("5f8a3c"), sol + h - 0.05, float(q[1]) * 1.1])
 
 
 ## Abri fermé sur trois côtés pour les vélos des habitants, ouvert vers la cour.
@@ -651,6 +717,79 @@ func _local(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
 	var toit := Outils3D.boite(fixe, Vector3(r.size.x + 0.5, 0.09, r.size.y + 0.7), Vector3(r.get_center().x, 2.42, r.get_center().y), Outils3D.materiau(Color("6d7a80"), 0.6, 0.2))
 	toit.rotation.x = 0.07
 	Outils3D.mur(_murs, Vector3(r.size.x, 2.3, 0.15), Vector3(r.get_center().x, 1.15, r.position.y))
+
+
+## Pergola par-dessus une allée : poteaux, longerons, chevrons et plantes grimpantes ; on passe dessous, même
+## en voiture.
+func _pergola(fixe: Node3D, r: Rect2) -> void:
+	var en_x := r.size.x > r.size.y
+	var c := r.get_center()
+	var l := maxf(r.size.x, r.size.y)
+	var bois := Color("8a6a48")
+	var demi := minf(r.size.x, r.size.y) * 0.5 - 0.1
+	var pose := func(u: float, y: float, v: float, lu: float, h: float, lv: float, t: Color) -> void:
+		_boite(fixe, c.x + (u if en_x else v), y, c.y + (v if en_x else u), lu if en_x else lv, h, lv if en_x else lu, t, 0.9)
+	for s: float in [-1.0, 1.0]:
+		for i in 4:
+			var u := lerpf(-l * 0.5 + 0.1, l * 0.5 - 0.1, i / 3.0)
+			pose.call(u, 0.0, s * demi, 0.13, 2.45, 0.13, bois)
+			Outils3D.poteau(_murs, 0.08, 2.45, Vector3(c.x + (u if en_x else s * demi), 1.22, c.y + (s * demi if en_x else u)))
+			# pied fleuri, et la plante qui a gagné le haut
+			var pied := Vector2(c.x + (u if en_x else s * (demi + 0.25)), c.y + (s * (demi + 0.25) if en_x else u))
+			_plantes.append([0, pied, PI * 0.5 * i, Color("5f8a3c"), 0.0, 0.4])
+			_plantes.append([0, pied, (0.0 if en_x else PI * 0.5) + 0.3 * s, Color("6c9440") if (i + int(s)) % 2 else Color("8a5a86"), 2.4, 0.62])
+		pose.call(0.0, 2.45, s * demi, l + 0.3, 0.14, 0.09, bois.darkened(0.1))
+	for i in 11:
+		pose.call(lerpf(-l * 0.5, l * 0.5, i / 10.0), 2.59, 0.0, 0.07, 0.12, demi * 2.0 + 0.7, bois.lightened(0.05))
+
+
+func _pingpong(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
+	sols.dalle(r.grow(1.4), 0.018, Color(0.3, 0.29, 0.27, 0.0))
+	var c := r.get_center()
+	_boite(fixe, c.x, 0.7, c.y, 2.74, 0.07, 1.52, Color("2f6b58"), 0.6)
+	_boite(fixe, c.x, 0.771, c.y, 2.7, 0.004, 0.03, Color(0.93, 0.93, 0.9))
+	_boite(fixe, c.x, 0.77, c.y, 0.03, 0.16, 1.7, Color(0.75, 0.76, 0.78), 0.4)
+	for s: float in [-0.85, 0.85]:
+		_boite(fixe, c.x + s, 0.0, c.y, 0.14, 0.7, 1.0, Color("a5a299"))
+	Outils3D.mur(_murs, Vector3(2.74, 0.8, 1.52), Vector3(c.x, 0.4, c.y))
+
+
+## Coin d'exercice : barres de traction, barres parallèles, poutre, sur un sol d'écorce.
+func _agres(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
+	sols.dalle(r, 0.02, Color(0.24, 0.15, 0.08, 0.0))
+	for q: Rect2 in [Rect2(r.position, Vector2(r.size.x, 0.14)), Rect2(r.position.x, r.end.y - 0.14, r.size.x, 0.14), Rect2(r.position, Vector2(0.14, r.size.y)), Rect2(r.end.x - 0.14, r.position.y, 0.14, r.size.y)]:
+		_boite(fixe, q.get_center().x, 0.0, q.get_center().y, q.size.x, 0.12, q.size.y, Color("6d553c"))
+	var bleu := Color("2c6a9a")
+	var acier := Color(0.72, 0.73, 0.75)
+	var z := r.position.y + 1.2
+	for i in 3:
+		var x := r.position.x + 1.0 + i * 1.3
+		_boite(fixe, x, 0.0, z, 0.1, 2.5 - i * 0.25, 0.1, bleu, 0.5)
+		Outils3D.poteau(_murs, 0.07, 2.4, Vector3(x, 1.2, z))
+		if i < 2:
+			_boite(fixe, x + 0.65, 2.3 - i * 0.25, z, 1.3, 0.05, 0.05, acier, 0.3)
+	for s: float in [0.0, 0.6]:
+		_boite(fixe, r.end.x - 1.9, 1.15, z + s, 1.9, 0.05, 0.05, acier, 0.3)
+		for x: float in [r.end.x - 2.75, r.end.x - 1.05]:
+			_boite(fixe, x, 0.0, z + s, 0.08, 1.15, 0.08, bleu, 0.5)
+	_boite(fixe, r.get_center().x, 0.3, r.end.y - 1.1, 4.0, 0.16, 0.16, Color("8a6a48"))
+	for s: float in [-1.5, 1.5]:
+		_boite(fixe, r.get_center().x + s, 0.0, r.end.y - 1.1, 0.14, 0.3, 0.3, bleu, 0.5)
+
+
+## Panneau du quartier : petites annonces punaisées sous un auvent.
+func _annonces(fixe: Node3D, r: Rect2) -> void:
+	var c := r.get_center()
+	for s: float in [-0.68, 0.68]:
+		_boite(fixe, c.x + s, 0.0, c.y, 0.09, 2.1, 0.09, Color("6d553c"))
+	_boite(fixe, c.x, 0.95, c.y, 1.4, 0.95, 0.05, Color("a98a5f"), 0.9)
+	_boite(fixe, c.x, 2.05, c.y, 1.7, 0.07, 0.45, Color("4d6f63"))
+	var tons := [Color("f4f1e6"), Color("f2d14e"), Color("e9e4d2"), Color("9fc4d8"), Color("e59a8a")]
+	for face: float in [-1.0, 1.0]:
+		for i in 6:
+			var h := absi(hash(Vector3(c.x, face, i)))
+			_boite(fixe, c.x - 0.5 + (i % 3) * 0.44 + (h % 9) * 0.01, 1.03 + (i / 3) * 0.44, c.y + face * 0.032, 0.24 + (h % 4) * 0.03, 0.32, 0.006, tons[h % tons.size()], 0.95)
+	Outils3D.mur(_murs, Vector3(1.5, 2.0, 0.15), Vector3(c.x, 1.0, c.y))
 
 
 ## Table de jardin et ses deux bancs.
@@ -1004,7 +1143,8 @@ func _semer(dessins: Array[GeometryInstance3D]) -> void:
 				continue
 			var o: Vector2 = p[1]
 			if genre == 0:
-				t.append(Transform3D(Basis(Vector3.UP, p[2]), Vector3(o.x, 0.0, o.y)))
+				var e := 1.0 if p.size() < 6 else float(p[5])          # plante grimpante : même feuillage, en petit et en hauteur
+				t.append(Transform3D(Basis(Vector3.UP, p[2]).scaled(Vector3.ONE * e), Vector3(o.x, 0.0 if p.size() < 6 else float(p[4]), o.y)))
 			else:
 				t.append(Transform3D(Basis(Vector3.UP, float(absi(hash(o)) % 628) * 0.01).scaled(Vector3.ONE * float(p[2])), Vector3(o.x, -0.02 if p.size() < 5 else float(p[4]) + float(p[2]) * 0.3, o.y)))
 			tons.append(p[3])

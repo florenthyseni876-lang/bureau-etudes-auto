@@ -32,6 +32,7 @@ var portee_fixe := 300.0         ## distance de vue des petits objets fixes
 
 static var materiau_halo: ShaderMaterial
 static var materiau_seuil: ShaderMaterial
+static var materiau_allee: ShaderMaterial
 static var materiau_garees: ShaderMaterial
 static var materiau_roues: StandardMaterial3D
 static var materiau_haie: ShaderMaterial
@@ -217,12 +218,22 @@ static func mat_seuil() -> ShaderMaterial:
 	return materiau_seuil
 
 
+## Petites lampes des allées : la vraie lumière ne porte qu'à une trentaine de mètres.
+static func mat_allee() -> ShaderMaterial:
+	_mat_halo()
+	return materiau_allee
+
+
 static func _mat_halo() -> ShaderMaterial:
 	if materiau_halo == null:
 		materiau_halo = ShaderMaterial.new()
 		materiau_halo.shader = preload("res://scripts/regions/halo.gdshader")
 		materiau_seuil = ShaderMaterial.new()
 		materiau_seuil.shader = materiau_halo.shader
+		materiau_allee = ShaderMaterial.new()
+		materiau_allee.shader = materiau_halo.shader
+		materiau_allee.set_shader_parameter("debut", 22.0)
+		materiau_allee.set_shader_parameter("force", 0.16)
 		materiau_seuil.set_shader_parameter("debut", -100.0)   # toujours là : aucune vraie lumière ne le remplace
 	return materiau_halo
 
@@ -237,11 +248,20 @@ static func halo_de_nuit(g: GeometryInstance3D) -> void:
 	g.visible = _halos_allumes
 
 
+## Où le rond au sol prend le relais des vraies lumières (Mobilier.suivre_camera) ; celles des allées portent moins loin.
+static func regler_relais(debut: float, fondu: float) -> void:
+	var part := Mobilier.PORTEE_ALLEES / Mobilier.PORTEE_LUMIERES
+	_mat_halo().set_shader_parameter("debut", debut)
+	materiau_halo.set_shader_parameter("fondu", fondu)
+	materiau_allee.set_shader_parameter("debut", debut * part)
+	materiau_allee.set_shader_parameter("fondu", fondu * part)
+
+
 static func regler_nuit(n: float) -> void:
 	if Regions.instance and (n > 0.15) != _halos_allumes:      # le seuil où halo.gdshader commence à luire
 		_halos_allumes = n > 0.15
 		Regions.instance.get_tree().set_group(HALOS_DE_NUIT, "visible", _halos_allumes)
-	for m: ShaderMaterial in [_mat_halo(), materiau_seuil]:
+	for m: ShaderMaterial in [_mat_halo(), materiau_seuil, materiau_allee]:
 		m.set_shader_parameter("nuit", clampf((n - 0.15) / 0.6, 0.0, 1.0))
 	if Regions.instance and Regions.instance.has_node("Garees"):
 		(Regions.instance.get_node("Garees") as GareesRegions).regler_nuit(n)
