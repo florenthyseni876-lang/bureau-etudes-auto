@@ -118,6 +118,10 @@ func surplus(o: Dictionary, k: String) -> float:
 	return r2(apres - avant)
 
 
+var _depliees := {}               ## ordre → le joueur a ouvert (vrai) ou replié (faux) les pièces non changées
+var _choisi := ""                 ## dernier bouton appuyé de la carte
+
+
 ## Carte « Arrondir la facture… » de l'écran de rendu (js/49 invoiceHTML, crochet Atelier.facturation).
 func carte_facture(p: Panneau, c: Container, o: Dictionary, ev: Dictionary, rouvrir: Callable) -> void:
 	if o.has("noir") or ev.nonResolu or o.get("garantie") is Dictionary:
@@ -129,18 +133,32 @@ func carte_facture(p: Panneau, c: Container, o: Dictionary, ev: Dictionary, rouv
 	var genres: Array = fr.kinds
 	var reemploi: bool = (ev.lignes as Array).any(func(l: Dictionary) -> bool: return l.get("re", false))
 	var b := []
+	var choisi := _choisi                     # la sélection (manette, clavier) reste où le joueur vient d'appuyer
+	_choisi = ""
 	var option := func(k: String, actif: bool, t: String) -> void:
 		b.append([("✓ " if actif else "") + t + ("" if actif else " (+%s)" % Partie.euros(surplus(o, k))), func() -> void:
 			basculer(o, k)
-			rouvrir.call()])
+			_choisi = k
+			rouvrir.call(), true, k == choisi])
 	if reemploi:
 		option.call("neuf", bool(f.neuf), "Facturer le réemploi au prix du neuf")
 	option.call("mo", bool(f.mo), "Gonfler la main-d'œuvre")
-	for id: String in fantomes(o):
+	# les pièces non changées tiennent derrière un seul bouton (jusqu'à quatre longues lignes à relire à chaque voiture) ; il s'ouvre seul si l'une est cochée
+	var ids := fantomes(o)
+	if not ids.is_empty():
+		var n := ids.filter(func(id: String) -> bool: return (f.fant as Array).has(id)).size()
+		var ouvert: bool = _depliees.get(str(o.id), n > 0)
+		b.append(["%s (%d cochée%s)" % ["Replier les pièces non changées" if ouvert else "Facturer des pièces non changées…", n, "s" if n > 1 else ""], func() -> void:
+			_depliees[str(o.id)] = not ouvert
+			_choisi = "fant"
+			rouvrir.call(), true, choisi == "fant"])
+		if not ouvert:
+			ids = []
+	for id: String in ids:
 		option.call("fant:" + id, (f.fant as Array).has(id), "Facturer « %s » sans changer la pièce" % PiecesAuto.nom(str(o.mdl), id))
 	var t := "Facture honnête." + (" Le quartier se méfie déjà de vous (soupçons %d / 100)." % int(ReglesAtelier.rond(float(s.susp))) if float(s.susp) >= 20.0 else "")
 	if reemploi:
-		t += " Une pièce de réemploi se facture moins cher que le neuf (ici −40 %) : c'est la loi."
+		t += " Une pièce de réemploi se facture moins cher que le neuf (ici −40 %) : c'est la loi."
 	if not genres.is_empty():
 		var a_soi := a_son_compte(carriere.employeur_de(o))
 		t = "Surplus facturé : %s%s. Risque que le client s'en aperçoive au comptoir : %s ; dans les jours qui suivent : %s. S'il découvre l'arnaque : %s." % [Partie.euros(float(fr.gain)),
@@ -180,6 +198,7 @@ func au_comptoir(o: Dictionary, forcer := false) -> bool:
 func apres(o: Dictionary, job: Dictionary, ev: Dictionary) -> void:
 	if o.get("caught", false):
 		return
+	_depliees.erase(str(o.get("id", "")))
 	var genres: Array = ev.fraude.kinds
 	if genres.is_empty():
 		return

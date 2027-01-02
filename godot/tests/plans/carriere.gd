@@ -62,6 +62,8 @@ func plans() -> Dictionary:
 		"immo_a_vendre_garage": [11.0 * 60, _plan_immo_facade.bind("garage5")],
 		"carriere_magasin": [15.0 * 60, _plan_magasin],
 		"carriere_facture": [15.0 * 60, _plan_facture],
+		"facture_repliee": [15.0 * 60, _plan_facture.bind(false)],
+		"comptoir_deux_clients": [10.0 * 60, _plan_deux_clients],
 		"carriere_revente": [15.0 * 60, _plan_revente],
 		"carriere_concession": [15.0 * 60, _plan_concession],
 		"carriere_concession_parking": [15.0 * 60, _plan_concession_parking],
@@ -420,7 +422,7 @@ func _plan_revente() -> void:
 
 
 ## Rendre la voiture : « Arrondir la facture… », main-d'œuvre gonflée et pièce fantôme.
-func _plan_facture() -> void:
+func _plan_facture(arrondie := true) -> void:
 	Interface.fermer_tout()
 	var a := jeu.atelier
 	_car().embaucher("meca")
@@ -430,10 +432,24 @@ func _plan_facture() -> void:
 	var o := a.faire_venir_client(true, {"tpl": "plaq_av", "mdl": "clio4", "rend": false}, "garage1")
 	a.accepter(o)
 	o.merge({"ordre": ["plaq_av", "disq_av"], "symp": null, "rend": false, "promis": 1e9, "done": {"plaq_av": 1, "disq_av": 1}, "reemp": {"disq_av": {"u": 20}}, "rem": {}}, true)
-	o.parts.merge({"plaq_av": {"u": 0, "u0": 82}, "disq_av": {"u": 20, "u0": 80}, "bougies": {"u": 78, "u0": 78}}, true)
-	Arnaque.basculer(o, "mo")
-	Arnaque.basculer(o, "fant:bougies")
+	o.parts.merge({"plaq_av": {"u": 0, "u0": 82}, "disq_av": {"u": 20, "u0": 80}, "bougies": {"u": 78, "u0": 78}, "batterie": {"u": 60, "u0": 60}, "pneus": {"u": 55, "u0": 55}}, true)
+	if arrondie:
+		Arnaque.basculer(o, "mo")
+		Arnaque.basculer(o, "fant:bougies")
 	PanneauxAtelier.rendre(a, o)
+
+
+## Plusieurs clients au comptoir de Ventoux : ce qui sert à choisir, le reste derrière « Détails ».
+func _plan_deux_clients() -> void:
+	Interface.fermer_tout()
+	var a := jeu.atelier
+	for x: Dictionary in a.ordres.duplicate():
+		a._faire_partir(x)
+	_car().embaucher("ventoux")
+	_car().c.poste_dit = {"emp": "ventoux"}
+	for l: Array in [["frein_av", "captur2"], ["rev_c", "p208"]]:
+		a.faire_venir_client(true, {"tpl": l[0], "mdl": l[1]}, "garage2").etat = "accueil"
+	PanneauxAtelier.comptoir(a, "garage2")
 
 
 func _riche() -> Carriere:

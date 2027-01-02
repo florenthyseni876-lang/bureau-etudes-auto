@@ -31,6 +31,8 @@ static func _carte_boutons(p: Panneau, o: Container, titre: String, sous: String
 		for b: Array in boutons:
 			var bt := p._bouton(str(b[0]), b[1])
 			bt.disabled = b.size() > 2 and not bool(b[2])
+			if b.size() > 3 and bool(b[3]):
+				bt.set_meta("premier", true)
 			fl.add_child(bt)
 		if complement.is_valid():
 			complement.call(v))

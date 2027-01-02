@@ -2117,6 +2117,7 @@ func _voiture_faite(a: Atelier) -> Dictionary:
 	o.promis = 1e9
 	o.parts.plaq_av = {"u": 0, "u0": 80}
 	o.parts.bougies = {"u": 78, "u0": 78}
+	o.parts.batterie = {"u": 60, "u0": 60}
 	o.done = {"plaq_av": 1}
 	o.rem = {}
 	return o
@@ -2144,6 +2145,30 @@ func _test_arnaque_jeu() -> Array:
 	var bouton: bool = _panneau() != null and _panneau().appuyer("Gonfler la main-d'œuvre (+%s)" % Partie.euros(ar.surplus(o, "mo")))
 	await _images(2)
 	var gonflee := float(a.evaluer(o).facture)
+	# les pièces non changées : un seul bouton, qui dit combien sont cochées, rouvert tout seul si l'une l'est, la sélection reste dessus
+	var boutons := func(debut: String) -> Array:
+		return _panneau().boutons().filter(func(b: Button) -> bool: return debut in b.text)
+	var ids := Arnaque.fantomes(o)
+	var plie: bool = ids.size() >= 2 and boutons.call("sans changer la pièce").is_empty() and boutons.call("Facturer des pièces non changées… (0 cochée)").size() == 1
+	_panneau().appuyer("Facturer des pièces non changées… (0 cochée)")
+	await _images(8)
+	var choisi := jeu.get_viewport().gui_get_focus_owner() as Button
+	plie = plie and boutons.call("sans changer la pièce").size() == ids.size() and choisi != null and choisi.text.begins_with("Replier les pièces non changées (0")
+	(boutons.call("sans changer la pièce")[0] as Button).pressed.emit()
+	await _images(8)
+	choisi = jeu.get_viewport().gui_get_focus_owner() as Button
+	plie = plie and boutons.call("Replier les pièces non changées (1 cochée)").size() == 1 and choisi != null and choisi.text.begins_with("✓ Facturer")
+	_panneau().appuyer("Replier les pièces non changées (1 cochée)")
+	await _images(8)
+	plie = plie and boutons.call("Facturer des pièces non changées… (1 cochée)").size() == 1 and boutons.call("sans changer la pièce").is_empty()
+	ar._depliees.clear()
+	PanneauxAtelier.rendre(a, o)
+	await _images(4)
+	plie = plie and boutons.call("✓ Facturer").size() == 1
+	Arnaque.basculer(o, "fant:" + str(ids[0]))      # décochée : la suite ne porte que sur la main-d'œuvre
+	Interface.fermer_tout()
+	PanneauxAtelier.rendre(a, o)
+	await _images(4)
 	ar.rnd = func() -> float: return 0.99
 	_panneau().appuyer("Rendre les clés")
 	await _images(2)
@@ -2175,8 +2200,8 @@ func _test_arnaque_jeu() -> Array:
 	var sauve: bool = int(ar.s.pris) == pris and (ar.s.pend as Array).size() == 1
 	ar.rnd = func() -> float: return randf()
 	Partie.temps_fige = false
-	return [bouton and passee and vue and licencie and honnete_ok and carnet and sauve, "bouton : %s ; facture %s → %s, passée au comptoir : %s ; pièce fantôme repérée (note %s) : %s ; licencié au 2e avertissement : %s ; facture honnête sans suite : %s ; carnet : %s ; sauvegarde : %s" % [
-		bouton, Partie.euros(honnete), Partie.euros(gonflee), passee, job.get("note"), vue, licencie, honnete_ok, carnet, sauve]]
+	return [bouton and plie and passee and vue and licencie and honnete_ok and carnet and sauve, "pièces non changées repliées : %s ; bouton : %s ; facture %s → %s, passée au comptoir : %s ; pièce fantôme repérée (note %s) : %s ; licencié au 2e avertissement : %s ; facture honnête sans suite : %s ; carnet : %s ; sauvegarde : %s" % [
+		plie, bouton, Partie.euros(honnete), Partie.euros(gonflee), passee, job.get("note"), vue, licencie, honnete_ok, carnet, sauve]]
 
 
 ## Comptoir de Pièces Auto Express comme sur le web (js/41 shop), ouvert aussi par les magasins des régions ; garage8 et

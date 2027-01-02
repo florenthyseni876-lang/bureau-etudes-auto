@@ -89,6 +89,15 @@ func _test_parcours() -> Array:
 	for i in 3:
 		(car.employes.G("garage1").cv as Array).append(ReglesEmployes.cv(car.employes.rnd, "garage1", "mecanicien", 0.5, "cvm%d" % i, Partie.jour))
 	car.employes.embaucher("garage1", "cvm2", 2100.0)
+	var clients: Array[Dictionary] = []
+	for tpl: String in ["vidange", "batterie"]:
+		clients.append(jeu.atelier.faire_venir_client(true, {"tpl": tpl, "mdl": "clio4"}, "garage1"))
+		clients[-1].etat = "accueil"
+	var rendue := jeu.atelier.faire_venir_client(true, {"tpl": "plaq_av", "mdl": "p208", "rend": false}, "garage1")
+	jeu.atelier.accepter(rendue)
+	rendue.done = {"plaq_av": 1}
+	for id: String in ["bougies", "batterie", "pneus"]:
+		rendue.parts[id] = {"u": 70, "u0": 70}
 	var ecrans := {
 		"concession": func() -> Panneau: return PanneauxConcession.ouvrir(car, Vitrines.liste()[0].id),
 		"confirmer": func() -> Panneau: return PanneauxConcession.confirmer(car, Vitrines.liste()[0].id, Concessions.catalogue(Vitrines.liste()[0].id)[0], "credit", 0),
@@ -116,6 +125,11 @@ func _test_parcours() -> Array:
 			var p := PanneauxAtelier.comptoir(jeu.atelier, "garage1")
 			car.embaucher("patron")
 			return p,
+		"comptoir, deux clients": func() -> Panneau: return PanneauxAtelier.comptoir(jeu.atelier, "garage1", clients[1].id),
+		"rendre la voiture": func() -> Panneau: return PanneauxAtelier.rendre(jeu.atelier, rendue),
+		"rendre la voiture, pièces dépliées": func() -> Panneau:
+			car.arnaque._depliees[rendue.id] = true
+			return PanneauxAtelier.rendre(jeu.atelier, rendue),
 		"ma carrière": func() -> Panneau: return PanneauxCarriere.carriere(car),
 		"carnet": func() -> Panneau: return PanneauxAtelier.carnet(jeu.atelier),
 		"jouer à deux": func() -> Panneau: return PanneauxReseau.ouvrir(s),
