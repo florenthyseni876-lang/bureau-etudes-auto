@@ -22,7 +22,7 @@ void vertex() {
 
 void fragment() {
 	vec2 p = pm.xz + vec2(pm.y * 1.3, 0.0);
-	vec3 c = mix(vec3(0.12, 0.23, 0.045), vec3(0.21, 0.31, 0.08), bruit(p * 0.35));
+	vec3 c = gs_plaques(mix(vec3(0.13, 0.25, 0.05), vec3(0.20, 0.33, 0.08), bruit(p * 0.35)), p) * 0.95 * mix(parcelle(pm.xz), vec3(1.0), smoothstep(0.2, 1.5, pm.y));
 	c = mix(c, vec3(0.31, 0.29, 0.12), smoothstep(0.5, 2.2, pm.y) * (0.3 + 0.5 * bruit(p * 0.12)));
 	c *= 0.78 + 0.3 * bruit(p * 2.3) + 0.12 * bruit(p * 9.0);
 	vec2 fp = fwidth(p);

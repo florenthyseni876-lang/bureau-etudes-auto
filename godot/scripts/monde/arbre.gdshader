@@ -57,6 +57,12 @@ void vertex() {
 }
 
 void fragment() {
+	// feuillage à moins d'un mètre et demi de l'œil : il s'efface grain par grain, la vue n'est jamais bouchée
+	if (v_donnees.x < -0.5 || v_donnees.x > 1.5) {
+		if (smoothstep(0.7, 1.9, length(VERTEX)) < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) * 0.98 + 0.01) {
+			discard;
+		}
+	}
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;       // la normale suit la couronne, pas le côté de la carte
 	}

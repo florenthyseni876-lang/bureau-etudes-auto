@@ -25,6 +25,9 @@ func tests() -> Array:
 		["Péage de l'A1 et aire de repos de l'A2", _test_peage_aire],
 		["Corniche du Mistral : relief, routes à plat, garage, mer", _test_montagne],
 		["Campagne entre les régions : champs, hameaux, limitations, horizon", _test_campagne],
+		["Plan moyen : d'un point au hasard, l'horizon est coupé aux trois quarts avant 250 m ; aucune haie sur une route ni dans un bâtiment", _test_plan_moyen],
+		["Caméra de poursuite : jamais dans une haie, pleine ou traversable", _test_camera_haies],
+		["Semer une case de campagne (herbes, feuilles des haies) ne fait pas d'image longue", _test_cases_campagne, MESURE],
 		["Commerces, terrasses, bancs et abribus de chaque lieu, occupés à son approche", _test_commerces],
 		["Abords des routes : herbes, talus et panneaux jamais sur une chaussée", _test_abords],
 		["Enseignes des lieux : aucune coupée par le toit ni enfoncée dans le mur", _test_enseignes],
@@ -334,7 +337,7 @@ func _test_terre_pleins() -> Array:
 	requete.collision_mask = Outils3D.COUCHE_MURS
 	var camions := 0
 	for v: Dictionary in (Regions.instance.get_node("Garees") as GareesRegions).voitures:
-		if not v.get("lourd", false) or v.modele.id != "tracteur":
+		if not v.get("lourd", false) or v.modele.id != "tracteur" or v.x < 1500.0:
 			continue
 		camions += 1
 		var milieu := Vector3(v.x, 1.5, v.z) + Basis(Vector3.UP, v.ry) * Vector3(0, 0, 3.0 - long * 0.5)
@@ -1220,6 +1223,106 @@ func _test_trafic_joueur() -> Array:
 		ecart, vitesse * 3.6, ms, n, "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
 
 
+func _test_camera_haies() -> Array:
+	var reg := _regions()
+	await reg.preparer_autour(-1420.0, 430.0, true)
+	await reg.preparer_autour(0.0, 300.0, true)
+	await _images(3)
+	var cam := jeu.camera
+	var v := jeu.voiture
+	cam.changer_mode("poursuite")
+	var essais := [0, 0]
+	var faux: Array[String] = []
+	for lot: Array in reg.haies_hautes:
+		for i in range(0, (lot[0] as PackedVector2Array).size(), 2):
+			var a: Vector2 = lot[0][i]
+			var b: Vector2 = lot[0][i + 1]
+			var ville := maxf(absf(a.x), absf(a.y)) < 345.0
+			if essais[int(ville)] >= 30 or a.distance_to(b) < 12.0:
+				continue
+			essais[int(ville)] += 1
+			var larg: float = lot[1][i / 2 * 5 + 1]
+			var n := (b - a).normalized().orthogonal()
+			var p := (a + b) * 0.5 + n * (larg * 0.5 + 3.0)
+			v.placer(Vector3(p.x, 0, p.y), atan2(n.x, n.y))          # la haie dans le dos
+			cam._initialise = false
+			await get_tree().physics_frame
+			for k in 3:
+				cam._poursuite(1.0 / 60.0)
+			var c := Vector2(cam.global_position.x, cam.global_position.z)
+			if c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b)) < larg * 0.4:
+				faux.append("caméra en %s" % c)
+	v.placer(Vector3(0, 0, Ville.VOIE), 0.0)
+	return [faux.is_empty() and essais[0] >= 20 and essais[1] >= 20, "%d haies de campagne, %d en bord de ville ; %d fautes %s" % [essais[0], essais[1], faux.size(), faux.slice(0, 4)]]
+
+
+## Le minimum de sept essais par case (une machine occupée ne l'est pas à chaque fois), routes cherchées à neuf comme à la première visite.
+func _test_cases_campagne() -> Array:
+	var reg := _regions()
+	var v := jeu.ville.verdure
+	var pire := 0.0
+	var ou := Vector2i.ZERO
+	var feuilles := 0
+	var cases := 0
+	for centre: Vector2 in [Vector2(-1420, 430), Vector2(0, 1300), Vector2(500, -900), Vector2(480, 480), Vector2(-700, 300)]:
+		await reg.preparer_autour(centre.x, centre.y, true)
+		v._lire_les_regions()
+		var c := Verdure._case_de(centre)
+		for i in range(-14, 15, 2):
+			for j in range(-14, 15, 2):
+				var k := c + Vector2i(i, j)
+				var ms := INF
+				var t: Array[PackedFloat32Array] = []
+				for essai in 7:
+					v._routes.erase(k)
+					var debut := Time.get_ticks_usec()
+					t = v._semer(k)
+					ms = minf(ms, (Time.get_ticks_usec() - debut) / 1000.0)
+					if ms < 0.5:
+						break
+				cases += 1
+				feuilles += t[1].size() / 16
+				if ms > pire:
+					pire = ms
+					ou = k
+	return [pire < 4.0 and feuilles > 1000, "%d cases, %d arbustes ; la plus longue %.2f ms en %s" % [cases, feuilles, pire, ou]]
+
+
+## Haies, lisières et petits bois (Bocage) : ils ferment la vue partout à la campagne, sans rien barrer.
+func _test_plan_moyen() -> Array:
+	var reg := _regions()
+	for x: float in [-1600.0, -800.0, 0.0, 800.0, 1600.0]:
+		for z: float in [-700.0, 0.0, 700.0, 1400.0]:
+			await reg.preparer_autour(x, z, true)
+			await _images(2)
+	var batis: Array[Rect2] = reg.batis.duplicate()
+	batis.append_array(jeu.ville.emprises)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 250
+	var bons := 0
+	var total := 0
+	var somme := 0.0
+	while total < 120:
+		var p := Vector2(rng.randf_range(-1700.0, 1500.0), rng.randf_range(-600.0, 1700.0))
+		if not reg.reseau.plus_proche(p.x, p.y, 2.0).is_empty() or batis.any(func(r: Rect2) -> bool: return r.has_point(p)):
+			continue
+		var c := Bocage.horizon_coupe(p, batis)
+		total += 1
+		somme += c
+		bons += 1 if c >= 0.75 else 0
+	var fautes: Array[String] = []
+	var l := reg.rideaux
+	for i in range(0, l.size(), 2):
+		for t: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+			var p := l[i].lerp(l[i + 1], t)
+			if not reg.reseau.plus_proche(p.x, p.y, 1.0).is_empty():
+				fautes.append("haie sur une route en %s" % p)
+			elif batis.any(func(r: Rect2) -> bool: return r.has_point(p)):
+				fautes.append("haie dans un bâtiment en %s" % p)
+	return [bons >= total * 0.9 and fautes.is_empty(), "%d points sur %d au moins aux trois quarts, %.0f %% en moyenne ; %d haies, %d mal placées%s" % [
+		bons, total, somme / total * 100.0, l.size() / 2, fautes.size(), "" if fautes.is_empty() else " : " + ", ".join(fautes.slice(0, 6))]]
+
+
 ## Port, corniche, montagne, banlieue, villages : leurs propres commerces, tournés vers une rue ; aucune table, aucun banc sur une
 ## chaussée ; des gens assis quand le joueur est là (les mêmes que ceux de la ville, qui s'est vidée).
 func _test_commerces() -> Array:
@@ -1590,7 +1693,7 @@ func _test_camions_gares() -> Array:
 	c.corps.demander(CorpsLourds.IDS)
 	c.corps.finir()
 	var g := Regions.instance.get_node("Garees") as GareesRegions
-	var l := g.voitures.filter(func(v: Dictionary) -> bool: return v.get("lourd", false))
+	var l := g.voitures.filter(func(v: Dictionary) -> bool: return v.get("lourd", false) and v.x > 1500.0)          # ceux du port, pas ceux de l'aire de repos
 	var genres := {}
 	for v: Dictionary in l:
 		genres[v.modele.id] = int(genres.get(v.modele.id, 0)) + 1
