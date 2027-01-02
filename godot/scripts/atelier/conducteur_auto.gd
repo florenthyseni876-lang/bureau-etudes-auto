@@ -85,7 +85,7 @@ func _physics_process(delta: float) -> void:
 	_bloque = _bloque + delta if (gaz > 0.1 and v < 1.0) else 0.0
 	if _bloque > 4.0 and dernier and is_nan(cap_final) and dist < 10.0:      # il s'en va, et attend derrière d'autres au bout de sa rue : arrivé
 		_terminer()
-	elif _bloque > 4.0 and _patience > 0.0 and _circulation_devant():      # une file, un bus, une patrouille à l'arrêt : il attend son tour
+	elif _bloque > 4.0 and _patience > 0.0 and _circulation_devant():      # une file, un bus, une patrouille à l'arrêt, un client qui arrive ou s'en va : il attend son tour
 		_patience -= _bloque
 		_temps -= _bloque
 		_bloque = 0.0
@@ -102,7 +102,8 @@ func _circulation_devant() -> bool:
 	q.shape = b
 	q.transform = Transform3D(voiture.global_transform.basis, voiture.global_position + voiture.global_transform.basis.z * (voiture.carrosserie.L * 0.5 + 1.0) + Vector3(0, 0.8, 0))
 	q.exclude = [voiture.get_rid()]
-	return voiture.get_world_3d().direct_space_state.intersect_shape(q, 8).any(func(x: Dictionary) -> bool: return x.collider is AnimatableBody3D)
+	return voiture.get_world_3d().direct_space_state.intersect_shape(q, 8).any(func(x: Dictionary) -> bool:
+		return x.collider is AnimatableBody3D or x.collider is Voiture and (x.collider.has_meta("recule_vers") or not (x.collider as Voiture).commande_externe.is_empty()))
 
 
 ## Presque droite (à l'œil, elle l'est) : l'est tout à fait, pour que « tout droit » mène où l'on croit.
