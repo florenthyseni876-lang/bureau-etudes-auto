@@ -367,14 +367,18 @@ Clients, salariés, candidats, conducteurs, contrôleur, voisine, ingénieur, au
 
 ### Ambiance sonore (`jeu.ambiance`, classe `Ambiance`, `scripts/son/`) — lot 8
 
-- `analyser(x, z, o)` → {poids (ville, pavillons, industrie, atelier, concession), int, nuit, trafic, travail, dominant,
-  radio, sources} ; `etat()` ; `niveau` (0..1, réglage « Ambiance ») ; `jouer(nom, db, bus)` (événement ponctuel) ;
+- `analyser(x, z, o)` → {poids (`LIEUX` : ville, pavillons, campagne, autoroute, industrie, commissariat, atelier, concession, logement), int, nuit,
+  trafic, travail, dominant, radio, montagne, moments (facteurs selon l'heure), sources (bruits ponctuels), continues (fontaine, terrasse)} ; `etat()` ; `niveau` (0..1, réglage « Ambiance ») ; `jouer(nom, db, bus)` (événement ponctuel) ;
   `enregistrer(lieu, secondes, chemin)` (WAV hors ligne). Bus créés au lancement : « Ambiance » → Master,
   « AmbianceExterieur » (passe-bas) et « AmbianceInterieur » (réverbération) → Ambiance. Sons : `SyntheAmbiance`.
 - En pause, la ville continue à 0,4 (`_niveau_pause`) et se tait sous un écran du Bureau d'études. Limiteur à la sortie (Master) : plusieurs sons forts
   ensemble ne saturent pas. `Ambiance.son(nom)` : son déjà calculé pour un lecteur placé ailleurs (souffle des portes du bus, `BusVille._souffler`).
 - `SonMoteur` : `a_bord` (réglé par `CameraJeu` : même force que dehors, étouffé), `choquer(vitesse)` (choc de tôle, appelé par `Voiture`).
   Un bruit continu s'établit et retombe en quelques millisecondes, jamais d'un coup.
+- Sons des lieux hors du centre : `SyntheLieux`, second lot calculé après ceux de la ville (`_complet_lieux`). Un événement nouveau : une ligne dans
+  `EVENEMENTS` (cadence par lieu, moment, volume) et une fonction du même nom. Jamais deux fois de suite la même variante ; une boucle dérive lentement.
+- `SonsTrafic` : moteurs de la circulation, trois lecteurs sur les plus proches (ville, bus, police, régions), boucles calculées d'avance, Doppler.
+- `PasJoueur` : un pas à chaque creux du balancement de la tête, selon `sol(p)` (« dur », « herbe », « atelier »).
 - **Mesurer le son** : `outils/ecoute.sh <dossier>` enregistre la sortie en temps réel dans une soixantaine de situations (`tests/ecoute/ecoute.gd`) et donne
   niveaux, spectre et ruptures, avec un .wav par situation. À relancer après tout changement de son.
 
