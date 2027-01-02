@@ -57,6 +57,11 @@ func plans() -> Dictionary:
 		"fin_de_journee_centre": [14.0 * 60, _plan_fin_de_journee.bind(false)],
 		"fin_de_journee_bilan": [14.0 * 60, _plan_fin_de_journee.bind(true)],
 		"siege_facade": [11.0 * 60, _plan_facade_marque],
+		"terrain_reserve": [11.0 * 60, _plan_reserve.bind(1)],
+		"terrain_fondations": [11.0 * 60, _plan_reserve.bind(2)],
+		"terrain_charpente": [11.0 * 60, _plan_reserve.bind(3)],
+		"terrain_panneau": [11.0 * 60, _plan_panneau_terrain.bind(false)],
+		"terrain_panneau_reserve": [11.0 * 60, _plan_panneau_terrain.bind(true)],
 		"siege_terrain": [11.0 * 60, _plan_siege.bind(Vector2(17.0, -14.0), 4.5, Vector2(-3.0, 18.0), "")],
 		"immo_a_vendre": [11.0 * 60, _plan_immo_facade.bind("loge3")],
 		"immo_a_vendre_garage": [11.0 * 60, _plan_immo_facade.bind("garage5")],
@@ -634,6 +639,25 @@ func _plan_siege(oeil: Vector2, haut: float, cible: Vector2, marque := "Automobi
 	jeu.camera.changer_mode("libre")
 	jeu.camera.look_at_from_position(Monde.loc(z, oeil.x, oeil.y) + Vector3(0, haut, 0), Monde.loc(z, cible.x, cible.y) + Vector3(0, 3.5, 0))
 	await _attendre(150)
+
+
+## Terrain réservé pour une marque à venir, à chaque étape du chantier.
+func _plan_reserve(etape: int) -> void:
+	_plan_siege(Vector2(14.0, -15.0), 4.5, Vector2(-3.0, 14.0), "")
+	(jeu.get_meta("carriere") as Carriere).immo._terrain("", ["Automobiles Vallon", etape])
+	await _attendre(150)
+
+
+func _plan_panneau_terrain(reserve: bool) -> void:
+	_a_pied()
+	var car := jeu.get_meta("carriere") as Carriere
+	car.embaucher("ing")
+	Partie.argent = 21000.0
+	car.immo.s.brand = "Automobiles Vallon"
+	if reserve:
+		TerrainReserve.reserver(car, "Automobiles Vallon")
+	PanneauxImmo.terrain(car)
+	await _attendre(60)
 
 
 ## Marque installée dans une usine achetée : son nom sur la façade.

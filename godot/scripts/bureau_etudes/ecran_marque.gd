@@ -45,12 +45,13 @@ func _barre() -> void:
 	_progres = ProgressBar.new()
 	_progres.max_value = 1.0
 	_progres.show_percentage = false
-	_progres.custom_minimum_size = Vector2(120, 10)
+	_progres.custom_minimum_size = Vector2(60, 10)
 	_progres.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_progres.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_pied.add_child(_progres)
 	bouton_pied("Trimestre suivant", func() -> void: avancer(1), true)
 	bouton_pied("Un an", func() -> void: avancer(4))
+	bouton_pied("Prochain événement", prochain_evenement).tooltip_text = "Passe les trimestres (cinq ans au plus) et s'arrête dès qu'il y a une décision, une baisse des ventes, un concurrent devant, une usine pleine, un modèle qui sort ou s'en va, ou un manque d'argent."
 	bouton_pied("Menu principal" if e.a_part() else "Retour en ville", fermer)
 	zone_aide(1)
 
@@ -75,6 +76,7 @@ func _a_l_ouverture() -> void:
 	super()
 	if is_inside_tree() and e:
 		actualiser()
+		_reselectionner.call_deferred()
 		_suite.call_deferred()
 
 
@@ -92,6 +94,8 @@ func _process(delta: float) -> void:
 ## Avance de `k` trimestres ; s'arrête à une course à voir, une décision à prendre ou une nouvelle grave (js/22 advance).
 func avancer(k: int) -> void:
 	var G := e.G
+	_arret = {}
+	_reprendre_ici = null
 	G.qt = 0.0
 	for i in k:
 		if G.over:
@@ -110,6 +114,39 @@ func avancer(k: int) -> void:
 	e.enregistrer()
 	actualiser()
 	_suite()
+
+
+var _arret := {}                  ## pourquoi le temps s'est arrêté (ProchainEvenementBE), montré en haut du quartier général jusqu'au trimestre suivant
+
+var _reprendre_ici: Control
+
+func prochain_evenement() -> void:
+	if e.G.over:
+		return
+	if int(e.G.negQ) > 0:             # déjà à découvert : un trimestre de plus peut être le dernier
+		confirmer("Votre trésorerie est négative : si elle l'est encore au prochain trimestre, c'est la faillite. Continuer quand même ?", "Continuer", _passer)
+		return
+	_passer()
+
+
+func _passer() -> void:
+	e.G.qt = 0.0
+	_arret = ProchainEvenementBE.avancer(e)
+	e.enregistrer()
+	_maj_barre()
+	var choisi := get_viewport().gui_get_focus_owner()
+	_reprendre_ici = choisi if choisi and _pied.is_ancestor_of(choisi) else null      # clavier, manette : on peut appuyer encore
+	choisir_onglet(0)
+	remplir(0)
+	(_onglets.get_tab_control(0) as ScrollContainer).scroll_vertical = 0
+	_reselectionner()
+	_suite()
+
+
+## La sélection revient au bouton du pied, même après la fenêtre qu'un évènement a ouverte.
+func _reselectionner() -> void:
+	if _reprendre_ici and is_instance_valid(_reprendre_ici) and _reprendre_ici.is_visible_in_tree():
+		_reprendre_ici.grab_focus()
 
 
 ## Fenêtres en attente, l'une après l'autre : journal d'un lancement, course, décision.
@@ -269,6 +306,9 @@ func _dernier_trimestre(o: Container) -> void:
 
 func _qg(o: Container) -> void:
 	var G := e.G
+	if not _arret.is_empty() and not G.over:
+		var n_ := int(_arret.n)
+		carte(o, "Arrêt : %s" % _arret.t, "%s%s\n%d trimestre%s passé%s." % [_arret.d, "\nAussi : %s." % " ; ".join(_arret.aussi) if not (_arret.aussi as Array).is_empty() else "", n_, "s" if n_ > 1 else "", "s" if n_ > 1 else ""], [], [], ORANGE)
 	if G.over and e.a_part():
 		carte_boutons(o, "Faillite %s" % OutilsBE.de(str(G.co)), "La trésorerie est restée négative deux trimestres de suite : la société est liquidée.", [], [["Fonder une nouvelle entreprise", func() -> void:
 			fermer()
@@ -290,6 +330,8 @@ func _qg(o: Container) -> void:
 				note(o, "Votre rang : %s constructeur sur %d." % [RivauxBE.rang(int(r.rank)), (cl.rows as Array).size()], Color.WHITE)
 	if not G.over and G.get("wiz") == null and not (G.models as Array).is_empty():
 		carte_boutons(o, "Bureau d'études", "Concevoir un modèle, étape par étape.", [], [["Nouvelle voiture", nouvelle_voiture]])
+	if e == car.marque and PaieFondateur.versee(car):
+		carte(o, "Ce que la marque vous verse", "", PaieFondateur.lignes(car), [], GRIS)
 	titre_section(o, "Actualités")
 	for x: Dictionary in (G.news as Array).slice(0, 8):
 		_nouvelle(o, x)

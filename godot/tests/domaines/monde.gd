@@ -51,7 +51,7 @@ func tests() -> Array:
 		["Arrêts de bus : place pour se ranger et repartir, loin des carrefours, des garages et des portes ; trottoir dégagé, plan et attente", _test_arrets_bus],
 		["Cœurs d'îlot et résidence du studio : à l'écart des bâtiments, des trottoirs, des entrées et des portes ; peu d'appels ; réduits en qualité Basse", _test_coeurs],
 		["Murs : garages, immeubles, concessions et cour vieillis, façade d'accueil propre, rien en qualité Basse", _test_murs],
-		["Verdure : trois appels en tout, basse, hors des sols, des portes et des trajets, sans image longue", _test_verdure],
+		["Verdure : trois appels en tout, basse, hors des sols, des portes et des trajets, sans image longue", _test_verdure, MESURE],
 		["Ciel : des nuages à toute heure, qui n'entrent ni dans la lumière ni dans les reflets", _test_nuages],
 		["Programmes graphiques à #include : lus par load, jamais par preload (sinon fermer pendant la lecture bloque le moteur)", _test_inclusions],
 		["Sols : trottoirs des régions en dalles, repère de route pour l'usure, rien de tout cela en qualité Basse", _test_sols],

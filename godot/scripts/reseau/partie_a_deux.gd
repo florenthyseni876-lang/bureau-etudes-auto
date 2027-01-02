@@ -385,7 +385,7 @@ func _message(m: Dictionary) -> void:
 		"voiture":
 			presence.choisir_voiture(m.id, m.couleur, m.tuning)
 		"siege":
-			_siege_hote(str(m.nom).strip_edges(), str(m.get("lieu", "")))
+			_siege_hote(str(m.nom).strip_edges(), str(m.get("lieu", "")), [str(m.get("prevu", "")).strip_edges(), int(m.get("etape", 0))])
 		"mot":
 			if _t - _mot_recu > REPOS_MOT * 0.5 and str(m.txt).strip_edges() != "":
 				_mot_recu = _t
@@ -393,12 +393,13 @@ func _message(m: Dictionary) -> void:
 
 
 ## Invité : marque de l'hôte et usine où elle siège ("" : aucune) ; en rentrant, la nôtre revient.
-func _siege_hote(nom: String, lieu := "") -> void:
+func _siege_hote(nom: String, lieu := "", prevu := ["", 0]) -> void:
 	var car := jeu.get_meta("carriere") as Carriere if jeu.has_meta("carriere") else null
 	if car == null:
 		return
 	car.immo.marque_hote = nom
 	car.immo.lieu_hote = lieu
+	car.immo.chantier_hote = prevu if prevu[0] != "" else ["", 0]
 	if jeu.is_inside_tree():
 		car.immo.maj_monde()
 
@@ -454,10 +455,10 @@ func _dire_ou_je_suis() -> void:
 		_voiture_dite = dite
 		envoyer("voiture", {"id": dite[0], "couleur": dite[1], "tuning": dite[2]})
 	var car := jeu.get_meta("carriere") as Carriere if jeu.has_meta("carriere") else null
-	var siege := car.installee() if car else ["", ""]
+	var siege: Array = car.installee() + TerrainReserve.chantier(car) if car else ["", "", "", 0]
 	if _hote and siege != _siege_dit:
 		_siege_dit = siege
-		envoyer("siege", {"nom": str(siege[0]).left(40), "lieu": siege[1]})
+		envoyer("siege", {"nom": str(siege[0]).left(40), "lieu": siege[1], "prevu": str(siege[2]).left(40), "etape": siege[3]})
 	var p := v.physique
 	var pos := v.global_position if vo else jeu.pieton.global_position
 	envoyer("pos", {"t": int(_t * 1000.0), "vo": vo, "oc": oc,

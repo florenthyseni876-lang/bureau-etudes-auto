@@ -16,6 +16,7 @@ var moteur: MoteurBE              ## derniers calculs de `S` (voir calculer)
 var vehicule: VehiculeBE
 var usure := {"dmg": {}, "casse": {}, "pannes": {}}   ## fatigue, casse et pannes provoquées du prototype, communes au banc et à la piste (js/02 ui)
 var libre := false                ## bureau d'études libre (LibreBE) : ni époque, ni marque
+var cloture := Callable()        ## (année, bénéfice), à la fin de chaque année : la part du fondateur (PaieFondateur) ; vide hors de la carrière
 var graine := -1                  ## tests : ≥ 0 = suite de hasard reproductible
 var _reglage := false             ## fin de trimestre en cours (js/31 MK_HOOK) : les effets comptent à partir du trimestre suivant
 
@@ -857,10 +858,13 @@ func _ventes(y: float) -> void:
 
 func _nouvel_an() -> void:
 	(G.hist as Array).append({"y": G.y, "rev": G.acc.rev, "profit": G.acc.profit, "units": G.acc.units, "cash": G.cash, "rep": G.rep})
+	var benefice := float(G.acc.profit)
 	G.acc = {"rev": 0.0, "cost": 0.0, "units": 0.0, "profit": 0.0}
 	G.q = 0
 	G.y = int(G.y) + 1
 	var an := int(G.y)
+	if cloture.is_valid():
+		cloture.call(an - 1, benefice)
 	for h: Array in table("HIST"):
 		if int(h[0]) == an:
 			nouvelle_presse(h[1], h[2], "hist")

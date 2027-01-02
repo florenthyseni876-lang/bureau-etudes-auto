@@ -10,6 +10,9 @@ extends Node
 ## Résultats : console et godot/tests/resultats.txt (ignoré par git). Ligne de bilan : « N test(s), M échec(s) ».
 
 const DOSSIER := "res://tests/domaines/"
+## Règles proposées au joueur et pas encore dans le jeu : leurs essais sont écrits d'avance, et échouent tant que la règle n'y est pas.
+## Jamais dans la suite ; `… lancer.tscn -- --en-attente` les lance seuls. Une règle acceptée : son essai passe dans tests/domaines/.
+const ATTENTE := "res://tests/en_attente/"
 
 var resultats: Array[String] = []
 var echecs := 0
@@ -25,13 +28,14 @@ func _ready() -> void:
 ## Suites trouvées : [[nom du domaine, SuiteTests]], dans l'ordre alphabétique (noyau inclus).
 func _suites() -> Array:
 	var noms: Array[String] = []
-	for f in DirAccess.get_files_at(DOSSIER):
+	var dossier := ATTENTE if "--en-attente" in OS.get_cmdline_user_args() else DOSSIER
+	for f in DirAccess.get_files_at(dossier):
 		if f.ends_with(".gd"):
 			noms.append(f.get_basename())
 	noms.sort()
 	var suites := []
 	for n in noms:
-		var script: GDScript = load(DOSSIER + n + ".gd")
+		var script: GDScript = load(dossier + n + ".gd")
 		if script == null or not script.can_instantiate():
 			push_error("%s : script illisible (erreur de syntaxe ?)" % n)
 			echecs += 1

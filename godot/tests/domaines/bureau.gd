@@ -30,8 +30,10 @@ func tests() -> Array:
 		["Bureau d'études depuis le menu principal : la partie enregistrée reste intacte, le projet est gardé à part", _test_menu_libre],
 		["Quitter le jeu depuis le mode libre du menu : partie identique octet pour octet, projet gardé", _test_quitter_libre],
 		["Plus grande interface à 1280 × 720 : conception, chiffres, banc et montage tiennent dans l'écran", _test_grande_interface],
+		["« Prochain événement » : dit toujours pourquoi il s'arrête, aucune décision sautée, jamais de faillite sans arrêt avant", _test_prochain_evenement],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 		["Marque fondée de nos jours : la voiture proposée au départ peut se vendre ; une norme oubliée se lit à l'étape où elle se corrige, pas à la dernière", _test_homologation],
+		["Terrain réservé : 5 000 € comptés dans les 48 000 € et rendus si l'on renonce ; le chantier avance à 50 et 75 %, sans reculer ; partie relue", _test_terrain_reserve],
 		["Marque installée sur le terrain industriel : une usine à son nom, solide et éclairée, plus rien « à vendre » ; faillite : le terrain revient à la vente ; partie rechargée : l'usine revient", _test_enseigne_siege],
 		["Pages du constructeur courtes : à l'écran ce qui sert à choisir, le reste derrière « Détails », qui reste ouvert et garde la sélection", _test_pages_courtes],
 		["De l'usine achetée à la marque : l'objectif dit où la fonder, et reste quand on redevient salarié ; usine pleine : agrandir, attendre les travaux, ou seulement les prix", _test_objectif_marque],
@@ -575,11 +577,15 @@ func _test_vingt_ans() -> Array:
 		MarketingBE.decider(e, 0)
 	ecran.actualiser()
 	await _images(30)
+	for h: Dictionary in e.G.hist:            # seule chose qui change en ville : sa part des bénéfices, chaque année (PaieFondateur)
+		ville[2] += float(PaieFondateur.part(float(h.profit))[1])
+	if absf(Partie.argent - float(ville[2])) < 1.0:
+		ville[2] = Partie.argent
 	if [Partie.jour, Partie.minute, Partie.argent, jeu.mode] != ville or not place.is_equal_approx(jeu.voiture.global_position):
 		err.append("la ville a bougé pendant ce temps : %s → %s" % [ville, [Partie.jour, Partie.minute, Partie.argent, jeu.mode]])
 	ecran.appuyer("Retour en ville")
 	await _images(3)
-	if Interface.bloque_le_jeu() or jeu.get_tree().paused or not jeu.hud.visible or Partie.argent != 4321.0:
+	if Interface.bloque_le_jeu() or jeu.get_tree().paused or not jeu.hud.visible or Partie.argent != ville[2]:
 		err.append("retour en ville : panneau %s, pause %s" % [Interface.bloque_le_jeu(), jeu.get_tree().paused])
 	# vrai fichier de partie, puis une partie neuve, puis chargement
 	var fichier := "user://test_marque.json"
@@ -1929,6 +1935,95 @@ func _test_objectif_marque() -> Array:
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
 
 
+func _test_terrain_reserve() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var r := {}
+	var z := Monde.zone("terrain")
+	var vieille := jeu.ville.get_node("EnseigneTerrain") as Node3D
+	var conteneur := jeu.ville.get_node("ChantierTerrain") as Node3D
+	var plein := func(u: float, v: float) -> bool:
+		var q := PhysicsPointQueryParameters3D.new()
+		q.position = Monde.loc(z, u, v) + Vector3(0, 1.0, 0)
+		q.collision_mask = Outils3D.COUCHE_MURS
+		return not jeu.get_world_3d().direct_space_state.intersect_point(q, 1).is_empty()
+	# ancienne partie, ou simple mécanicien : rien
+	Partie.argent = 20000.0
+	r.pas_encore = not TerrainReserve.possible(car) and not TerrainReserve.reserver(car, "Vallon") and car.immo.chantier == null and Partie.argent == 20000.0
+	car.embaucher("ing")
+	Partie.argent = 4999.0
+	r.trop_pauvre = not TerrainReserve.reserver(car, "Vallon") and Partie.argent == 4999.0
+	Partie.argent = 20000.0
+	r.sans_nom = not TerrainReserve.reserver(car, "  ")
+	# par la vraie fenêtre
+	var p := PanneauxImmo.terrain(car)
+	(p.find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Automobiles Vallon"
+	r.bouton = p.appuyer("Réserver le terrain")
+	await _images(4)
+	r.reserve = Partie.argent == 15000.0 and not TerrainReserve.reserver(car, "Autre") and Partie.argent == 15000.0
+	r.dit = "Réuni : 20\u202f000,00 €" in MotsBE.lu(_p()) and "dont 5\u202f000,00 €" in MotsBE.lu(_p())
+	Interface.fermer_tout()
+	r.panneau = z.court == "Terrain réservé" and "Automobiles Vallon" in z.nom and not vieille.visible and conteneur.visible and car.immo.chantier.etape == 1
+	# l'argent rentre : fondations, puis charpente ; il ressort : le chantier reste
+	var laissee := jeu.ajouter_voiture(Color.WHITE, Monde.loc(z, -6.0, 24.0), 0.0)
+	Partie.gagner(3999.0)
+	await _images(3)
+	r.pas_a_49 = car.immo.chantier.etape == 1
+	Partie.gagner(1.0)
+	await _images(3)
+	r.a_50 = car.immo.chantier.etape == 2 and not conteneur.visible and plein.call(0.0, ChantierMarque.CLOTURE) and not plein.call(0.0, 4.0) and not plein.call(0.0, 10.0)
+	var sortie := laissee.global_position - Monde.loc(z, 0.0, ChantierMarque.CLOTURE)
+	r.voiture_sortie = Vector2(sortie.x, sortie.z).dot(z.n) > 1.0      # devant la clôture, ou dans la rue
+	Partie.gagner(12000.0)
+	await _images(3)
+	r.a_75 = car.immo.chantier.etape == 3
+	Partie.depenser(30000.0)
+	await _images(3)
+	r.acquis = car.immo.chantier.etape == 3 and Partie.argent == 1000.0
+	# relue
+	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
+	TerrainReserve.annuler(car)
+	await _images(3)
+	r.rendu = Partie.argent == 6000.0 and not TerrainReserve.annuler(car) and Partie.argent == 6000.0 and vieille.visible and conteneur.visible and z.court == "Terrain à vendre" \
+		and not is_instance_valid(car.immo.chantier) and not plein.call(0.0, ChantierMarque.CLOTURE)
+	car.lire(d)
+	await _images(3)
+	r.relue = car.immo.chantier != null and car.immo.chantier.etape == 3 and TerrainReserve.acompte(car) == 5000.0
+	var vieux := d.duplicate(true)
+	vieux.erase("terrain")
+	car.lire(vieux)
+	await _images(3)
+	r.ancienne_partie = not TerrainReserve.reserve(car) and vieille.visible and not is_instance_valid(car.immo.chantier)
+	car.lire(d)
+	# 43 000 € en poche et 5 000 € versés : c'est assez, et la marque reçoit tout
+	jeu.atelier.reputation = 85.0
+	car.c.grade = 1
+	Partie.argent = 42999.0
+	r.il_manque_un_euro = not car.peut_fonder(48000.0)
+	Partie.argent = 43000.0
+	r.compte = car.peut_fonder(48000.0)
+	var attendu := 48000.0 + car.investisseurs()
+	r.fondee = car.fonder_marque("") and absf(float(car.marque.G.cash) - attendu) < 1.0 and Partie.argent == 0.0 and float(car.c.foundedIn.apport) == 48000.0 and car.marque.G.co == "Automobiles Vallon"
+	await _images(3)
+	r.usine = car.immo.usine != null and not is_instance_valid(car.immo.chantier) and not TerrainReserve.annuler(car) and Partie.argent == 0.0
+	car.clore_marque()
+	await _images(3)
+	r.apres_faillite = z.court == "Terrain à vendre" and vieille.visible
+	# fondée dans une usine achetée : l'acompte rejoint l'apport aussi
+	car.embaucher("ing")
+	car.c.grade = 1
+	car.immo.s.owned["usine1"] = {"mode": "cash", "day": 1}
+	Partie.argent = 20000.0
+	TerrainReserve.reserver(car, "Vallon Deux")
+	attendu = 20000.0 + car.investisseurs()
+	r.en_usine = car.fonder_marque("Vallon Deux", "usine1") and absf(float(car.marque.G.cash) - attendu) < 1.0
+	await _images(3)
+	r.terrain_libre = z.court == "Terrain à vendre" and not is_instance_valid(car.immo.chantier)
+	car.clore_marque()
+	jeu.retirer_voiture(laissee)
+	var faux := r.keys().filter(func(k: String) -> bool: return not r[k])
+	return [faux.is_empty(), "%d vérifications ; faux : %s" % [r.size(), faux]]
+
+
 func _test_enseigne_siege() -> Array:
 	var car: Carriere = jeu.get_meta("carriere")
 	var z := Monde.zone("terrain")
@@ -2192,3 +2287,89 @@ func _test_fin_de_journee_coupee() -> Array:
 		Sauvegarde.effacer()
 		Sauvegarde.fichier = garde
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+func _marque_essai(graine: int, cash: float) -> EntrepriseBE:
+	var e := EntrepriseBE.new()
+	e.graine = graine
+	e.fonder({"co": "Essai", "y": 2026, "cash": cash, "debt": 0.0, "fac": 2, "rep": 42.0})
+	e.proposer()
+	e.lancer_modele("Modèle 1", ConceptionBE.prix_conseille(e))
+	e.G.wiz = null
+	return e
+
+
+## Ferme ce qui s'est ouvert par-dessus (lancement, course, décision).
+func _revenir(ecran: Panneau) -> void:
+	for k in 30:
+		if Interface.panneau_actif() == ecran or Interface.panneau_actif() == null:
+			return
+		var marque: EntrepriseBE = (jeu.get_meta("carriere") as Carriere).marque
+		if not MarketingBE.decision(marque).is_empty():
+			MarketingBE.decider(marque, int(MarketingBE.decision(marque).get("def", 0)))      # sans réponse, la question se rouvre
+		Interface.panneau_actif().fermer()
+		await get_tree().create_timer(0.1).timeout
+
+
+func _test_prochain_evenement() -> Array:
+	var r := {"avance": true, "dit": true, "rien_saute": true, "faillite_prevenue": true}
+	var raisons := {}
+	var faillites := 0
+	var presses := 0
+	for cas: Array in [[11, 1.2e8], [12, 1.2e8], [13, 6e8], [14, 1.2e7], [15, 2e7]]:
+		var e := _marque_essai(cas[0], cas[1])
+		for i in 50:
+			var avant := e.trimestre_absolu()
+			var decouvert := int(e.G.negQ) > 0
+			var x := ProchainEvenementBE.avancer(e)
+			presses += 1
+			r.avance = r.avance and int(x.n) >= 1 and int(x.n) <= 20 and (e.G.over or e.trimestre_absolu() - avant == int(x.n))
+			r.dit = r.dit and str(x.t) != "" and str(x.d) != ""
+			for t: String in [x.t] + x.aussi:
+				raisons[t] = raisons.get(t, 0) + 1
+			if e.G.over:
+				faillites += 1
+				r.faillite_prevenue = r.faillite_prevenue and decouvert and int(x.n) == 1
+				break
+			# une décision ou une course n'attend jamais depuis plus d'un trimestre
+			if not MarketingBE.decision(e).is_empty():
+				r.rien_saute = r.rien_saute and (e.G.news as Array).any(func(y: Dictionary) -> bool: return "Décision à prendre" in y.t and int(y.y) * 4 + int(y.q) >= e.trimestre_absolu() - 1)
+				MarketingBE.decider(e, int(MarketingBE.decision(e).get("def", 0)))
+			e.G.pendingNews = []
+			CompetitionBE.etat(e).show = []
+			if i == 12 and cas[0] == 13:             # il renouvelle sa gamme et retire l'ancien modèle
+				e.arreter(e.en_vente()[0])
+			if i == 14 and cas[0] == 13:
+				e.proposer()
+				e.lancer_modele("Modèle 2", ConceptionBE.prix_conseille(e))
+				e.G.wiz = null
+	for mot: String in ["Une décision vous attend", "Vos ventes baissent", "vous dépasse", "usine tourne à plein", "est en vente", "L'argent va manquer", "Aucune voiture à vendre"]:
+		r[mot] = raisons.keys().any(func(t: String) -> bool: return mot in t)
+	r.faillites_vues = faillites >= 1
+	# l'écran : le bouton, la raison en haut du quartier général, et la sélection qui reste pour appuyer encore
+	var car: Carriere = jeu.get_meta("carriere")
+	car.marque = _marque_essai(11, 1.2e8)
+	car.marque.G.spd = 0.0
+	var ecran := EcranMarque.ouvrir(car, 4)
+	await _images(2)
+	ecran.appuyer("Prochain événement")
+	await _images(3)
+	await _revenir(ecran)
+	r.ecran = ecran.onglet_courant() == 0 and "Arrêt : " in MotsBE.lu(ecran) and "passé" in MotsBE.lu(ecran)
+	var bouton: Button = ecran._pied.get_children().filter(func(b: Node) -> bool: return b is Button and (b as Button).text == "Prochain événement")[0]
+	bouton.grab_focus()
+	car.marque.G.pendingNews = []
+	ecran.prochain_evenement()
+	await _revenir(ecran)
+	r.selection = bouton.has_focus()
+	ecran.avancer(1)
+	r.efface = ecran._arret.is_empty()
+	await _revenir(ecran)
+	var t0 := car.marque.trimestre_absolu()
+	car.marque.G.negQ = 1                    # à découvert : il demande avant
+	ecran.prochain_evenement()
+	await _images(2)
+	r.prevenu = car.marque.trimestre_absolu() == t0 and Interface.panneau_actif() != ecran and "faillite" in MotsBE.lu(Interface.panneau_actif())
+	Interface.fermer_tout()
+	var faux := r.keys().filter(func(k: String) -> bool: return not r[k])
+	return [faux.is_empty(), "faux : %s ; %d pressions, %d faillites ; %s" % [faux, presses, faillites, raisons]]
