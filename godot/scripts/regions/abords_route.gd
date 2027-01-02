@@ -186,7 +186,7 @@ static func _talus(e: Dictionary, s0: float, s1: float, racine: Node3D, regions:
 	st.generate_normals()
 	if materiau_talus == null:
 		materiau_talus = ShaderMaterial.new()
-		materiau_talus.shader = preload("res://scripts/regions/talus.gdshader")
+		materiau_talus.shader = load("res://scripts/regions/talus.gdshader") as Shader
 	var mi := MeshInstance3D.new()
 	mi.name = "Talus"
 	mi.mesh = st.commit()
