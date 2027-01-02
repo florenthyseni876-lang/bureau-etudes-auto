@@ -175,6 +175,8 @@ static func _champs(racine: Node3D, dec: DecorRegion, rng: RandomNumberGenerator
 			var col := Monde.couleur(culture[0]).srgb_to_linear()
 			col.a = culture[1]
 			var r := Rect2(c - taille * 0.5, taille)
+			if float(culture[1]) > 0.25:
+				regions.cultures.append(r)
 			st.set_normal(Vector3.UP)
 			st.set_color(col)
 			for p: Vector2 in [r.position, Vector2(r.end.x, r.position.y), r.end, r.position, r.end, Vector2(r.position.x, r.end.y)]:
@@ -191,7 +193,7 @@ static func _champs(racine: Node3D, dec: DecorRegion, rng: RandomNumberGenerator
 	mi.name = "Champs"
 	mi.mesh = st.commit()
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://scripts/regions/champ.gdshader")
+	mat.shader = load("res://scripts/regions/champ.gdshader") as Shader
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	racine.add_child(mi)

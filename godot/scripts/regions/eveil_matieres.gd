@@ -43,7 +43,7 @@ static func _matiere(programme: Shader) -> ShaderMaterial:
 static func _quai() -> GeometryInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = PlaneMesh.new()
-	mi.material_override = _matiere(preload("res://scripts/regions/quai_sol.gdshader"))
+	mi.material_override = _matiere(load("res://scripts/regions/quai_sol.gdshader") as Shader)
 	return mi
 
 
@@ -80,5 +80,5 @@ static func _relief() -> GeometryInstance3D:
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
 	var mi := MeshInstance3D.new()
 	mi.mesh = am
-	mi.material_override = _matiere(preload("res://scripts/regions/relief.gdshader"))
+	mi.material_override = _matiere(load("res://scripts/regions/relief.gdshader") as Shader)
 	return mi
