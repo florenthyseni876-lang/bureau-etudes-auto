@@ -295,6 +295,8 @@ func _dernier_trimestre(o: Container) -> void:
 		return
 	var q: Dictionary = e.G.lastQ
 	var d := "dont usine %s" % e.argent(-float(q.upk))
+	if float(q.get("frais", 0.0)) > 0.5:
+		d += " · frais de la marque %s" % e.argent(-float(q.frais))
 	if float(q.int) > 0.5:
 		d += " · intérêts %s" % e.argent(-float(q.int))
 	if q.get("mk") != null and float(q.mk.total) > 0.0:
@@ -461,7 +463,7 @@ func _usine(o: Container) -> void:
 	var f := int(G.fac)
 	var q: Dictionary = G.get("lastQ", {})
 	var u := float(q.units) * 4.0 / float(q.cap) if not q.is_empty() and float(q.cap) > 0.0 else 0.0
-	var v := carte_boutons(o, "%s · %s voitures par an" % [usines[f][0], n(usines[f][1])], "Charges fixes %s par an. Utilisée à %s %% au dernier trimestre." % [e.argent(EntrepriseBE.charges_usine(f, y)), n(u * 100.0)], [], [])
+	var v := carte_boutons(o, "%s · %s voitures par an" % [usines[f][0], n(usines[f][1])], "Charges fixes %s par an. Utilisée à %s %% au dernier trimestre." % [e.argent(MarcheDurBE.charges(e, f, y)), n(u * 100.0)], [], [])
 	jauge(v, u, ORANGE if u > 0.95 else BLEU)
 	if _message != "":
 		note(o, _message, ORANGE)
@@ -469,7 +471,7 @@ func _usine(o: Container) -> void:
 	if G.build != null:
 		note(o, "Construction en cours : %s, mise en service dans %d trimestre%s." % [usines[int(G.build.l)][0], int(G.build.left), "s" if int(G.build.left) > 1 else ""])
 	elif f + 1 < usines.size():
-		carte_boutons(o, "Agrandir : %s" % usines[f + 1][0], "%s voitures par an · 3 trimestres de travaux." % n(usines[f + 1][1]), [["Investissement", e.argent(EntrepriseBE.cout_usine(f + 1, y))], ["Charges fixes", "%s par an" % e.argent(EntrepriseBE.charges_usine(f + 1, y))]], [["Construire", func() -> void:
+		carte_boutons(o, "Agrandir : %s" % usines[f + 1][0], "%s voitures par an · 3 trimestres de travaux." % n(usines[f + 1][1]), [["Investissement", e.argent(EntrepriseBE.cout_usine(f + 1, y))], ["Charges fixes", "%s par an" % e.argent(MarcheDurBE.charges(e, f + 1, y))]], [["Construire", func() -> void:
 			_message = e.agrandir_usine()
 			actualiser(), not G.over]])
 	else:
@@ -513,6 +515,9 @@ func _marche(o: Container) -> void:
 	titre_section(o, "Le marché en %d" % int(G.y))
 	tuiles(o, [["Voitures neuves par an", n(vol, -2), "marché perturbé cette année" if (OutilsBE.table("SHOCK") as Dictionary).has(str(int(G.y))) else ""], ["Concurrents", n(EntrepriseBE.val("NCOMP", y)), "marques en activité, dont %d constructeurs connus" % RivauxBE.vivants(e).size()],
 		["Voiture populaire", e.argent(EntrepriseBE.prix_repere(y)), "prix moyen, en %s" % EntrepriseBE.nom_monnaie(y)], ["Votre part", n(float(G.lastQ.units) * 4.0 / vol * 100.0, 2) + " %" if G.has("lastQ") else "—", "au dernier trimestre"]])
+	var perdu := 1.0 - MarcheDurBE.reste(e, float(G.lastQ.units) * 4.0 / vol) if G.has("lastQ") else 0.0
+	if perdu >= 0.01:
+		note(o, "Vos concurrents réagissent à votre taille : environ %s %% de clients en moins." % n(perdu * 100.0), ORANGE)
 	var clients := bloc(o, "Ce que les clients attendent")
 	note(o, "Voiture moyenne de chaque clientèle en %d : faites mieux pour l'attirer." % int(G.y))
 	var li := []

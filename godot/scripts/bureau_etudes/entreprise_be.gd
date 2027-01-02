@@ -334,7 +334,7 @@ func age(m: Dictionary) -> float:
 
 
 func f_age(m: Dictionary) -> float:
-	var a := age(m)
+	var a := MarcheDurBE.age(self, age(m))
 	return 1.1 if a < 1.0 else (1.1 - 0.06 * a if a < 8.0 else maxf(0.1, 0.62 - 0.045 * (a - 8.0)))
 
 
@@ -425,7 +425,7 @@ func demande(modeles: Array, y: float) -> Array:
 			var d := vol * float(sh[i]) * affinite(seg, modeles[j].met.body, y) * float(a2[j]) / somme
 			out[j].seg[seg.k] = d
 			out[j].tot = float(out[j].tot) + d
-	return MarketingBE.demande(self, modeles, out, y)
+	return MarcheDurBE.demande(self, MarketingBE.demande(self, modeles, out, y), y)
 
 
 # ═══════════ Presse ═══════════
@@ -805,6 +805,7 @@ func trimestre() -> void:
 	else:
 		G.negQ = 0
 	RivauxBE.trimestre(self, y)
+	MarcheDurBE.prevenir(self)
 	G.q = int(G.q) + 1
 	if G.q > 3:
 		_nouvel_an()
@@ -845,15 +846,18 @@ func _ventes(y: float) -> void:
 	for m: Dictionary in G.models:
 		if m.st != "prod":
 			m.last = null
-	var charges := charges_usine(int(G.fac), y) / 4.0
+	var charges := MarcheDurBE.charges(self, int(G.fac), y) / 4.0
+	var frais := MarcheDurBE.frais(self, rev)
 	var interets := float(G.debt) * 0.06 / 4.0
-	var profit := rev - cout - charges - interets
+	var profit := rev - cout - charges - interets - frais
 	G.cash = float(G.cash) + profit
 	G.acc.rev = float(G.acc.rev) + rev
-	G.acc.cost = float(G.acc.cost) + cout + charges + interets
+	G.acc.cost = float(G.acc.cost) + cout + charges + interets + frais
 	G.acc.units = float(G.acc.units) + unites
 	G.acc.profit = float(G.acc.profit) + profit
 	G.lastQ = {"rev": rev, "cost": cout, "upk": charges, "int": interets, "profit": profit, "units": unites, "cap": cap * 4.0}
+	if frais > 0.0:
+		G.lastQ.frais = frais
 
 
 func _nouvel_an() -> void:

@@ -242,6 +242,7 @@ func fonder_marque(nom: String, usine := "") -> bool:
 	c.founded = nom
 	c.foundedIn = {"id": usine, "usine": str(i.nom) if usine != "" else "le terrain industriel", "fac": fac, "apport": perso, "investisseurs": investisseurs_annonces(perso, apport), "day": jour()}
 	marque.fonder({"co": nom, "y": annee_fondation(), "cash": perso + apport, "debt": dettes, "fac": fac, "rep": ReglesAtelier.rond(30.0 + clampf(reputation(), 0.0, 100.0) * 0.2)})
+	MarcheDurBE.commencer(marque, true)
 	immo.maj_monde()
 	Partie.emettre("carriere:emploi", {"id": "fondateur"})
 	Partie.emettre("carriere:marque", {"nom": nom, "usine": usine})
@@ -1340,6 +1341,7 @@ func lire(d: Dictionary) -> void:
 	marque = EntrepriseBE.new()
 	if c.get("marque") is Dictionary:
 		marque.lire(c.marque)
+		MarcheDurBE.commencer(marque, false)      # marque fondée avant cette règle : elle vient peu à peu
 	c.erase("marque")
 	if c.coin == null:
 		c.coin = c.emp == "patron"
