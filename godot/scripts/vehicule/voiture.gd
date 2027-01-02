@@ -262,6 +262,8 @@ func _physics_process(delta: float) -> void:
 			if vitesse_choc > 1.5:
 				choc_recent = maxf(choc_recent, vitesse_choc)
 				choc.emit(vitesse_choc)
+				if vitesse_choc > 1.5 and (son._choc < 0.001 or vitesse_choc > 4.0):
+					son.choquer(vitesse_choc)
 				if pilote:
 					# retour de force à la manette : secousse proportionnelle au choc
 					var f := clampf(vitesse_choc / 12.0, 0.2, 1.0)
