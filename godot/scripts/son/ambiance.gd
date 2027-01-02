@@ -55,6 +55,8 @@ const DE_LA_VILLE := ["oiseau", "pigeon", "klaxon", "passage", "voix", "chien", 
 const COTES := ["AmbianceExterieur", "AmbianceGauche", "AmbianceDroite"]
 const FORCES_CONTINUES := {"eau": 0.4, "terrasse": 0.4}
 const VARIANTES := 3
+## Bruits qui reviennent le plus en dix minutes : six variantes, les autres trois.
+const NOMBREUX := ["oiseau", "pigeon", "moineau", "pinson", "merle", "mesange", "rougegorge", "pas", "voix", "passage", "voiture_rapide", "cliquet", "cle_a_chocs"]
 const VILLE := Rect2(-310, -310, 620, 620)
 const REGIONS := {"banlieue": "pavillons", "campagne": "campagne", "montagne": "campagne", "port": "industrie"}
 const BRUME_ROUTE := 300.0       ## m : au-delà, une route rapide ne s'entend plus
@@ -179,7 +181,7 @@ static func _calculer_sons() -> void:
 			if not _un_son(_cache, nom, func() -> AudioStreamWAV: return SyntheAmbiance.wav(_synthe.call(nom), true)):
 				return
 		for nom: String in DE_LA_VILLE:
-			for k in VARIANTES:
+			for k in variantes(nom):
 				if not _un_son(_cache, "%s_%d" % [nom, k], func() -> AudioStreamWAV: return SyntheAmbiance.wav(_synthe.call(nom))):
 					return
 		for nom: String in ["porte_bus_ouvre", "porte_bus_ferme"]:
@@ -199,7 +201,7 @@ static func _calculer_sons() -> void:
 			return
 	for nom: String in EVENEMENTS:
 		if nom not in DE_LA_VILLE:
-			for k in VARIANTES:
+			for k in variantes(nom):
 				if not _un_son(_cache_lieux, "%s_%d" % [nom, k], func() -> AudioStreamWAV: return SyntheAmbiance.wav(lieux.call(nom))):
 					return
 	_complet_lieux = true
@@ -589,15 +591,20 @@ func _tirer_evenements(e: Dictionary) -> void:
 				jouer(nom, float(d[2]), "AmbianceInterieur" if lieu in INTERIEURS else COTES[_rng.randi() % COTES.size()])
 
 
+static func variantes(nom: String) -> int:
+	return VARIANTES * 2 if nom in NOMBREUX else VARIANTES
+
+
 static func _facteur(d: Array, e: Dictionary) -> float:
 	return float(d[1][0]) + float(d[1][1]) * float(e.moments[d[1][2]])
 
 
 ## Joue un événement sur un lecteur libre, avec une autre variante que la dernière fois. Faux si rien n'est joué.
 func jouer(nom: String, db: float = -14.0, bus_nom: String = "AmbianceExterieur") -> bool:
-	var n: int = (int(_dernieres.get(nom, _rng.randi() % VARIANTES)) + 1 + _rng.randi() % (VARIANTES - 1)) % VARIANTES
+	var v := variantes(nom)
+	var n: int = (int(_dernieres.get(nom, _rng.randi() % v)) + 1 + _rng.randi() % (v - 1)) % v
 	var flux: AudioStreamWAV = _sons.get("%s_%d" % [nom, n])
-	if flux == null or nom in SEULS and _lecteurs.any(func(l: AudioStreamPlayer) -> bool: return l.playing and range(VARIANTES).any(func(k: int) -> bool: return l.stream == _sons.get("%s_%d" % [nom, k]))):
+	if flux == null or nom in SEULS and _lecteurs.any(func(l: AudioStreamPlayer) -> bool: return l.playing and range(v).any(func(k: int) -> bool: return l.stream == _sons.get("%s_%d" % [nom, k]))):
 		return false
 	for l in _lecteurs:
 		if not l.playing:
@@ -625,7 +632,7 @@ func _placer_sources(e: Dictionary) -> void:
 			var choix: String = ["cle_a_chocs", "cliquet", "chute_outil", "compresseur"][_rng.randi() % 4] if src.type == "atelier" else ("marteau" if src.type == "chantier" else ["radio_police", "radio_police", "portiere"][_rng.randi() % 3])
 			if not _sons.has(choix + "_0"):
 				continue
-			s.stream = _sons.get("%s_%d" % [choix, _rng.randi() % VARIANTES])
+			s.stream = _sons.get("%s_%d" % [choix, _rng.randi() % variantes(choix)])
 			s.volume_db = -6.0
 			s.play()
 
@@ -697,7 +704,7 @@ func enregistrer(lieu: String, secondes: float, chemin: String, graine: int = 7)
 			var d: Array = EVENEMENTS[nom]
 			for ou: String in d[0]:
 				if rng.randf() < float(d[0][ou]) / 60.0 * PAS_ANALYSE * float(e.poids.get(ou, 0.0)) * _facteur(d, e) and _sons.has(nom + "_0"):
-					var s := _echantillons(_sons["%s_%d" % [nom, rng.randi() % VARIANTES]])
+					var s := _echantillons(_sons["%s_%d" % [nom, rng.randi() % variantes(nom)]])
 					var g := db_to_linear(float(d[2]) + rng.randf_range(-3.0, 2.0))
 					var debut := int(t * SyntheAmbiance.FREQ)
 					for i in mini(s.size(), n - debut):
