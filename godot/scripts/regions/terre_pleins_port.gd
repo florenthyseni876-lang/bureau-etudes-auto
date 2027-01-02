@@ -37,28 +37,43 @@ static func emprises() -> Array[Rect2]:
 	return l
 
 
-static func construire(m: RouteMaillage, racine: Node3D, conteneurs: Array, regions: Regions) -> DecorRegion:
+## `bati` : les volumes du port, que rejoignent les blocs posés ici (aucun appel de plus).
+static func construire(m: RouteMaillage, racine: Node3D, conteneurs: Array, bati: Batiments, regions: Regions) -> DecorRegion:
 	var dec := DecorRegion.new(racine, 7011)
+	var a_lui := dec.batiments
+	dec.batiments = bati
 	dec.portee_fixe = PORTEE
 	dec.portee_arbres = 260.0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7011
 	for r in CONTENEURS:
 		_conteneurs(m, dec, rng, r, conteneurs)
+		if not await regions.tranche():
+			return dec
 	for r in REMORQUES:
 		_remorques(m, dec, rng, r, conteneurs)
-	if not await regions.tranche():
-		return dec
+		if not await regions.tranche():
+			return dec
 	for r in TUBES:
 		_tubes(dec, rng, r)
+		if not await regions.tranche():
+			return dec
 	for r in TOURETS:
 		_tourets(dec, rng, r)
+		if not await regions.tranche():
+			return dec
 	for r in VRAC:
 		_vrac(dec, r)
+		if not await regions.tranche():
+			return dec
 	for r in CAISSES:
 		_caisses(m, dec, rng, r)
+		if not await regions.tranche():
+			return dec
 	for e in ENGINS:
 		_engin(dec, Vector2(e[0], e[1]), e[2], e[3])
+		if not await regions.tranche():
+			return dec
 	_marquages(m)
 	if not await regions.tranche():
 		return dec
@@ -72,11 +87,18 @@ static func construire(m: RouteMaillage, racine: Node3D, conteneurs: Array, regi
 		return dec
 	for b in BANDES:
 		_bande(m, dec, rng, b)
+	await _arrieres(m, dec, rng, conteneurs, regions)
+	dec.batiments = a_lui
 	return dec
 
 
 static func _boite(dec: DecorRegion, taille: Vector3, pos: Vector3, c: Color, rugosite: float = 0.8) -> MeshInstance3D:
 	return Outils3D.boite(dec.fixe, taille, pos, Outils3D.materiau(c, rugosite))
+
+
+## Le même, sans matière à lui : il rejoint le bâti du port, un seul appel pour tout.
+static func _bloc(dec: DecorRegion, taille: Vector3, pos: Vector3, c: Color) -> void:
+	RegionPort._uni(dec.batiments, pos, taille, c)
 
 
 static func _trait(m: RouteMaillage, r: Rect2, c := Color(0.72, 0.58, 0.1, 0.0)) -> void:
@@ -114,11 +136,12 @@ static func _remorques(m: RouteMaillage, dec: DecorRegion, rng: RandomNumberGene
 			continue
 		var x := r.position.x + (i + 0.5) * 4.2
 		var z := r.position.y + 7.2 + rng.randf_range(-0.4, 0.4)
-		_boite(dec, Vector3(1.0, 0.3, 13.4), Vector3(x, 1.0, z), Color(0.16, 0.17, 0.19))
+		_bloc(dec, Vector3(1.0, 0.3, 13.4), Vector3(x, 1.0, z), Color(0.16, 0.17, 0.19))
 		for s: float in [-1.0, 1.0]:
-			_boite(dec, Vector3(0.14, 1.0, 0.14), Vector3(x + s * 0.8, 0.5, z - 4.2), Color(0.3, 0.31, 0.33))
+			_bloc(dec, Vector3(0.14, 1.0, 0.14), Vector3(x + s * 0.8, 0.5, z - 4.2), Color(0.3, 0.31, 0.33))
 			for rz: float in [3.6, 4.9]:
 				var roue := Outils3D.cylindre(dec.fixe, 0.5, 0.35, Vector3(x + s * 1.02, 0.5, z + rz), pneu, 12)
+				(roue.mesh as CylinderMesh).rings = 0
 				roue.rotation.z = PI * 0.5
 		if rng.randf() < 0.75:
 			conteneurs.append([Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, 2.45, z)), RegionPort._teinte(rng)])
@@ -184,18 +207,19 @@ static func _caisses(m: RouteMaillage, dec: DecorRegion, rng: RandomNumberGenera
 				0:          # caisses clouées, deux traverses
 					for k in nb:
 						var y := 0.55 + k * 1.1
-						_boite(dec, Vector3(1.8, 1.0, 1.5), p + Vector3(0, y, 0), Color("b08a56").darkened(0.06 * k), 0.9)
+						_bloc(dec, Vector3(1.8, 1.0, 1.5), p + Vector3(0, y, 0), Color("b08a56").darkened(0.06 * k))
 						for s: float in [-0.6, 0.6]:
-							_boite(dec, Vector3(0.14, 1.04, 1.56), p + Vector3(s, y, 0), Color("8f6c3f"), 0.9)
+							_bloc(dec, Vector3(0.14, 1.04, 1.56), p + Vector3(s, y, 0), Color("8f6c3f"))
 				1:          # palettes filmées
 					for k in nb:
 						var y := k * 1.25
-						_boite(dec, Vector3(1.2, 0.14, 1.0), p + Vector3(0, y + 0.07, 0), Color("96744a"))
-						_boite(dec, Vector3(1.15, 1.05, 0.95), p + Vector3(0, y + 0.67, 0), [Color("c9ced1"), Color("3f6f9a"), Color("d8d2c2")][rng.randi() % 3], 0.35)
+						_bloc(dec, Vector3(1.2, 0.14, 1.0), p + Vector3(0, y + 0.07, 0), Color("96744a"))
+						_bloc(dec, Vector3(1.15, 1.05, 0.95), p + Vector3(0, y + 0.67, 0), [Color("c9ced1"), Color("3f6f9a"), Color("d8d2c2")][rng.randi() % 3])
 				_:          # grands sacs, affaissés
 					for k in mini(nb, 2):
 						var sac := Outils3D.cylindre(dec.fixe, 0.62, 1.0, p + Vector3(0, 0.5 + k * 1.0, 0), Outils3D.materiau(Color("e2dfd4"), 0.9), 8)
 						(sac.mesh as CylinderMesh).top_radius = 0.56
+						(sac.mesh as CylinderMesh).rings = 0
 			z += 2.7
 		x += 2.9
 	dec.collision(Vector3(r.get_center().x, 0.8, r.get_center().y), Vector3(r.size.x - 1.0, 1.6, r.size.y - 1.0))
@@ -474,6 +498,139 @@ static func _cuves(dec: DecorRegion) -> void:
 				_boite(dec, Vector3(0.16, nappe[3], 0.16), Vector3(x, nappe[3] * 0.5, nappe[2] + s), ACIER)
 			_boite(dec, Vector3(0.18, 0.18, 2.3), Vector3(x, nappe[3], nappe[2]), ACIER)
 			x += 8.0
+
+
+## Flancs et arrières des entrepôts : portes de service, descentes d'eau, appliques, numéro ; au pied, ce qui attend d'être trié :
+## palettes, bennes, conteneurs, remorque dételée, et un grillage entre deux cours.
+static func _arrieres(m: RouteMaillage, dec: DecorRegion, rng: RandomNumberGenerator, conteneurs: Array, regions: Regions) -> void:
+	var occupe: Array[Rect2] = emprises()
+	for b: Array in RegionPort.ENTREPOTS:
+		occupe.append(Rect2(b[0] - b[2] * 0.5, b[1] - b[3] * 0.5, b[2], b[3]))
+	for q in Monde.zones():
+		if q.region == "port":
+			occupe.append(Monde.emprise(q).grow(9.0))
+	occupe.append_array(RegionPort.PARCS)
+	var libre := func(r: Rect2) -> bool:
+		if not RegionPort.BOITE.grow(-6.0).encloses(r) or occupe.any(func(e: Rect2) -> bool: return e.grow(0.8).intersects(r)):
+			return false
+		# files de voitures garées de RegionPort._abords
+		if r.intersects(Rect2(1560, 414, 190, 32)) or r.intersects(Rect2(1798, 625, 186, 31)):
+			return false
+		for p: Vector2 in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y), r.get_center()]:
+			if not regions.reseau.plus_proche(p.x, p.y, 4.0).is_empty():
+				return false
+		return true
+	var rouille: Array[Color] = [Color("3f6a8a"), Color("7a4a34"), Color("5a6a4a"), Color("b08a2a")]
+	for b: Array in RegionPort.ENTREPOTS:
+		var w: float = b[2]
+		var d: float = b[3]
+		var h: float = b[4]
+		var c := Vector2(b[0], b[1])
+		var teinte := Monde.couleur(b[5])
+		var f := 1.0 if c.x < 1760.0 else -1.0
+		# [milieu du mur, le long, dehors, longueur]
+		for mur: Array in [[c + Vector2(0, d * 0.5), Vector2(1, 0), Vector2(0, 1), w], [c - Vector2(0, d * 0.5), Vector2(1, 0), Vector2(0, -1), w], [c - Vector2(f * w * 0.5, 0), Vector2(0, 1), Vector2(-f, 0), d]]:
+			var o: Vector2 = mur[0]
+			var l: Vector2 = mur[1]
+			var n: Vector2 = mur[2]
+			var long: float = mur[3]
+			var pose := func(u: float, e: float, y: float, tu: float, ty: float, te: float, col: Color) -> void:
+				var p := o + l * u + n * e
+				RegionPort._uni(dec.batiments, Vector3(p.x, y, p.y), Vector3(tu if l.x > 0.5 else te, ty, te if l.x > 0.5 else tu), col)
+			var k := -long * 0.5 + 2.5
+			while k < long * 0.5:
+				pose.call(k, 0.06, h * 0.5, 0.18, h - 0.3, 0.12, teinte.darkened(0.13))
+				k += 7.5
+			for u: float in [-long * 0.5 + 1.0, long * 0.5 - 1.0]:
+				pose.call(u, 0.14, h * 0.5, 0.14, h, 0.16, Color(0.33, 0.35, 0.37))
+			# bandeau de vitrage haut et deux portes de service sous leur auvent, une applique au-dessus
+			pose.call(0.0, 0.07, h - 2.3, long * 0.62, 0.9, 0.06, Color(0.16, 0.22, 0.28))
+			for u: float in [-long * 0.27, long * 0.3]:
+				pose.call(u, 0.08, 1.1, 1.1, 2.2, 0.08, Color("8a3a2a") if u < 0.0 else Color("34506a"))
+				pose.call(u, 0.5, 2.5, 1.9, 0.08, 1.0, Color(0.33, 0.35, 0.38))
+				Outils3D.boite(dec.fixe, Vector3(0.5, 0.14, 0.3), Vector3((o + l * u + n * 0.25).x, 3.1, (o + l * u + n * 0.25).y), Outils3D.materiau(Color(1.0, 0.9, 0.7), 0.5, 0.0, 0.5))
+				for s: float in [-1.1, 1.1]:
+					pose.call(u + s, 1.1, 0.5, 0.16, 1.0, 0.16, Color("d8c020"))
+			# au pied du mur, entre les portes
+			k = -long * 0.5 + 3.5
+			while k < long * 0.5 - 4.0:
+				var genre := rng.randi() % 6
+				var lg: float = [3.2, 6.4, 12.6, 4.2, 3.0, 2.5][genre]
+				var prof: float = [1.4, 2.5, 2.6, 2.2, 1.3, 1.0][genre]
+				var p := o + l * (k + lg * 0.5) + n * (2.4 + prof * 0.5)
+				var boite := Rect2(p - (l.abs() * lg + n.abs() * prof) * 0.5, l.abs() * lg + n.abs() * prof)
+				if k + lg > long * 0.5 - 1.0 or [-long * 0.27, long * 0.3].any(func(u: float) -> bool: return u > k - 1.6 and u < k + lg + 1.6) or not libre.call(boite):
+					k += 2.0
+					continue
+				var haut := 1.4
+				match genre:
+					0:
+						for i in 2:
+							var piles := rng.randi_range(4, 11)
+							for y in ceili(piles / 2.0):
+								pose.call(k + 0.7 + i * 1.5, 2.4 + 0.7, 0.14 + y * 0.3, 1.2, 0.22, 1.0, Color("9a7a50").darkened(0.06 * (y % 3)))
+							haut = maxf(haut, piles * 0.15)
+					1:          # benne ouverte, nervurée
+						var ton := rouille[rng.randi() % rouille.size()]
+						haut = 2.2
+						for s: float in [-1.0, 1.0]:
+							pose.call(k + lg * 0.5, 2.4 + prof * 0.5 + s * prof * 0.48, 1.2, lg, 1.9, 0.1, ton)
+							pose.call(k + lg * 0.5 + s * lg * 0.49, 2.4 + prof * 0.5, 1.2, 0.1, 1.9, prof, ton)
+							for i in 4:
+								pose.call(k + 0.8 + i * 1.6, 2.4 + prof * 0.5 + s * prof * 0.52, 1.2, 0.12, 1.9, 0.1, ton.darkened(0.2))
+						pose.call(k + lg * 0.5, 2.4 + prof * 0.5, 1.55, lg - 0.2, 0.5, prof - 0.2, Color("6b6256"))
+					2:          # conteneur (et parfois un second dessus)
+						if l.x > 0.5:
+							var piles := 1 + rng.randi() % 2
+							for y in piles:
+								conteneurs.append([Transform3D(Basis(), Vector3(p.x, 1.3 + y * 2.6, p.y)), RegionPort._teinte(rng)])
+							haut = piles * 2.6
+						else:
+							haut = 2.6
+							conteneurs.append([Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(p.x, 1.3, p.y)), RegionPort._teinte(rng)])
+					3:          # caisses bâchées
+						haut = 1.9
+						pose.call(k + 1.0, 2.4 + 1.1, 0.95, 1.8, 1.9, 1.9, Color("4a6a8a"))
+						pose.call(k + 3.1, 2.4 + 1.0, 0.6, 1.9, 1.2, 1.8, Color("b8a888"))
+					4:          # bacs
+						for i in 2:
+							pose.call(k + 0.75 + i * 1.45, 3.0, 0.62, 1.25, 1.1, 0.95, Color("3c4043"))
+							pose.call(k + 0.75 + i * 1.45, 3.0, 1.22, 1.3, 0.1, 1.0, [Color("2f5d3a"), Color("c7a02a")][i])
+					_:          # bobines de câble
+						haut = 1.3
+						for s: float in [-0.35, 0.35]:
+							pose.call(k + 1.2, 2.9 + s, 0.65, 1.3, 1.3, 0.1, Color("a5824f"))
+						pose.call(k + 1.2, 2.9, 0.65, 0.7, 0.7, 0.7, Color(0.12, 0.12, 0.13))
+				dec.collision(Vector3(p.x, haut * 0.5, p.y), Vector3(boite.size.x, haut, boite.size.y))
+				k += lg + rng.randf_range(1.0, 7.0)
+			if not await regions.tranche():
+				return
+		if not await regions.tranche():
+			return
+	# au milieu des grandes dalles vides : des dépôts, à douze mètres au moins de tout le reste pour qu'on roule entre eux
+	var genre := 0
+	var x := RegionPort.BOITE.position.x + 14.0
+	while x < 2000.0:
+		var z := RegionPort.BOITE.position.y + 14.0
+		while z < RegionPort.BOITE.end.y - 24.0:
+			var r := Rect2(x + rng.randf_range(0.0, 5.0), z + rng.randf_range(0.0, 5.0), 26.0, 15.0)
+			z += 19.0
+			if not libre.call(r.grow(5.5)):
+				continue
+			occupe.append(r.grow(6.5))
+			match genre % 4:
+				0:
+					_conteneurs(m, dec, rng, r, conteneurs)
+				1, 3:
+					_remorques(m, dec, rng, r, conteneurs)
+				_:
+					_caisses(m, dec, rng, Rect2(r.position, Vector2(23, 13)))
+			if genre % 2:
+				RegionPort._cloture(dec, Vector2(r.position.x - 1.0, r.end.y + 2.0), Vector2(r.end.x + 1.0, r.end.y + 2.0))
+			genre += 1
+			if not await regions.tranche():
+				return
+		x += 17.0
 
 
 ## Bande plantée au bord du trottoir : bordure, herbe, haie basse, et un arbre tous les seize mètres.

@@ -21,6 +21,7 @@ const HAMEAUX: Array[Dictionary] = [
 const CULTURES: Array = [[0xd8c060, 0.5, false], [0x7ab050, 0.0, false], [0x8a6a46, 1.0, false], [0xe8d640, 0.5, false], [0x9cc070, 0.0, true], [0xa8c878, 0.0, true], [0xc8b050, 0.5, false]]
 const GRANDES_CULTURES: Array = [[0xd8c060, 0.5], [0x7ab050, 0.0], [0x8a6a46, 1.0], [0xe8d640, 0.5], [0xc8b050, 0.5]]
 const BOIS := Color("7a5a3a")
+const TERRE := Color(0.52, 0.46, 0.365)
 
 static var _reserves: Array[Rect2] = []
 static var materiau_champs: ShaderMaterial
@@ -135,7 +136,10 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 	var nb_champs := 0
 	var n := 3 + rng.randi() % 2
 	var k := 3 + rng.randi() % 2
-	var ferme := rng.randf() < 0.35
+	var ferme := rng.randf() < 0.55
+	var bocage := Bocage.new(dec, rng.seed + 5)
+	dec.feuillus = bocage.essences          # deux essences par quartier, dans les haies comme autour des fermes
+	dec.conifere = bocage.essences[0]
 	var bosquet := rng.randf() < 0.7
 	for i in n:
 		for j in k:
@@ -151,8 +155,7 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 					if _libre(quart, 7.0, proches, regions):
 						_champ(champs, quart, GRANDES_CULTURES[rng.randi() % GRANDES_CULTURES.size()])
 						nb_champs += 1
-						if rng.randf() < 0.5:
-							_bordure(dec, quart, rng)
+						_ballots(bocage, quart, rng)
 				continue
 			if ferme:
 				ferme = false
@@ -163,8 +166,7 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 				continue
 			if bosquet:
 				bosquet = false
-				for t in 26:
-					dec.arbre(rng.randf_range(p.position.x + 6.0, p.end.x - 6.0), rng.randf_range(p.position.y + 6.0, p.end.y - 6.0), 0.9 + rng.randf() * 0.7, rng.randf() < 0.3)
+				bocage.bois(p.get_center(), p.size * rng.randf_range(0.3, 0.42), rng.randf_range(4.5, 6.5), 22)
 				continue
 			var culture: Array = CULTURES[rng.randi() % CULTURES.size()]
 			_champ(champs, p, culture)
@@ -173,8 +175,32 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 				await _pre(m, dec, p.grow(-1.0), rng, regions)
 				if Regions.ferme():
 					return
-			elif rng.randf() < 0.8:
-				_bordure(dec, p, rng)
+			else:
+				_ballots(bocage, p, rng)
+	# limites de parcelles : une haie entre deux champs, un chemin de terre le long de certaines
+	var coin := func(i: int, j: int) -> Vector2: return r.position + Vector2(i * CASE / n, j * CASE / k)
+	var fermes := dec.batiments.pleins().duplicate()
+	var vide := func(q: Rect2) -> bool:
+		return _libre(q, 5.0, proches, regions) and not fermes.any(func(b: Rect2) -> bool: return b.grow(1.5).intersects(q))
+	for i in n:
+		for j in k:
+			for cote: Array in [[coin.call(i, j), coin.call(i + 1, j)], [coin.call(i, j), coin.call(i, j + 1)]]:
+				var a: Vector2 = cote[0]
+				var b: Vector2 = cote[1]
+				var sens := (b - a).normalized()
+				var chemin := rng.randf() < 0.3
+				var ecart := sens.orthogonal() * (1.9 if chemin else 0.0)
+				bocage.limite(a + sens * 3.0 + ecart, b - sens * 3.0 + ecart, vide)
+				if chemin and vide.call(Rect2(a, Vector2.ZERO).expand(b).grow(1.5)):
+					bocage.chemin(a - ecart * 0.7, b - ecart * 0.7, TERRE)
+				if not await regions.tranche():
+					return
+	_haute_tension(bocage, r)
+	if not await regions.tranche():
+		return
+	bocage.terminer(racine, 620.0)
+	if not await regions.tranche():
+		return
 	if nb_champs > 0:
 		var mi := MeshInstance3D.new()
 		mi.name = "Champs"
@@ -199,12 +225,57 @@ static func _champ(st: SurfaceTool, p: Rect2, culture: Array) -> void:
 		st.add_vertex(Vector3(q.x, 0.012, q.y))
 
 
-## Haie au nord ou à l'ouest du champ.
-static func _bordure(dec: DecorRegion, p: Rect2, rng: RandomNumberGenerator) -> void:
-	if rng.randf() < 0.5:
-		_haie(dec, p.position + Vector2(1, -1.5), Vector2(p.end.x - 1.0, p.position.y - 1.5), rng)
-	else:
-		_haie(dec, p.position + Vector2(-1.5, 1), Vector2(p.position.x - 1.5, p.end.y - 1.0), rng)
+## Foin roulé dans les champs moissonnés.
+static func _ballots(bocage: Bocage, p: Rect2, rng: RandomNumberGenerator) -> void:
+	if minf(p.size.x, p.size.y) < 30.0 or rng.randf() > 0.34:
+		return
+	for i in rng.randi_range(5, 9):
+		bocage.ballot(Vector2(rng.randf_range(p.position.x + 6.0, p.end.x - 6.0), rng.randf_range(p.position.y + 6.0, p.end.y - 6.0)), rng.randf() * PI, Color("cdb45c"))
+
+
+## Lignes à haute tension qui traversent le pays : [départ, arrivée]. Un pylône tous les 130 m.
+const LIGNES_HT: Array = [[Vector2(-1785, -640), Vector2(980, -640)], [Vector2(-640, -1700), Vector2(-640, 1800)], [Vector2(-1040, 980), Vector2(2200, 980)]]
+const ACIER := Color("8c949a")
+
+static func _haute_tension(bocage: Bocage, r: Rect2) -> void:
+	for l: Array in LIGNES_HT:
+		var a: Vector2 = l[0]
+		var d := ((l[1] as Vector2) - a).normalized()
+		var t := d.orthogonal()
+		var haut := func(p: Vector2, y: float) -> Vector3: return Vector3(p.x, y, p.y)
+		var s := 0.0
+		while s < a.distance_to(l[1]):
+			var p := a + d * s
+			var q := a + d * (s + 130.0)
+			s += 130.0
+			if not r.has_point(p):
+				continue
+			# au bord de la route plutôt que dessus
+			for recul: float in [0.0, 12.0, -12.0, 24.0, -24.0]:
+				if Regions.instance.reseau.plus_proche(p.x + d.x * recul, p.y + d.y * recul, 9.0).is_empty():
+					p += d * recul
+					break
+			for c: Vector2 in [t + d, t - d, -t + d, -t - d]:
+				bocage.barre(haut.call(p + c * 1.9, 0.0), haut.call(p + c * 0.35, 21.0), 0.2, ACIER)
+			for y: float in [4.0, 8.5, 13.0, 17.0]:
+				var e := lerpf(1.9, 0.35, y / 21.0)
+				for c: Vector2 in [t, d]:
+					var o := c.orthogonal() * e
+					for cote: float in [-1.0, 1.0]:
+						bocage.barre(haut.call(p + o * cote - c * e, y), haut.call(p + o * cote + c * e, y + 2.0), 0.1, ACIER)
+			bocage.barre(haut.call(p, 20.8), haut.call(p, 25.0), 0.5, ACIER)
+			for y: float in [17.5, 21.0, 24.0]:
+				var e := 5.2 - absf(y - 21.0) * 0.35
+				bocage.barre(haut.call(p - t * e, y), haut.call(p + t * e, y), 0.3, ACIER)
+				for cote: float in [-1.0, 1.0]:
+					# deux demi-portées : le câble pend au milieu
+					var milieu: Vector3 = haut.call((p + q) * 0.5 + t * e * cote, y - 4.2)
+					bocage.barre(haut.call(p + t * e * cote, y - 0.9), milieu, 0.05, CABLE)
+					bocage.barre(milieu, haut.call(q + t * e * cote, y - 0.9), 0.05, CABLE)
+			bocage.dec.collision(Vector3(p.x, 2.0, p.y), Vector3(3.6, 4.0, 3.6))
+
+
+const CABLE := Color(0.13, 0.14, 0.15)
 
 
 static func _mat_champs() -> ShaderMaterial:
@@ -212,23 +283,6 @@ static func _mat_champs() -> ShaderMaterial:
 		materiau_champs = ShaderMaterial.new()
 		materiau_champs.shader = load("res://scripts/regions/champ.gdshader") as Shader
 	return materiau_champs
-
-
-## Haie le long d'un côté, avec un passage de 8 m au milieu.
-static func _haie(dec: DecorRegion, a: Vector2, b: Vector2, rng: RandomNumberGenerator) -> void:
-	var l := a.distance_to(b)
-	var d := (b - a) / l
-	var t := 1.2
-	while t < l - 1.0:
-		if absf(t - l * 0.5) > 4.0:
-			var p := a + d * t
-			dec.buisson(p.x, p.y, 1.2 + rng.randf() * 0.4, 0.95 + rng.randf() * 0.35)
-			if rng.randf() < 0.07:
-				dec.arbre(p.x, p.y, 0.9 + rng.randf() * 0.5, rng.randf() < 0.3, false)
-		t += 2.1
-	for s: Vector2 in [Vector2(0.6, l * 0.5 - 4.0), Vector2(l * 0.5 + 4.0, l - 0.6)]:
-		var c := a + d * (s.x + s.y) * 0.5
-		dec.collision(Vector3(c.x, 0.8, c.y), Vector3(absf(d.x) * (s.y - s.x) + 1.0, 1.6, absf(d.y) * (s.y - s.x) + 1.0))
 
 
 ## Pré : clôture de piquets et de fils à portail ouvert, une butte, des vaches.
@@ -612,32 +666,19 @@ static func rond_point(h: Dictionary, dec: DecorRegion) -> void:
 
 # ═══════════ Horizon ═══════════
 
-## Couronne de collines lointaines (rayon 1, mise à l'échelle de la portée de la caméra) ; rien du côté de la mer, à l'est.
+## Couronne de collines lointaines (rayon 1, mise à l'échelle de la portée de la caméra) : trois rangs, dont horizon.gdshader fait les reliefs.
 static func horizon() -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4401
-	for rang: Array in [[1.0, 0.02, 0.06, 0.0], [0.97, 0.008, 0.035, 1.0]]:
-		var n := 180
-		var hs: Array[float] = []
-		var h: float = rang[1]
-		for i in n + 1:
-			h = clampf(h + (rng.randf() - 0.5) * 0.011, float(rang[1]) * 0.4, rang[2])
-			var a := absf(wrapf(TAU * i / n, -PI, PI))
-			hs.append(h * smoothstep(0.75, 1.15, a) * smoothstep(0.0, 0.12, absf(float(i) / n - 0.0) + 0.05))
-		hs[n] = hs[0]
+	for rang: Vector2 in [Vector2(1.0, 0.0), Vector2(0.985, 0.5), Vector2(0.97, 1.0)]:
+		var n := 300
+		st.set_color(Color(rang.y, 0, 0))
 		for i in n:
 			var a0 := TAU * i / n
 			var a1 := TAU * (i + 1) / n
-			var r: float = rang[0]
-			var p0 := Vector3(cos(a0) * r, -0.01, sin(a0) * r)
-			var p1 := Vector3(cos(a1) * r, -0.01, sin(a1) * r)
-			var q0 := p0 + Vector3(0, hs[i] + 0.01, 0)
-			var q1 := p1 + Vector3(0, hs[i + 1] + 0.01, 0)
-			st.set_color(Color(rang[3], 0, 0))
-			for p: Vector3 in [p0, q0, q1, p0, q1, p1]:
-				st.add_vertex(p)
+			for q: Vector2 in [Vector2(a0, 0), Vector2(a0, 1), Vector2(a1, 1), Vector2(a0, 0), Vector2(a1, 1), Vector2(a1, 0)]:
+				st.set_uv(q)
+				st.add_vertex(Vector3(cos(q.x) * rang.x, 0.0, sin(q.x) * rang.x))
 	var mi := MeshInstance3D.new()
 	mi.name = "Horizon"
 	mi.mesh = st.commit()

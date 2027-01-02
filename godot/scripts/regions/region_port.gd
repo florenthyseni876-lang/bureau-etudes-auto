@@ -112,14 +112,17 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 		k_camion += 1
 		if not await regions.tranche():
 			return
-	var plus := await TerrePleinsPort.construire(m, racine, conteneurs, regions)
+	var plus := await TerrePleinsPort.construire(m, racine, conteneurs, dec.batiments, regions)
 	if Regions.ferme():
 		return
 	var boite := BoxMesh.new()
 	boite.size = Vector3(12.1, 2.55, 2.42)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://scripts/regions/conteneur.gdshader")
+	var carre := dec.carre
+	dec.carre = 330.0          # de grands carrés : peu d'appels, les boîtes ne pèsent rien
 	await dec.par_carres(boite, conteneurs, mat, 620.0, true)
+	dec.carre = carre
 	if Regions.ferme():
 		return
 	# lieux

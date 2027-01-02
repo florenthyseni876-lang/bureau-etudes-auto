@@ -26,6 +26,8 @@ var _paves := {}                 ## de même : cours, allées et parvis des rég
 var _devants := {}               ## de même : devant les façades d'entrée, rien de plus haut que l'herbe
 var _haies := {}                 ## feuilles des haies des régions (DecorRegion.haie) : case → tampon prêt pour le moteur
 var _haies_lues := 0
+var _hautes := {}                ## haies hautes (Bocage) : case → [a, b, hauteur, largeur, teinte]
+var _hautes_lues := 0
 var _lus := Vector4i.ZERO        ## bâtiments et sols des régions déjà rangés
 var _reserves: Array[Rect2] = [] ## devant les lieux : ni haie ni massif
 var _portes: PackedVector2Array
@@ -127,6 +129,25 @@ func _lire_les_regions() -> void:
 		if _cases.erase(k):
 			_centre = Vector2i.MAX
 		_haies_lues += 1
+	while _hautes_lues < regions.haies_hautes.size():
+		var h: Array = regions.haies_hautes[_hautes_lues]
+		_hautes_lues += 1
+		var pieds: PackedVector2Array = h[0]
+		var d: PackedFloat32Array = h[1]
+		for i in d.size() / 5:
+			var a := pieds[i * 2]
+			var b := pieds[i * 2 + 1]
+			var e := [a, b, d[i * 5], d[i * 5 + 1], Color(d[i * 5 + 2], d[i * 5 + 3], d[i * 5 + 4])]
+			var de := _case_de(Vector2(minf(a.x, b.x), minf(a.y, b.y)))
+			var vers := _case_de(Vector2(maxf(a.x, b.x), maxf(a.y, b.y)))
+			for x in range(de.x, vers.x + 1):
+				for y in range(de.y, vers.y + 1):
+					var k := Vector2i(x, y)
+					if not _hautes.has(k):
+						_hautes[k] = []
+					(_hautes[k] as Array).append(e)
+					if _cases.erase(k):
+						_centre = Vector2i.MAX
 	var nb := Vector4i(regions.batis.size(), regions.paves.size(), regions.devants.size(), regions.cultures.size())
 	if nb == _lus:
 		return
@@ -176,9 +197,10 @@ func pelouse(p: Vector2, marge: float) -> bool:
 				if r.grow(marge).has_point(p):
 					return false
 		return true
-	for r: Rect2 in _paves.get(_case_de(p), []):
-		if r.grow(marge).has_point(p):
-			return false
+	for l: Dictionary in [_paves, _cultures]:
+		for r: Rect2 in l.get(_case_de(p), []):
+			if r.grow(marge).has_point(p):
+				return false
 	return Regions.instance != null and Regions.instance.reseau.plus_proche(p.x, p.y, marge + TROTTOIR_REGION).is_empty()
 
 
@@ -210,6 +232,7 @@ func _semer(k: Vector2i) -> Array[PackedFloat32Array]:
 	var bati: Array = _batis.get(k, [])
 	var o := Vector2(k) * CASE
 	var en_ville := absf(o.x + CASE * 0.5) < 300.0 and absf(o.y + CASE * 0.5) < 300.0
+	_garnir(k, t[1])
 	# le port est tout de béton, la Corniche a son relief
 	if o.x > 1400.0 or o.y < -950.0 and not _pres_d_un_bati(k):
 		return t
@@ -274,6 +297,31 @@ func _dans_les_pelouses(case: Rect2, rng: RandomNumberGenerator, t: Array[Packed
 			var p := c + Vector2(rng.randfn(0.0, 0.7), rng.randfn(0.0, 0.7))
 			if pelouse(p, 0.1):
 				_herbe(t[2], p, rng)
+
+
+## De vraies feuilles sur les flancs et la crête des haies hautes : vues de près, elles cachent le massif peint de Bocage.
+func _garnir(k: Vector2i, tampon: PackedFloat32Array) -> void:
+	var case := Rect2(Vector2(k) * CASE, Vector2.ONE * CASE)
+	for h: Array in _hautes.get(k, []):
+		var a: Vector2 = h[0]
+		var b: Vector2 = h[1]
+		var haut: float = h[2]
+		var l := a.distance_to(b)
+		var d := (b - a) / l
+		var cote := d.orthogonal()
+		var s := 0.5
+		while s < l:
+			var p := a + d * s
+			if case.has_point(p):
+				var g := absi(hash(p))
+				var ton: Color = (h[4] as Color) * (1.3 + (g % 17) * 0.022)
+				ton.a = 1.0
+				# des arbustes serrés, chacun à sa hauteur : sur un flanc, sur l'autre, et un qui dépasse
+				for q: Array in [[0.42, g / 17 % 11, 1.0], [-0.42, g / 187 % 11, 1.0], [0.0, 11, 0.8]]:
+					var e: float = float(q[2]) * haut * (0.42 + (g / 2057 % 7) * 0.025)
+					var y := haut * lerpf(0.02, 0.56, int(q[1]) / 11.0)
+					_ajouter(tampon, p + cote * float(q[0]) * float(h[3]), g % 63 * 0.1 + int(q[1]), Vector3(e * 1.05, e, e * 1.05), y, ton * (0.82 + 0.025 * int(q[1])))
+			s += haut * 0.24
 
 
 ## Dans un cœur d'îlot aménagé (CoeursIlot), l'herbe est tondue.

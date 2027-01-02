@@ -31,6 +31,8 @@ var unites: Array[Dictionary] = []
 var batis: Array[Rect2] = []             ## bâtiments des régions construites (Verdure plante à leur pied)
 var devants: Array[Rect2] = []           ## deux mètres devant les façades d'entrée
 var haies: Array = []                    ## morceaux de haie que Verdure garnit de feuilles [place, angle, taille, sol, teinte]
+var haies_hautes: Array[Array] = []      ## [pieds, (hauteur, largeur, r, v, b)…] d'un quartier : Verdure les garnit de feuilles de près
+var rideaux := PackedVector2Array()      ## pieds des haies hautes et des lisières (Bocage), par paires
 var cultures: Array[Rect2] = []          ## blés et labours : ni herbe folle ni fourré (les prés en ont)
 var paves: Array[Rect2] = []             ## cours, allées, parvis et quais : rien n'y pousse
 var regions: Array[Dictionary] = []
@@ -61,6 +63,7 @@ func _ready() -> void:
 	EquipementsAutoroute.enregistrer(self)
 	Campagne.enregistrer(self)
 	BordsHabites.enregistrer(self)
+	Bocage.enregistrer(self)
 	_horizon = Campagne.horizon()
 	add_child(_horizon)
 	_mer_lointaine()
@@ -405,13 +408,16 @@ func _mer_lointaine() -> void:
 
 ## Les collines suivent la caméra, juste avant sa limite de vue, à la couleur du brouillard ; invisibles en ville.
 func _suivre_horizon(cam: Camera3D) -> void:
-	_horizon.visible = _hors_ville or cam.far > 700.0
+	# des abords de la ville, on voit déjà les collines : elles montent de derrière les toits entre 190 et 250 m du centre
+	var dehors := smoothstep(190.0, 250.0, maxf(absf(cam.global_position.x), absf(cam.global_position.z)))
+	_horizon.visible = dehors > 0.0
 	if not _horizon.visible:
 		return
 	var r := cam.far * 0.93
 	_horizon.global_position = Vector3(cam.global_position.x, minf(0.0, cam.global_position.y - 2.0), cam.global_position.z)
 	_horizon.scale = Vector3(r, r, r)
 	var env := (get_parent() as Jeu).ciel.environnement
+	(_horizon.material_override as ShaderMaterial).set_shader_parameter("ampleur", dehors)
 	(_horizon.material_override as ShaderMaterial).set_shader_parameter("teinte", env.fog_light_color.lerp(Color(0.435, 0.5, 0.565), 0.25 * (1.0 - Partie.nuit)) * lerpf(1.0, 0.35, Partie.nuit))
 
 

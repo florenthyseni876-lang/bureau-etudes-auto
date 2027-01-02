@@ -204,7 +204,7 @@ func terminer() -> void:
 		c.visible = true
 		if not await regions.tranche():
 			return
-	if corps.get_child_count() > 0:
+	if corps.get_child_count() > 0 or not corps.get_shape_owners().is_empty():
 		racine.add_child(corps)
 	else:
 		corps.free()

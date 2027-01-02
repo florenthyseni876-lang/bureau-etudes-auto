@@ -29,6 +29,9 @@ void fragment() {
 	float fin = bruit(pm.xz * 1.3);
 	vec3 pre = mix(vec3(0.115, 0.25, 0.055), vec3(0.17, 0.3, 0.075), g) * (0.85 + 0.3 * fin);
 	vec3 alpe = mix(vec3(0.2, 0.27, 0.09), vec3(0.27, 0.27, 0.14), g) * (0.85 + 0.3 * fin);
+	// au pied du relief, exactement l'herbe du sol (sol.gdshader) : on ne voit pas où l'un commence
+	vec3 sol = mix(vec3(0.13, 0.25, 0.05), vec3(0.20, 0.33, 0.08), bruit(pm.xz * 0.35)) * (0.85 + 0.25 * bruit(pm.xz * 2.3)) * 0.874 * parcelle(pm.xz);
+	pre = mix(sol, pre, smoothstep(1.0, 9.0, pm.y));
 	vec2 fp = fwidth(pm.xz);
 	float pres = gs_pres(max(fp.x, fp.y));
 	pre = gs_plaques(pre, pm.xz) * gs_brins(pm.xz, pres);
