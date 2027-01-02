@@ -106,7 +106,7 @@ Plus rien.
   ni amende ni règle nouvelle. Le web n'a que le croisement automatique.
 - **Autobus en ville** (ajout accepté par le joueur le 1er janvier) : deux lignes de cinq arrêts, un à trois bus selon la qualité, de 5 h 30 à 23 h 30 ;
   aucun si la circulation est coupée. On ne monte pas à bord. Le web n'a pas de bus.
-- **Bruit de choc** et **souffle des portes du bus** : muets sur le web.
+- **Bruit de choc**, **souffle des portes du bus**, **moteurs de la circulation** (trois au plus, les plus proches) et **pas du joueur** : muets sur le web.
 - **Rétroviseur intérieur dessiné** : il montre le lieu et les véhicules qui suivent ; sur le web, la glace est grise hors poursuite.
 
 ## À deux : ce que l'invité ne peut pas faire dans l'atelier de l'hôte
@@ -139,7 +139,7 @@ Plus rien.
 | Compteurs, vues, sensation de vitesse | `40v`, `40s` | fait | `ui/compteur.gd`, `joueur/camera_jeu.gd` | conduite : ressenti, vitesse |
 | Cockpit et rétroviseur | `40c` | fait | `vehicule/habitacle.gd` | voitures : habitacle |
 | Son du moteur | `40w` | fait | `son/` | son |
-| Ambiance selon le lieu et l'heure, volumes | `40x` | partiel : ville, pavillons, industrie, garage et concession ; manquent campagne, autoroute, commissariat, logement, fontaines et terrasses | `son/` | son : couches, analyse du lieu |
+| Ambiance selon le lieu et l'heure, volumes | `40x` | fait : ville, pavillons, campagne, montagne, autoroute, port, commissariat, garage, concession, logement ; fontaines, terrasses, chantier | `son/` | son : lieux des régions, répétition |
 | Clavier, manette, réattribution des touches | `40e` | fait | `noyau/reglages.gd` | noyau, plateforme |
 | Tactile | `40` | écart voulu | — | — |
 
