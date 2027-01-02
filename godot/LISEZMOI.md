@@ -110,7 +110,8 @@ sont dans `tests/domaines/` ; un domaine seul : `… res://tests/lancer.tscn -- 
 |---|---|
 | `outils/premier_quart.sh clavier\|manette [promotion\|voiture\|patron\|panne]` | joue un passage de la carrière comme un joueur, avec les vraies touches |
 | `outils/longue_seance.sh [--jours=30] [--trimestres=40]` | longue partie : le jeu ralentit-il, la mémoire monte-t-elle ? |
-| `outils/longue_a_deux.sh [--jours=5] [--metier=meca\|patron]` | deux vrais jeux, cinq jours ensemble, départs, fermetures et coupures : disent-ils la même chose, chaque paie arrive-t-elle une seule fois ? (11 min) |
+| `outils/longue_a_deux.sh [--jours=5] [--metier=meca\|patron] [--theme=travail\|garage\|tuning\|police] [--reseau=degrade]` | deux vrais jeux, cinq jours ensemble, départs, fermetures et coupures : disent-ils la même chose, chaque paie arrive-t-elle une seule fois ? « degrade » : 150 ms, 3 % de pertes, paquets en désordre (11 min) |
+| `outils/longue_a_deux.sh --theme=reprise --parties=DOSSIER` | deux parties d'une version précédente (`hote/`, `invite/`) : relues sans rien perdre, puis reprises à deux |
 | `outils/bilan_patron.sh` | comptes d'un patron sur une semaine (jours 5 à 12) |
 | `outils/balayer_fermeture.sh` | ferme le jeu dans beaucoup de situations : il doit toujours se fermer |
 
