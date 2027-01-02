@@ -738,6 +738,14 @@ func _test_paie() -> Array:
 	r.recu_ecrit = await _jusqua(func() -> bool: return s.paies.dues.is_empty(), 5.0)
 	d = await b.dire("atelier")
 	r.une_fois_ecrite = absf(d.argent - 777.0 - payes[0]) < 0.01 and absf(d.disque.partie.argent - 777.0 - payes[0]) < 0.01
+	# 2 ter. il rend une voiture : avec la paie, l'expérience de cette voiture est aussi sur son disque (son jeu peut planter ensuite)
+	await _pied(b, comptoir)
+	o = await _prete(b)
+	await b.dire("agir", ["rendre", o.id, ""])
+	await _jusqua(func() -> bool: return payes.size() == 2 and s.paies.dues.is_empty(), 8.0)
+	var apprise: Dictionary = (await b.dire("atelier")).disque.sections.atelier.xp
+	r.experience_ecrite = s.atelier.xp_ami.electricite > 900.0 and absf(apprise.electricite - s.atelier.xp_ami.electricite) < 0.01
+	payes[0] = float(payes[0]) + float(payes.pop_back())
 	# 3. il rend une autre voiture et son jeu plante aussitôt : payée sur son disque, ou encore due ; jamais les deux ni aucune
 	await _pied(b, comptoir)
 	o = await _prete(b)
@@ -750,7 +758,7 @@ func _test_paie() -> Array:
 	var sur_disque: float = disque.partie.argent - 777.0 - payes[0]
 	var encore_due := not s.paies.dues.is_empty()
 	var ecrite := absf(sur_disque - payes[1]) < 0.01
-	r.plantage = payes.size() == 2 and (ecrite or (encore_due and absf(sur_disque) < 0.01)) and (not encore_due or not ecrite or disque.sections.reseau.recues.size() == 3)
+	r.plantage = payes.size() == 2 and (ecrite or (encore_due and absf(sur_disque) < 0.01)) and (not encore_due or not ecrite or disque.sections.reseau.recues.size() == 4)
 	r.hote = Partie.argent == argent
 	# 4. hôte patron : la facture entre au compte du garage, l'invité a la part d'un mécanicien
 	var part := PaiesADeux.part({"pay": 200.0, "mainOeuvre": 100.0}, {"net": true})

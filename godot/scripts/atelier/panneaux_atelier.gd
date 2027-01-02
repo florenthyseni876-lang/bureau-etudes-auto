@@ -73,20 +73,25 @@ static func petit(p: Panneau, dans: Container, texte: String) -> RichTextLabel:
 	return r
 
 
-static func comptoir(a: Atelier, zone: String) -> Panneau:
+## `details` : l'ordre dont le devis est montré ligne par ligne. Un seul client au comptoir : toujours. Plusieurs : on compare d'abord (demande,
+## total, votre part, délai), et « Détails » montre les lignes, la plaque et le kilométrage.
+static func comptoir(a: Atelier, zone: String, details := "") -> Panneau:
 	var g: GarageAtelier = a.garages.get(zone, a.garages["garage1"])
 	var p := Panneau.creer("Comptoir · " + g.nom, "%s · réputation %s / 100 · %d voiture(s) rendue(s)" % [Partie.heure_texte(), String.num(a.reputation, 1).replace(".", ","), int(a.stats.rendues)])
 	var c := p.corps()
 	var rien := true                 # les clients d'abord : ce qu'on vient faire au comptoir ne doit pas être sous l'écran
+	var plusieurs := a.ordres_de(zone).filter(func(x: Dictionary) -> bool: return x.get("etat", "") == "accueil").size() > 1
 	for o: Dictionary in a.ordres_de(zone):
 		var etat := str(o.get("etat", ""))
 		if etat == "accueil":
 			rien = false
 			var d := ReglesAtelier.devis_ordre(o)
 			var lignes := []
-			for l: Dictionary in d.lignes:
-				lignes.append([l.nom, _e(l.prix)])
-			lignes.append(["Main-d'œuvre (%d min à %s/h)" % [int(d.mo), _e(o.taux)], _e(d.mainOeuvre)])
+			var entier: bool = not plusieurs or str(o.id) == details
+			if entier:
+				for l: Dictionary in d.lignes:
+					lignes.append([l.nom, _e(l.prix)])
+				lignes.append(["Main-d'œuvre (%d min à %s/h)" % [int(d.mo), _e(o.taux)], _e(d.mainOeuvre)])
 			lignes.append(["Total du devis" if o.type == "travaux" else "Diagnostic (avant pièces)", _e(d.facture)])
 			var promis := int(maxf(0.0, a.promesse(o) - a.t_ouvert()))
 			var part := ReglesAtelier.paie({"mainOeuvre": d.mainOeuvre, "facture": d.facture}, a.employeur_de(o)) if a.employeur().get("paie", "") == "tache" else 0.0
@@ -94,13 +99,16 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 				lignes.append(["Votre part", _e(part)])
 			if promis <= 660 or int(a.stats.rendues) > 0:      # à la toute première voiture, rien ne presse : un mot de moins à lire
 				lignes.append(["À rendre", "première fois : prenez votre temps"] if a.sans_delai(o) else ["À rendre", "rien ne presse"] if promis > 660 else ["À rendre dans", ("%d h %02d" % [promis / 60, promis % 60] if promis >= 60 else "%d min" % promis) + " d'ouverture"])
-			var sous := _ligne_voiture(o) + ("\nIl veut récupérer ses anciennes pièces." if o.get("rend", false) else "")
+			var sous := (_ligne_voiture(o) if entier else str(o.client)) + ("\nIl veut récupérer ses anciennes pièces." if o.get("rend", false) else "")
 			var attente := livraison_a_prevoir(a, o)
 			if attente != "":
 				sous += "\nAttention. " + attente
-			p.carte(c, "%s · %s" % [a.nom_voiture(o), a.demande(o)], sous, lignes, [["Accepter le travail", func() -> void:
+			var boutons := [["Accepter le travail", func() -> void:
 				a.accepter(o)
-				p.fermer(), true, true]], ORANGE)
+				p.fermer(), true, details == "" or str(o.id) == details]]
+			if plusieurs:
+				boutons.push_front(["Moins de détails" if entier else "Détails", func() -> void: _rafraichir(p, func() -> void: comptoir(a, zone, "" if entier else str(o.id)))])
+			p.carte(c, "%s · %s" % [a.nom_voiture(o), a.demande(o)], sous, lignes, boutons, ORANGE)
 		elif etat == "travail":
 			rien = false
 			var raison := a.pret_a_rendre(o)

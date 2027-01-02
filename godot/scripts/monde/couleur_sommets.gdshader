@@ -7,6 +7,7 @@ shader_type spatial;
 
 uniform bool usure = true;        // qualité Basse : sans
 
+instance uniform float eclairage = 1.0;      // hall fermé : en veilleuse (HallVitre.regler_heure)
 uniform float nuit = 0.0;   // enseignes et fonds lumineux (émission faible) : trois fois plus vifs la nuit
 
 vec3 lineaire(vec3 c) {
@@ -43,5 +44,5 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = rugosite;
 	METALLIC = metal;
-	EMISSION = c * emission * (emission < 0.9 ? 1.0 + 2.2 * nuit : 1.0);
+	EMISSION = c * emission * (emission < 0.9 ? 1.0 + 2.2 * nuit : 1.0) * eclairage;
 }

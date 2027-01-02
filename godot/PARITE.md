@@ -94,6 +94,8 @@ Plus rien.
 | Panne ou manque de liquide (`63b`, `58`) | Même effet, mais jamais d'immobilisation ni de réparation imposée (règle du joueur) |
 | Rendre la voiture d'un automobiliste sans l'avoir réparée (`63`) | Refusé ; on peut renoncer sans pénalité |
 | Clients de tuning seulement là où l'on travaille (`58`) | Aussi dans son garage équipé quand on s'y trouve |
+| Viser un écrou ou une vis : la fenêtre de l'endroit (« Roues », « Dessous ») gagnait dès 2 degrés d'écart, et parfois visé juste ; un joueur pouvait rester bloqué | Un geste qu'on peut faire gagne sur la fenêtre jusqu'à 8 degrés du regard ; elle s'ouvre en visant le pneu ou plus loin (gestes : viser un écrou, 6 gabarits) |
+| « Rendre la voiture » : jusqu'à quatre lignes « Facturer… sans changer la pièce » toujours dépliées (`49`) ; comptoir : chaque devis ligne par ligne (`41`) | Les pièces non changées derrière un bouton qui dit combien sont cochées, ouvert seul si l'une l'est ; à plusieurs clients, demande, total, part et délai, le reste derrière « Détails » ; mêmes règles et mêmes montants |
 | Deux clients de tuning veulent la même pièce : une seule est commandée, le deuxième attend une livraison de plus (`58` acceptOrder, takePiece) | Une pièce commandée par client. Défaut du web corrigé (pas une règle soumise au joueur) ; même payeur, même délai (tuning_clients : préparateur) |
 | Peinture mate « à rendre brillante » (`58`) | « Polir et contrôler la teinte » |
 | Compresseur et triangle s'achètent sans servir (`63b`) | Utiles, jamais nécessaires : pneus gonflés (usure moitié moindre 500 km), pneu crevé regonflé, gestes de roues −40 % chez soi ; triangle posé au bord de la route : pourboire +10 % et +0,4 de réputation (tests ma_voiture et depannage) |

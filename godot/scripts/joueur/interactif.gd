@@ -15,6 +15,7 @@ extends RefCounted
 ##  · `portee` : distance maxi (m) depuis les yeux du joueur.
 
 var nom := ""
+var retire := false           ## enlevé de la scène (voiture partie) : qui le tient encore ne doit plus rien lui demander, ses fonctions peuvent viser un geste libéré
 var noeud: Node3D
 var decalage := Vector3.ZERO
 var libelle: Callable
@@ -27,6 +28,8 @@ var relache: Callable
 var progression: Callable     ## facultatif : Callable → float (0..1) pour une barre pendant une action continue
 var son := ""
 var portee := 2.6
+var geste := false            ## geste sur une voiture (posé par Interactions.ajouter) : il gagne sur la fenêtre de l'endroit
+var fenetre: Callable         ## facultatif : Callable → bool, l'action ouvre la fenêtre d'un endroit de la voiture (roues, dessous, capot ouvert)
 var secondaire := false       ## « observer », « inspecter » : ne prend jamais la visée d'un point où l'on peut agir
 var rayon := 0.25             ## taille apparente de la cible (m) : plus elle est grande, plus elle est facile à viser
 
@@ -46,9 +49,13 @@ func position() -> Vector3:
 
 
 func est_visible() -> bool:
-	if noeud == null or not is_instance_valid(noeud) or not noeud.is_inside_tree():
+	if retire or noeud == null or not is_instance_valid(noeud) or not noeud.is_inside_tree():
 		return false
 	return visible.call() if visible.is_valid() else true
+
+
+func est_une_fenetre() -> bool:
+	return fenetre.is_valid() and bool(fenetre.call())
 
 
 func pourquoi_pas() -> String:

@@ -338,7 +338,8 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		await _lire("au réveil")
 		await _trajet()
 		return true
-	if t.begins_with("Accueillez") or (au_comptoir and au_travail.is_empty()):
+	var en_attente := au_travail.all(func(o: Dictionary) -> bool: return (jeu.get_meta("carriere") as Carriere)._attend_livraison(o))      # il prend un autre client pendant ce temps
+	if t.begins_with("Accueillez") or (au_comptoir and en_attente):
 		if not au_comptoir:
 			return false
 		await _agir(comptoir)
@@ -411,7 +412,9 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		await _action("voiture")
 		await _images(20)
 		if jeu.mode != "volant":
-			dire("NE PEUT PAS PRENDRE LE VOLANT · étape « %s »" % etape.phrase)
+			var pres := jeu.voiture_proche()
+			dire("NE PEUT PAS PRENDRE LE VOLANT · étape « %s » · verrouillée %s, commandée %s, levée %s, à %.1f m, la plus proche %s, touches %s, pause %s" % [etape.phrase, v.verrouillee, v.commande_externe, v.hauteur_imposee,
+				v.global_position.distance_to(jeu.pieton.global_position), pres.name if pres else "aucune", Interface.touches_libres(), get_tree().paused])
 			return false
 		if not monter:
 			var cour: Rect2 = a.garages[z].cour
@@ -460,6 +463,9 @@ func _suivre(t: String, but: Dictionary) -> bool:
 	if etape.cible:
 		var avant := etape.cible
 		await _agir(avant)
+		if avant.geste and Interface.panneau_actif() and avant.est_visible():
+			dire("FENÊTRE AU LIEU DU GESTE %s à %s · joueur %s, œil %s, regard %s · voiture %s cap %.2f · refus « %s » · visé maintenant %s · fenêtre « %s »" % [avant.nom, avant.position(), jeu.pieton.global_position, jeu.pieton.tete.global_position, jeu.pieton.direction_regard(),
+				v.global_position, v.physique.ry, avant.pourquoi_pas(), jeu.interactions.cible.nom if jeu.interactions.cible else "rien", (Interface.panneau_actif() as Panneau).titre])
 		if Interface.panneau_actif():
 			await _lire("fenêtre ouverte par l'étape")
 			dire("FENÊTRE de l'étape « %s » : %s" % [etape.phrase, _boutons_vus()])

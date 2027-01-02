@@ -32,6 +32,27 @@ static func bloc(n: Node3D, taille: Vector3, pos: Vector3, c: Color, emission: f
 	return mi
 
 
+const HALLS := &"halls_vitres"
+const VEILLEUSE := 0.22
+static var _eclairage := 1.0
+
+
+## Hall fondu en peu de maillages : ses lumières baissent de 20 h à 7 h 30, le magasin est fermé.
+static func inscrire(hall: Node3D) -> void:
+	for g: Node in hall.find_children("*", "MeshInstance3D", true, false):
+		if (g as MeshInstance3D).material_override is ShaderMaterial:
+			g.add_to_group(HALLS)
+			(g as MeshInstance3D).set_instance_shader_parameter(&"eclairage", _eclairage)
+
+
+static func regler_heure(minute: float, arbre: SceneTree) -> void:
+	var h := fposmod(minute / 60.0, 24.0)
+	var voulu := VEILLEUSE if h >= 20.0 or h < 7.5 else 1.0
+	if voulu != _eclairage:
+		_eclairage = voulu
+		arbre.call_group(HALLS, "set_instance_shader_parameter", &"eclairage", voulu)
+
+
 static func _n(parent: Node3D, pos: Vector3, lacet: float = 0.0) -> Node3D:
 	var n := Node3D.new()
 	n.position = pos

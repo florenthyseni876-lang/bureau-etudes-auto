@@ -451,13 +451,24 @@ func _test_points_superposes() -> Array:
 	var r := {}
 	r.bloque_en_premier = vise.call([bloque, mk.call("faisable", n, "")] as Array[Interactif])
 	r.bloque_en_second = vise.call([mk.call("faisable", n, ""), bloque] as Array[Interactif])
+	# enlevé (voiture partie) : l'aide ou l'ami qui le tient encore ne l'interroge plus, son geste peut être déjà libéré
+	var demande := [0]
+	var parti: Interactif = mk.call("essai:parti", n, "")
+	parti.visible = func() -> bool:
+		demande[0] += 1
+		return true
+	inter.liste = [bloque] as Array[Interactif]
+	inter.ajouter(parti)
+	r.la = parti.est_visible() and demande[0] == 1
+	inter.retirer_par_nom("essai:")
+	r.enleve = not parti.est_visible() and demande[0] == 1 and bloque.est_visible() and inter.liste.size() == 1
 	r.seul = vise.call([bloque] as Array[Interactif])
 	r.voisin = vise.call([bloque, mk.call("a_cote", voisin, "")] as Array[Interactif])      # visé en plein, l'impossible garde la main
 	inter.liste = garde
 	inter.cible = null
 	n.free()
 	voisin.free()
-	return [r == {"bloque_en_premier": "faisable", "bloque_en_second": "faisable", "seul": "bloque + raison", "voisin": "bloque + raison"}, str(r)]
+	return [r == {"bloque_en_premier": "faisable", "bloque_en_second": "faisable", "la": true, "enleve": true, "seul": "bloque + raison", "voisin": "bloque + raison"}, str(r)]
 
 
 ## L'ordinateur du bureau s'ouvrait depuis la pelouse, à travers le mur. Pour chaque point fixe de chaque garage : visé du dehors, contre le mur

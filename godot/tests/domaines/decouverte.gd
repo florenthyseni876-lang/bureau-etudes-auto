@@ -367,7 +367,18 @@ func _test_comptoir_court() -> Array:
 		var t := MotsBE.lu(PanneauxAtelier.comptoir(a, "garage1"))
 		Interface.fermer_tout()
 		return t
+	# deux clients : de quoi choisir (demande, total, délai) ; les lignes du devis et la plaque derrière « Détails »
+	var o2 := a.faire_venir_client(true, {"tpl": "batterie", "mdl": "p208"}, "garage1")
+	o2.etat = "accueil"
+	var a_deux: String = lire.call()
+	var p2 := PanneauxAtelier.comptoir(a, "garage1", str(o2.id))
+	var detail := MotsBE.lu(p2)
+	r.details = not str(o.plaque) in a_deux and a_deux.count("Total du devis") == 2 and a_deux.count("Détails") == 2 and str(o2.plaque) in detail and not str(o.plaque) in detail and "Moins de détails" in detail
+	Interface.fermer_tout()
+	a._fin_client(o2)
+	car.c.erase("poste_dit")
 	var un: String = lire.call()
+	r.un_seul = str(o.plaque) in un and not "Détails" in un
 	r.une_fois = "Pour devenir mécanicien" in un and "Pour quitter ce poste" in un
 	r.file_dessous = un.find("Mme Essai (encore") > un.find("Accepter le travail") and un.find("Accepter le travail") > 0
 	var deux: String = lire.call()

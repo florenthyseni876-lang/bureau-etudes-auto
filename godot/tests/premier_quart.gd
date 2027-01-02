@@ -268,6 +268,9 @@ func _conduire(v: Voiture, points: Array[Vector3]) -> void:
 		if c.voiture.commande_externe.is_empty():
 			break
 		await get_tree().physics_frame
+	if not v.commande_externe.is_empty():      # coincé contre une autre voiture : il lâche tout, sinon plus personne ne peut monter dedans
+		dire("   LE PILOTE DU SCRIPT EST RESTÉ COINCÉ à %s" % v.global_position)
+		v.commande_externe = {}
 	c.queue_free()
 	await _images(20)
 
