@@ -15,6 +15,7 @@ var _lentilles: Array[MultiMeshInstance3D] = [null, null]   ## de même : la len
 var _materiaux_feux: Array = [null, null]   ## matériaux des lentilles [est-ouest, nord-sud] (regler_feux)
 var _etats_feux: Array[int] = [-1, -1]
 var ville: Ville
+var lampes_basses: Array[Vector3] = []     ## lampes des allées (cœurs d'îlot) : servies par la même réserve de lumières
 var lampadaires: Array[Vector3] = []      ## position de la lumière sous chaque tête
 var projecteurs: Array[Vector3] = []      ## têtes de mâts hauts (port) : lumières à longue portée, à part
 var _lumieres_hautes: Array[OmniLight3D] = []
@@ -65,9 +66,6 @@ func _ready() -> void:
 		l.light_color = Color(1.0, 0.82, 0.58)
 		l.light_energy = 0.0
 		l.shadow_enabled = false
-		l.distance_fade_enabled = true
-		l.distance_fade_begin = 70.0
-		l.distance_fade_length = 20.0
 		l.visible = false
 		add_child(l)
 		_lumieres.append(l)
@@ -138,51 +136,79 @@ func regler_qualite(q: int) -> void:
 	_nb_lumieres = LUMIERES_PAR_QUALITE[clampi(q, 0, 3)]
 
 
-## Allume les lampadaires les plus proches de la caméra (appelé par Ville à chaque image).
-func suivre_camera(cam: Vector3) -> void:
-	_minuterie -= get_process_delta_time()
-	var allume := _nuit > 0.15
-	if not allume:
+const PORTEE_LUMIERES := 92.0    ## m : au-delà, aucune vraie lumière
+const PORTEE_ALLEES := 42.0
+const PORTEE_HAUTES := 240.0
+var _environs: Array = []
+var _releve := Vector3.INF
+var _limite := PORTEE_LUMIERES   ## m : où s'arrête la réserve, lissé ; la lumière s'y éteint en fondu et le rond au sol prend le relais
+
+## Sert les lampadaires les plus proches de la caméra (appelé par Ville à chaque image). Une lumière ne change de lampadaire
+## qu'éteinte : en roulant, on ne voit ni s'allumer ni s'éteindre celui du bout de la rue.
+func suivre_camera(cam: Vector3, dt: float = -1.0) -> void:
+	if dt < 0.0:
+		dt = get_process_delta_time()
+	if _nuit <= 0.15:
 		for l in _lumieres:
 			l.visible = false
 		for l in _lumieres_hautes:
 			l.visible = false
 		return
-	if _minuterie > 0.0:
-		for l in _lumieres:
-			l.light_energy = 6.0 * _nuit
-		return
-	_minuterie = 0.25
 	_allumer_projecteurs(cam)
+	# celles des environs, relevées quatre fois par seconde ; leur distance, à chaque image
+	_minuterie -= dt
+	if _minuterie <= 0.0 or cam.distance_squared_to(_releve) > 64.0:
+		_minuterie = 0.25
+		_releve = cam
+		_environs.clear()
+		for p in lampadaires:
+			if Vector2(p.x - cam.x, p.z - cam.z).length_squared() < (PORTEE_LUMIERES + 12.0) * (PORTEE_LUMIERES + 12.0):
+				_environs.append([p, true])
+		for p in lampes_basses:
+			if Vector2(p.x - cam.x, p.z - cam.z).length_squared() < (PORTEE_ALLEES + 12.0) * (PORTEE_ALLEES + 12.0):
+				_environs.append([p, false])
 	var proches: Array = []
-	for p in lampadaires:
-		var d := Vector2(p.x - cam.x, p.z - cam.z).length_squared()
-		if d < 110.0 * 110.0:
-			proches.append([d, p])
+	for e in _environs:
+		var p: Vector3 = e[0]
+		# les petites ne prennent une lumière à la rue que de près
+		var d := Vector2(p.x - cam.x, p.z - cam.z).length() * (1.0 if e[1] else PORTEE_LUMIERES / PORTEE_ALLEES)
+		if d < PORTEE_LUMIERES:
+			proches.append([d, p, e[1]])
 	proches.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# la première lampe sans lumière fixe la limite : elle se resserre tout de suite, et se relâche doucement
+	var bord: float = proches[_nb_lumieres][0] if proches.size() > _nb_lumieres else PORTEE_LUMIERES
+	if absf(bord - _limite) > 40.0:
+		_limite = bord                # joueur déplacé d'un coup
+	_limite = minf(bord, move_toward(_limite, bord, dt * 12.0))
 	for i in _lumieres.size():
 		var l := _lumieres[i]
+		var part := 0.0
 		if i < mini(_nb_lumieres, proches.size()):
+			part = 1.0 - smoothstep(_limite * 0.62, _limite * 0.97, float(proches[i][0]))
+		l.visible = part > 0.01
+		if l.visible:
 			l.position = proches[i][1]
-			l.visible = true
-			l.light_energy = 6.0 * _nuit
-		else:
-			l.visible = false
+			l.omni_range = 21.0 if proches[i][2] else 12.0
+			l.light_energy = (6.0 if proches[i][2] else 2.2) * _nuit * part
+	DecorRegion.regler_relais(_limite * 0.62, _limite * 0.35)
 
 
 func _allumer_projecteurs(cam: Vector3) -> void:
 	var proches: Array = []
 	for p in projecteurs:
-		var d := Vector2(p.x - cam.x, p.z - cam.z).length_squared()
-		if d < 240.0 * 240.0:
+		var d := Vector2(p.x - cam.x, p.z - cam.z).length()
+		if d < PORTEE_HAUTES:
 			proches.append([d, p])
 	proches.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	for i in _lumieres_hautes.size():
+	var n := _lumieres_hautes.size()
+	var limite: float = proches[n][0] if proches.size() > n else PORTEE_HAUTES
+	for i in n:
 		var l := _lumieres_hautes[i]
-		l.visible = i < proches.size()
+		var part := 1.0 - smoothstep(limite * 0.75, limite * 0.98, float(proches[i][0])) if i < proches.size() else 0.0
+		l.visible = part > 0.01
 		if l.visible:
 			l.position = proches[i][1]
-			l.light_energy = 14.0 * _nuit
+			l.light_energy = 14.0 * _nuit * part
 
 
 func _pres(v: float, axes: Array[float], marge: float) -> bool:
@@ -313,7 +339,8 @@ func _lampadaires() -> void:
 
 # ═══════════ Feux tricolores (décor : le lot circulation les animera) ═══════════
 
-## Lampes basses le long des allées des cœurs d'îlot (CoeursIlot.ILOTS) : mât de 3 m, globe et rond de lumière, sans vraie lumière.
+## Lampes basses le long des allées des cœurs d'îlot (CoeursIlot.ILOTS) : mât de 3 m, globe ; de près une lumière de la
+## réserve, au loin un rond de lumière au sol.
 func _lampes_d_allee() -> void:
 	var mats: Array = []
 	var globes: Array = []
@@ -335,18 +362,32 @@ func _lampes_d_allee() -> void:
 		var a: Vector2 = s[0]
 		var b: Vector2 = s[1]
 		var l := a.distance_to(b)
-		var n := roundi(l / 17.0)
+		var n := roundi(l / 13.0) if l > 18.0 else 0          # les courtes liaisons sont éclairées par leurs voisines, et l'on y coupe en voiture
 		for i in n:
-			var p := a.lerp(b, (i + 0.5) / n) + (b - a).orthogonal().normalized() * 1.35
-			if globes.any(func(t: Transform3D) -> bool: return Vector2(t.origin.x - p.x, t.origin.z - p.y).length() < 11.0) \
-					or segments.any(func(q: Array) -> bool: return Geometry2D.get_closest_point_to_segment(p, q[0], q[1]).distance_to(p) < 1.2) \
-					or (interdits + ville.emprises).any(func(r: Rect2) -> bool: return r.grow(0.4).has_point(p)) or _pres(p.x, Monde.RX, 11.0) or _pres(p.y, Monde.RZ, 11.0) \
-					or CoeursIlot.arbres().any(func(t: Vector2) -> bool: return t.distance_to(p) < 1.6):
-				continue
-			mats.append(Transform3D(Basis(), Vector3(p.x, 1.5, p.y)))
-			globes.append(Transform3D(Basis(), Vector3(p.x, 3.05, p.y)))
-			ronds.append(Transform3D(Basis().scaled(Vector3(13.0, 1, 13.0)), Vector3(p.x, 0.07, p.y)))
-			Outils3D.poteau(_murs, 0.07, 3.0, Vector3(p.x, 1.5, p.y))
+			var milieu := a.lerp(b, (i + 0.5) / n)
+			# d'un côté de l'allée, sinon de l'autre
+			# hors du passage d'une voiture (on fuit aussi par là), et d'abord du côté où aucune autre allée ne tourne
+			var travers := (b - a).orthogonal().normalized()
+			var ecart := func(p: Vector2) -> float:
+				var d := INF
+				for q: Array in segments:
+					if q != s:
+						d = minf(d, Geometry2D.get_closest_point_to_segment(p, q[0], q[1]).distance_to(p))
+				return d
+			var droite: bool = ecart.call(milieu + travers * 2.4) >= ecart.call(milieu - travers * 2.4)
+			for cote: float in ([2.4, -2.4] if droite else [-2.4, 2.4]):
+				var p := milieu + (b - a).orthogonal().normalized() * cote
+				if globes.any(func(t: Transform3D) -> bool: return Vector2(t.origin.x - p.x, t.origin.z - p.y).length() < 9.0) \
+						or segments.any(func(q: Array) -> bool: return Geometry2D.get_closest_point_to_segment(p, q[0], q[1]).distance_to(p) < 2.2) \
+						or (interdits + ville.emprises).any(func(r: Rect2) -> bool: return r.grow(0.4).has_point(p)) or _pres(p.x, Monde.RX, 11.0) or _pres(p.y, Monde.RZ, 11.0) \
+						or CoeursIlot.arbres().any(func(t: Vector2) -> bool: return t.distance_to(p) < 1.2) or CoeursIlot.mail().any(func(t: Array) -> bool: return Vector2(t[0], t[1]).distance_to(p) < 1.2):
+					continue
+				mats.append(Transform3D(Basis(), Vector3(p.x, 1.5, p.y)))
+				globes.append(Transform3D(Basis(), Vector3(p.x, 3.05, p.y)))
+				lampes_basses.append(Vector3(p.x, 3.0, p.y))
+				ronds.append(Transform3D(Basis().scaled(Vector3(15.0, 1, 15.0)), Vector3(p.x, 0.07, p.y)))
+				Outils3D.poteau(_murs, 0.07, 3.0, Vector3(p.x, 1.5, p.y))
+				break
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.045
 	cyl.bottom_radius = 0.06
@@ -362,7 +403,7 @@ func _lampes_d_allee() -> void:
 	_sans_ombre(petite_piece(Outils3D.multimesh(self, boule, globes, materiau_ampoule), globes, 190.0), "GlobesAllees")
 	var disque := PlaneMesh.new()
 	disque.size = Vector2.ONE
-	var lueurs := petite_piece(Outils3D.multimesh(self, disque, ronds, DecorRegion.mat_seuil()), ronds, 190.0)
+	var lueurs := petite_piece(Outils3D.multimesh(self, disque, ronds, DecorRegion.mat_allee()), ronds, 190.0)
 	_sans_ombre(lueurs, "LueursAllees")
 	DecorRegion.halo_de_nuit(lueurs)
 
@@ -501,6 +542,18 @@ func _arbres() -> void:
 		par_essence[essence][0].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(e, e * _rng.randf_range(0.92, 1.1), e)), p))
 		par_essence[essence][1].append(Arbres.teinte(essence, _rng))
 		Outils3D.poteau(_murs, 0.25, 2.6, p + Vector3(0, 1.3, 0))
+	# arbres d'alignement des allées, tirés à part : ceux des rues et des pelouses ne bougent pas
+	var tirage := RandomNumberGenerator.new()
+	tirage.seed = 41
+	for m in CoeursIlot.mail():
+		var p := Vector3(m[0], 0.0, m[1])
+		var e: float = float(m[3]) * tirage.randf_range(0.92, 1.08)
+		arbres.append([m[2], p])
+		if not par_essence.has(m[2]):
+			par_essence[m[2]] = [[], []]
+		par_essence[m[2]][0].append(Transform3D(Basis(Vector3.UP, tirage.randf() * TAU).scaled(Vector3(e, e * tirage.randf_range(0.95, 1.1), e)), p))
+		par_essence[m[2]][1].append(Arbres.teinte(m[2], tirage))
+		Outils3D.poteau(_murs, 0.18, 2.4, p + Vector3(0, 1.2, 0))
 	for essence: int in par_essence:
 		var semis := Arbres.semer(self, essence, par_essence[essence][0], par_essence[essence][1], 0.0)[0]          # sans portée : elle se mesurerait depuis le centre de la ville
 		semis.name = "Arbres%d" % essence

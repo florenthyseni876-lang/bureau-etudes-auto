@@ -768,11 +768,20 @@ func objectifs() -> Array:
 		g.append({"id": "emploi:ing", "titre": "Rejoindre le centre technique comme ingénieur", "manque": _manque(ReglesCarriere.donnees().ingenieur_requis), "zone": "bureau", "pret": "Tout est prêt : présentez-vous au centre technique."})
 	if c.emp == "ing" and int(c.grade) < 3:
 		g.append({"id": "grade", "titre": "Devenir %s" % str(ReglesCarriere.donnees().grades_ingenieur[int(c.grade) + 1].n).to_lower(), "manque": MissionsBE.manque_promotion(self), "zone": "bureau", "pret": "Tout est prêt : le centre technique vous attend pour votre promotion."})
-	var manque := conditions_fondation(float(ReglesCarriere.donnees().fondation.capital)).filter(func(x: Dictionary) -> bool: return not x.ok).map(func(x: Dictionary) -> String: return str(x.t))
+	if not marque.G.is_empty():                # redevenu salarié : sa marque l'attend toujours à son siège
+		return g + _but_marque()
+	var usine := immo.usine_achetee()
+	var capital := float(Usines.info(usine).capital if usine != "" else ReglesCarriere.donnees().fondation.capital)
+	var manque := conditions_fondation(capital).filter(func(x: Dictionary) -> bool: return not x.ok).map(func(x: Dictionary) -> String: return str(x.t))
+	var fonder := {"id": "marque", "titre": "Fonder votre marque", "manque": manque, "zone": "terrain", "pret": "Tout est prêt : rendez-vous au terrain à bâtir."}
+	if usine != "":                            # l'usine est payée : c'est là, et c'est la suite
+		fonder.zone = usine
+		fonder.pret = "Votre usine vous attend : %s. Au bureau d'études, donnez un nom à votre marque et fondez-la." % Immobilier.bien(usine).nom
+		return [fonder] + g
 	var etapes := _etapes_epargne()
 	# une étape prête passe d'abord, quelques jours ; laissée de côté, elle attend dans la liste sans cacher la suite
 	g = etapes.filter(func(x: Dictionary) -> bool: return not _etape_lassee(x)) + g + etapes.filter(_etape_lassee)
-	g.append({"id": "marque", "titre": "Fonder votre marque", "manque": manque, "zone": "terrain", "pret": "Tout est prêt : rendez-vous au terrain à bâtir."})
+	g.append(fonder)
 	return g
 
 

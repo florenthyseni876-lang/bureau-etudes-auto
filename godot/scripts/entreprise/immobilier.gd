@@ -204,6 +204,13 @@ func vendre(id: String) -> String:
 	return ""
 
 
+## Usine à nous où la marque n'est pas encore fondée (la plus grande), ou "".
+func usine_achetee() -> String:
+	var l := catalogue().filter(func(p: Dictionary) -> bool: return p.kind == "usine" and a(p.id))
+	l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.fac) > int(y.fac))
+	return str(l[0].id) if not l.is_empty() else ""
+
+
 func _change(id: String) -> void:
 	maj_monde()
 	Partie.emettre("carriere:immo", {"bien": id})

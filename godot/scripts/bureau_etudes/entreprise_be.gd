@@ -611,6 +611,9 @@ func concevoir(modele: Dictionary = {}) -> void:
 	EpoquesBE.corriger(S, epoque())
 	if modele.is_empty():
 		_sans_cliquetis()
+		# de 1954 à 1959, l'époque impose des flancs hauts : la roue dépassait de 2 mm, et la voiture proposée par le jeu bloquait sa propre étape
+		while float(S.rim) * 25.4 + 2.0 * float(S.tireW) * float(S.profile) / 100.0 > float(table("BODY")[S.body].tireMax) and float(S.tireW) > 125.0:
+			S.tireW = float(S.tireW) - 5.0
 	calculer()
 	# la voiture proposée au départ doit pouvoir se vendre : celle de 2026 n'avait pas le filtre à particules obligatoire
 	if modele.is_empty() and str(interdiction(mesurer(moteur, vehicule), float(G.y), true).get("need", "")) == "filtre à particules":

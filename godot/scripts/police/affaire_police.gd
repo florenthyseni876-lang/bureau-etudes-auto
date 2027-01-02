@@ -414,7 +414,7 @@ func repondre(choix: String) -> void:
 		Partie.prelever(montant, "Amende : " + str(motifs[0]))
 	Partie.emettre("police:avis", resultat.merged({"coopere": choix == "cooperer" and niveau == 1}))
 	panneau.fermer()
-	panneau = PanneauxPolice.avis(resultat, phrase, _conseils(), police.dossier.points)
+	panneau = PanneauxPolice.avis(resultat, phrase, _conseils(), police.dossier.points, PanneauxPolice.chez_ami(police.jeu) if montant > 0.0 else "")
 	Interface.ouvrir(panneau)
 
 

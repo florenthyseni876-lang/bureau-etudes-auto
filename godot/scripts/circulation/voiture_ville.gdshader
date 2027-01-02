@@ -5,7 +5,10 @@
 // INSTANCE_CUSTOM.a > 0,5 : la voiture freine (feux arrière vifs). `nuit` allume phares et feux.
 shader_type spatial;
 
+// INSTANCE_CUSTOM.a < 0 : autobus à l'arrêt, freins serrés, portes ouvertes de −a (0 à 1). Rôles 0,80 et 0,86 : ses vantaux (cadre, vitre).
 uniform float nuit = 0.0;
+const vec2 PORTES[2] = {vec2(4.75, 0.55), vec2(0.15, 0.65)};      // milieu, demi-largeur : CorpsBus.PORTES
+const float FLANC = 1.275;                                        // CorpsBus.W / 2
 
 varying vec3 v_couleur;
 varying float v_role;
@@ -14,7 +17,17 @@ varying float v_frein;
 void vertex() {
 	v_role = COLOR.a;
 	v_couleur = v_role > 0.9 ? INSTANCE_CUSTOM.rgb : COLOR.rgb;
-	v_frein = INSTANCE_CUSTOM.a;
+	v_frein = INSTANCE_CUSTOM.a < 0.0 ? 1.0 : INSTANCE_CUSTOM.a;
+	if (INSTANCE_CUSTOM.a < 0.0 && v_role > 0.78 && v_role < 0.89) {
+		// chaque vantail pivote vers l'intérieur autour de son montant
+		vec2 porte = VERTEX.z > 2.5 ? PORTES[0] : PORTES[1];
+		float cote = sign(VERTEX.z - porte.x);
+		float montant = porte.x + cote * porte.y;
+		float a = -INSTANCE_CUSTOM.a * 1.5 * cote;
+		mat2 tourne = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));      // (x, z)
+		VERTEX.xz = tourne * (VERTEX.xz - vec2(-FLANC, montant)) + vec2(-FLANC, montant);
+		NORMAL.xz = tourne * NORMAL.xz;
+	}
 	// > 1,5 : le vrai modèle est dessiné à sa place ; la caisse ne fait plus que l'ombre, rentrée sous la tôle
 	if (INSTANCE_CUSTOM.a > 1.5) {
 		VERTEX *= IN_SHADOW_PASS ? 0.94 : 0.0;
@@ -30,7 +43,9 @@ void fragment() {
 	} else if (v_role > 0.6 && v_role < 0.66) {      // 0,64 : intérieur d'un bus, éclairé la nuit
 		ROUGHNESS = 0.7;
 		EMISSION = v_couleur * vec3(1.0, 0.88, 0.68) * 0.75 * nuit;
-	} else if (v_role > 0.66 && v_role < 0.72) {      // 0,69 : ses vitres, de loin
+	} else if (v_role > 0.78 && v_role < 0.83) {      // 0,80 : cadre d'un vantail
+		ROUGHNESS = 0.5;
+	} else if (v_role > 0.66 && v_role < 0.72 || v_role > 0.83 && v_role < 0.89) {      // 0,69 : ses vitres, de loin
 		ROUGHNESS = 0.08;
 		METALLIC = 0.4;
 		SPECULAR = 0.8;

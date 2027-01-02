@@ -168,13 +168,20 @@ static func _montrer(mi: MultiMeshInstance3D, n: int) -> void:
 	mi.visible = n > 0
 
 
+## Quatrième valeur d'instance de voiture_ville.gdshader : 1, elle freine ; négative, autobus à l'arrêt, portes ouvertes d'autant.
+static func etat(c: Dictionary) -> float:
+	if c.get("ouverture", 0.0) > 0.0:
+		return -float(c.ouverture)
+	return 1.0 if c.get("frein", false) else 0.0
+
+
 ## Rend la place de la prochaine roue.
 static func _poser(c: Dictionary, mm: MultiMesh, rang: int, roues: MultiMesh, roue: int) -> int:
 	var b := Basis(Vector3.UP, c.ry)
 	var o := Vector3(c.x, c.get("y", 0.0), c.z)
 	mm.set_instance_transform(rang, Transform3D(b, o))
 	var col: Color = c.couleur
-	mm.set_instance_custom_data(rang, Color(col.r, col.g, col.b, 1.0 if c.get("frein", false) else 0.0))
+	mm.set_instance_custom_data(rang, Color(col.r, col.g, col.b, etat(c)))
 	var tourne := b * Basis(Vector3.RIGHT, fmod(c.get("roule", 0.0), TAU))
 	var j := 0
 	for e: Array in CorpsVille.corps(c.modele.id).essieux:
