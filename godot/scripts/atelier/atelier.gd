@@ -1332,6 +1332,29 @@ func _client_repart(o: Dictionary) -> void:
 	var p := pont_de(v)
 	if p and p.voiture == v:
 		poser_au_sol(p)
+	var tr := ManoeuvreAuto.vers_la_rue(jeu, v, garage_de(o), str(o.zone))
+	if tr.is_empty():
+		_prendre_la_rue(o)
+		return
+	var m := ManoeuvreAuto.new()
+	m.name = "Recul_" + str(o.id)
+	add_child(m)
+	s.conducteur = m
+	var bout: Array = tr[-1][0][-1]
+	v.set_meta("recule_vers", Vector3(float(bout[0]) + sin(float(bout[2])) * v.physique.WB * 0.5, 0, float(bout[1]) + cos(float(bout[2])) * v.physique.WB * 0.5))
+	m.demarrer(jeu, v, tr)
+	m.termine.connect(func() -> void:
+		m.queue_free()
+		if is_instance_valid(v):
+			v.remove_meta("recule_vers")
+		if _scene.get(o.id, {}) == s:
+			s.conducteur = null
+			_prendre_la_rue(o), CONNECT_ONE_SHOT)
+
+
+func _prendre_la_rue(o: Dictionary) -> void:
+	var s: Dictionary = _scene[o.id]
+	var v: Voiture = s.voiture
 	var conducteur := ConducteurAuto.new()
 	conducteur.name = "Conducteur_" + str(o.id)
 	add_child(conducteur)

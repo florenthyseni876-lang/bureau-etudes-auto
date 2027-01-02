@@ -46,7 +46,7 @@ func _partie() -> bool:
 	Partie.argent = 600.0
 	Partie.jour = 6
 	Partie.minute = 455.0
-	jeu.voiture.placer(Vector3(-50.0, 0, Ville.VOIE), -PI * 0.5)
+	jeu.voiture.placer(Vector3(-37.5, 0, Ville.STATIONNEMENT), -PI * 0.5)      # au bord, pas au milieu de la voie
 	await _images(10)
 	if jeu.mode == "volant":
 		await _action("voiture")
@@ -225,6 +225,14 @@ func _chemin(de: Vector3, vers: Vector3, convient: Callable) -> Array[Vector3]:
 				ouvert[n] = g
 				venu[n] = c
 				tas.append([g + (but - Vector2(n)).length() * 1.05, n])
+	# enfermé (peu de cases), ou l'endroit n'a vraiment pas de place : on le dit, avec ce qui touche le joueur
+	var q := PhysicsShapeQueryParameters3D.new()
+	var boule := SphereShape3D.new()
+	boule.radius = 0.6
+	q.shape = boule
+	q.transform.origin = de + Vector3(0, 0.9, 0)
+	q.exclude = [jeu.pieton.get_rid()]
+	dire("   %d cases de %d cm explorées ; autour du joueur : %s" % [clos.size(), roundi(PAS * 100.0), jeu.get_world_3d().direct_space_state.intersect_shape(q, 8).map(func(x: Dictionary) -> String: return "%s %s" % [x.collider.get_path().get_concatenated_names().right(60), x.collider.global_position])])
 	return []
 
 
@@ -266,7 +274,7 @@ func _voit(oeil: Vector3, p: Vector3) -> bool:
 		return false
 	q.collision_mask = Outils3D.COUCHE_VOITURES      # un écrou se fait de son côté, pas à travers la voiture
 	r = monde.intersect_ray(q)
-	return r.is_empty() or (r.position as Vector3).distance_to(p) < 0.7
+	return r.is_empty() or (r.position as Vector3).distance_to(p) < (1.4 if p.y > 0.5 else 0.7)      # le moteur et l'habitacle sont au milieu de la boîte de la voiture
 
 
 ## S'approche d'un point : à portée, d'où on le voit.
@@ -391,6 +399,27 @@ func _trajet() -> void:
 func _conduire(v: Voiture, points: Array[Vector3]) -> void:
 	LigneTouches.apprendre("volant", "conduire")
 	var l := points.duplicate()
+	# comme un joueur qui regarde autour de lui : depuis une place après la porte, il recule droit d'abord, puis prend la porte
+	var g_ici := jeu.atelier.zone_travail()
+	var tr := ManoeuvreAuto.trajet(jeu, v, g_ici, v.global_position, v.physique.ry, points[-1], float(Garage.de_zone(g_ici).cap_pont())) if Garage.de_zone(g_ici) != null else []
+	if not tr.is_empty():
+		if int(tr[0][1]) < 0:
+			var depart := v.global_position
+			var recul := ManoeuvreAuto.longueur([tr[0]])
+			for t in 60 * 20:
+				if v.global_position.distance_to(depart) > recul - 0.4:
+					break
+				_axe(JOY_AXIS_TRIGGER_LEFT, 0.5 if v.vitesse_kmh() < 7.0 else 0.0)
+				await get_tree().physics_frame
+			await _freiner(v)
+		var poses: Array = tr[-1][0]
+		l.clear()
+		for i in range(20, poses.size() - 20, 20):
+			var c := float(poses[i][2])
+			l.append(Vector3(float(poses[i][0]) + sin(c) * v.physique.WB * 0.5, 0, float(poses[i][1]) + cos(c) * v.physique.WB * 0.5))
+		l.append(points[-1])
+	else:
+		dire("PAS DE TRAJET jusqu'au pont depuis %s" % v.global_position)
 	var fixe := 0
 	var reculs := 0
 	for t in 60 * 60:
@@ -446,6 +475,10 @@ func _reculer(v: Voiture, cour: Rect2) -> void:
 	for t in 1200:
 		if cour.grow(-0.8).has_point(Vector2(v.position.x, v.position.z)):
 			break
+		# garée un peu de travers sur le pont : il la redresse en reculant, pour passer la porte
+		var ici := Garage.de_zone(jeu.atelier.zone_travail())
+		if ici != null and t % 6 == 0:
+			_axe(JOY_AXIS_LEFT_X, clampf(wrapf(ici.cap_pont() - v.physique.ry, -PI, PI) * 4.0 * (1.0 + _de.randfn() * 0.15), -1.0, 1.0))
 		_axe(JOY_AXIS_TRIGGER_LEFT, 0.5 if v.vitesse_kmh() < 7.0 else 0.0)
 		await get_tree().physics_frame
 	await _freiner(v)

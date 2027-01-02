@@ -184,6 +184,7 @@ Plus rien.
 | 66 modèles, carrosseries, châssis, habitacle, dessous | `44`, `44b`, `44c`, `44h`, `44u`, `44v` | fait | `scripts/voitures/` | voitures |
 | Garages de la ville, équipements | `45c`, `45g` | fait | `monde/garage.gd`, `garage_amenagement.gd` | monde : garages |
 | Places de la cour des garages à trois places : on remplit d'abord devant la porte, puis après elle ; la place de derrière ne sert qu'en dernier et recule de 3 m (2 m au Garage du Port) : aucune voiture ne se touche en arrivant ou en repartant. Même nombre de places qu'avant | `45c`, `45r` | écart voulu | `monde/garage.gd`, `garage_atelier.gd` | cour |
+| Départ du client quand sa voiture a le nez vers le garage (sur un pont, ou ressortie en marche arrière) : elle recule en tournant, puis prend la rue ; derrière la circulation arrêtée, un client attend au lieu d'être posé à sa place | `41` | écart voulu | `manoeuvre_auto.gd`, `conducteur_auto.gd`, `atelier.gd` | cour |
 | Concessions : bâtiments, halls, parkings | `45k` | fait | `monde/concession.gd` | carriere : concessions |
 | Vendeur, voitures neuves exposées, voitures à viser | `45k` | fait | `carriere/vitrines.gd` | concessions |
 | Qualité graphique | `45p` | fait | `noyau/reglages.gd` | noyau : réglages |

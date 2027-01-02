@@ -7,6 +7,7 @@ extends Node
 signal termine
 
 static var poses_de_force := 0    ## combien de fois la sécurité a posé une voiture au lieu de la conduire : les essais et les joueurs simulés le comptent comme un blocage
+static var derniere_pose := ""     ## laquelle, d'où et vers où
 
 var voiture: Voiture
 var points: Array[Vector3] = []
@@ -16,10 +17,16 @@ var delai_max := 40.0           ## au-delà, on « téléporte » la voiture au 
 var cap_final := NAN
 var precision := 0.8            ## distance (m) au dernier point à laquelle on freine pour s'arrêter
 var recul := 0.0                ## recule d'abord de tant de mètres (une voiture est garée juste devant)
+var _patience := 60.0           ## s qu'il attend en tout derrière la circulation
 var _depart := Vector3.INF
 var _temps := 0.0
 var _fini := false
 var _bloque := 0.0              ## temps passé à pousser sans avancer (obstacle)
+
+
+static func noter_pose(quoi: String) -> void:
+	poses_de_force += 1
+	derniere_pose = quoi
 
 
 func demarrer(v: Voiture, p_points: Array[Vector3], p_cap_final: float = NAN) -> void:
@@ -76,10 +83,26 @@ func _physics_process(delta: float) -> void:
 	voiture.commande_externe = {"gaz": gaz, "volant": volant, "frein": false}
 	# coincé contre un obstacle (voiture garée en travers, joueur…) : au bout de 4 s, on abrège
 	_bloque = _bloque + delta if (gaz > 0.1 and v < 1.0) else 0.0
-	if _temps > delai_max or _bloque > 4.0:
-		poses_de_force += 1
+	if _bloque > 4.0 and dernier and is_nan(cap_final) and dist < 10.0:      # il s'en va, et attend derrière d'autres au bout de sa rue : arrivé
+		_terminer()
+	elif _bloque > 4.0 and _patience > 0.0 and _circulation_devant():      # une file, un bus, une patrouille à l'arrêt : il attend son tour
+		_patience -= _bloque
+		_temps -= _bloque
+		_bloque = 0.0
+	elif _temps > delai_max or _bloque > 4.0:
+		noter_pose("%s à (%.1f, %.1f), pour (%.1f, %.1f), %s" % [voiture.name, pos.x, pos.z, points[-1].x, points[-1].z, "arrêtée 4 s" if _bloque > 4.0 else "%d s de trajet" % int(_temps)])
 		voiture.placer(points[-1], cap_final if not is_nan(cap_final) else voiture.physique.ry)
 		_terminer()
+
+
+func _circulation_devant() -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(voiture.carrosserie.W, 1.0, 4.0)
+	q.shape = b
+	q.transform = Transform3D(voiture.global_transform.basis, voiture.global_position + voiture.global_transform.basis.z * (voiture.carrosserie.L * 0.5 + 1.0) + Vector3(0, 0.8, 0))
+	q.exclude = [voiture.get_rid()]
+	return voiture.get_world_3d().direct_space_state.intersect_shape(q, 8).any(func(x: Dictionary) -> bool: return x.collider is AnimatableBody3D)
 
 
 ## Presque droite (à l'œil, elle l'est) : l'est tout à fait, pour que « tout droit » mène où l'on croit.
