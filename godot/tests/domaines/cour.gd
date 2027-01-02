@@ -12,6 +12,7 @@ func tests() -> Array:
 		["Places de la cour, garages de la ville : aller au pont et en repartir, toutes les autres places prises", _test_places.bind(false)],
 		["Places de la cour, garages des régions", _test_places.bind(true)],
 		["Le client reprend sa voiture le nez vers le garage (sur chaque pont, ou ressortie en marche arrière) : il recule, puis s'en va sans toucher", _test_nez_au_garage],
+		["Chercher par où sortir, cour pleine, dans tous les garages : jamais plus de 2 ms dans une image", _test_temps, MESURE],
 	]
 
 
@@ -188,6 +189,7 @@ func _test_nez_au_garage() -> Array:
 	var fautes: Array[String] = []
 	var n := 0
 	var pire := 0.0
+	ManoeuvreAuto.pire_image = 0
 	for regions: bool in [false, true]:
 		for zone: String in await _garages(regions):
 			if zone.begins_with("tune"):           # les préparateurs ressortent la voiture eux-mêmes (clients_tuning)
@@ -236,3 +238,37 @@ func _test_nez_au_garage() -> Array:
 						garee.placer(LOIN, 0.0)
 			jeu.retirer_voiture(garee)
 	return [fautes.is_empty() and n > 30, "%d départs, le plus long %.0f s jusqu'à 30 m ; %s" % [n, pire, " | ".join(fautes)]]
+
+
+func _test_temps() -> Array:
+	jeu.atelier.arrivees_automatiques = false
+	ManoeuvreAuto.pire_image = 0
+	var pire := ["", 0.0, 0]
+	var n := 0
+	var sans := 0
+	for regions: bool in [false, true]:
+		for zone: String in await _garages(regions):
+			var g: GarageAtelier = jeu.atelier.garages[zone]
+			var gm := Garage.de_zone(zone)
+			var v := _voiture("classea")
+			var garees: Array[Voiture] = []
+			for p: Array in g.places:
+				garees.append(_voiture("trafic3"))
+				garees[-1].placer(p[0], p[1])
+			for p in g.ponts:
+				v.placer(Vector3(p.global_position.x, 0, p.global_position.z), gm.cap_pont())
+				await _images(3)
+				var image := Engine.get_process_frames()
+				var avant := ManoeuvreAuto.pire_image
+				ManoeuvreAuto.pire_image = 0
+				var tr: Array = await ManoeuvreAuto.vers_la_rue(jeu, v, g, zone)
+				n += 1
+				sans += int(tr.is_empty())
+				if ManoeuvreAuto.pire_image > float(pire[1]):
+					pire = [zone, ManoeuvreAuto.pire_image, Engine.get_process_frames() - image]
+				ManoeuvreAuto.pire_image = maxi(avant, ManoeuvreAuto.pire_image)
+			jeu.retirer_voiture(v)
+			for x in garees:
+				jeu.retirer_voiture(x)
+			await _images(2)
+	return [n > 20 and float(pire[1]) < 2000.0, "%d recherches, %d sans issue tant que rien ne bouge ; pire part d'une image %.2f ms (%s, étalée sur %d images)" % [n, sans, float(pire[1]) / 1000.0, pire[0], pire[2]]]
