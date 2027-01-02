@@ -34,6 +34,8 @@ func tests() -> Array:
 	return [
 		["Objets fondus en un maillage : mêmes places dans la scène et hors d'elle (aperçu de voiture)", _test_fusion_hors_scene],
 		["Zones et garages de la version web", _test_zones],
+		["Cœurs d'îlot : chaque allée et chaque sentier se parcourt à pied d'un bout à l'autre, rien dans un bâtiment", _test_allees],
+		["Rouler la nuit à 50 et à 130 km/h : aucun lampadaire ne s'allume ni ne s'éteint d'un coup, en Haute comme en Basse", _test_lumieres_qui_sautent],
 		["La nuit : chaque trottoir et chaque carrefour près d'un lampadaire, allées des îlots éclairées, halls en veilleuse après 20 h", _test_nuit],
 		["Rues dégagées (aucune voie bloquée)", _test_voies_degagees],
 		["Garages : ponts, établi, étagère, comptoir, portes", _test_garages],
@@ -1133,3 +1135,98 @@ func _test_nuit() -> Array:
 	var halls: bool = vus.size() == 4 and vus[0] == 1.0 and vus[1] < 0.5 and vus[2] < 0.5 and vus[3] == 1.0
 	return [noirs.is_empty() and allees.multimesh.instance_count >= 12 and genes == 0 and halls, "trottoir à %.0f m au plus d'un lampadaire%s ; %d lampes d'allée, %d gênantes ; éclairage des halls à 15, 21, 3 et 9 h : %s" % [loin,
 		"" if noirs.is_empty() else " ; trop noir : " + ", ".join(noirs.slice(0, 6)), allees.multimesh.instance_count, genes, vus]]
+
+
+func _test_allees() -> Array:
+	var forme := CylinderShape3D.new()
+	forme.radius = 0.4
+	forme.height = 1.5
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = forme
+	q.collision_mask = Outils3D.COUCHE_MURS
+	var espace: PhysicsDirectSpaceState3D = jeu.get_world_3d().direct_space_state
+	var caisse := BoxShape3D.new()
+	caisse.size = Vector3(2.9, 1.6, 0.6)
+	var large := PhysicsShapeQueryParameters3D.new()
+	large.shape = caisse
+	large.collision_mask = Outils3D.COUCHE_MURS
+	var etroit: Array[String] = []
+	var points := 0
+	var fautes: Array[String] = []
+	for o: Dictionary in CoeursIlot.ILOTS:
+		for a: Array in o.get("allees", []) + o.get("sentiers", []):
+			for i in a.size() - 1:
+				var de: Vector2 = a[i]
+				var vers: Vector2 = a[i + 1]
+				var l := de.distance_to(vers)
+				for k in ceili(l / 0.5):
+					var p := de.lerp(vers, k * 0.5 / l)
+					# on peut s'écarter d'un demi-mètre de l'axe : un passage libre suffit
+					var passe := false
+					for e: float in [0.0, -0.45, 0.45]:
+						var d := p + (vers - de).orthogonal().normalized() * e
+						q.transform = Transform3D(Basis(), Vector3(d.x, 1.1, d.y))
+						passe = passe or espace.intersect_shape(q, 1).is_empty()
+					points += 1
+					# et une voiture roule sur les grandes allées : on fuit aussi par là
+					if a in o.get("allees", []) and l > 12.0 and k > 4 and k * 0.5 < l - 2.0:
+						large.transform = Transform3D(Basis(Vector3.UP, atan2(vers.x - de.x, vers.y - de.y)), Vector3(p.x, 1.3, p.y))
+						if not espace.intersect_shape(large, 1).is_empty():
+							etroit.append("%s en %.0f, %.0f" % [o.nom, p.x, p.y])
+					if not passe:
+						fautes.append("%s en %.0f, %.0f" % [o.nom, p.x, p.y])
+		for c: Array in o.get("pieces", []):
+			for b: Rect2 in jeu.ville.emprises:
+				if c[0] in ["pergola", "pingpong", "agres", "annonces", "table"] and b.intersects(CoeursIlot._rect(c[1])):
+					fautes.append("%s : %s dans un bâtiment" % [o.nom, c[0]])
+		for c: Array in o.get("arbres", []) + o.get("mail", []):
+			if jeu.ville.emprises.any(func(b: Rect2) -> bool: return b.grow(0.5).has_point(Vector2(c[0], c[1]))):
+				fautes.append("%s : arbre dans un mur en %s, %s" % [o.nom, c[0], c[1]])
+	return [fautes.is_empty() and etroit.is_empty() and points > 1500, "%d points sondés ; trop étroit pour une voiture : %s ; %s" % [points, "nulle part" if etroit.is_empty() else " | ".join(etroit.slice(0, 8)), "tout est libre" if fautes.is_empty() else " | ".join(fautes.slice(0, 10))]]
+
+
+## Éclairement du sol au pied de chaque lampe (vraie lumière, puis rond au loin), image par image, le long de la Rue Principale et de
+## l'allée de l'école : la part perdue ou gagnée en une image.
+func _test_lumieres_qui_sautent() -> Array:
+	var m: Mobilier = jeu.ville.mobilier
+	var nuit := m._nuit
+	var nb := m._nb_lumieres
+	m.regler_nuit(1.0)
+	var bilan: Array[String] = []
+	var bon := true
+	var halo := DecorRegion._mat_halo()
+	for q: int in [0, 2, 3]:
+		m._nb_lumieres = Mobilier.LUMIERES_PAR_QUALITE[q]
+		for cas: Array in [[13.9, Vector3(-260, 1.5, 3.2), Vector3(1, 0, 0), 520.0], [36.1, Vector3(-260, 1.5, 3.2), Vector3(1, 0, 0), 520.0], [13.9, Vector3(-93, 1.5, 12), Vector3(0, 0, 1), 70.0]]:
+			var s := 0.0
+			var avant := {}
+			var pire := 0.0
+			var ou := 0.0
+			m._minuterie = 0.0
+			for k in 40:
+				m.suivre_camera(cas[1], 1.0 / 60.0)
+			while s < float(cas[3]):
+				var cam: Vector3 = cas[1] + cas[2] * s
+				m.suivre_camera(cam, 1.0 / 60.0)
+				var ici := {}
+				for l in m._lumieres:
+					if l.visible:
+						ici[l.position] = l.light_energy / 6.0
+				var debut: float = halo.get_shader_parameter("debut")
+				var fondu: float = halo.get_shader_parameter("fondu")
+				for p in m.lampadaires:
+					var d := Vector2(p.x - cam.x, p.z - cam.z).length()
+					if d < 300.0:
+						ici[p] = float(ici.get(p, 0.0)) + 0.5 * smoothstep(debut, debut + fondu, d)
+				for p: Vector3 in ici:
+					if not avant.is_empty() and p.distance_to(cam) < 250.0 and absf(float(ici[p]) - float(avant.get(p, 0.0))) > pire:
+						pire = absf(float(ici[p]) - float(avant.get(p, 0.0)))
+						ou = s
+				avant = ici
+				s += float(cas[0]) / 60.0
+			# à 130 km/h on franchit 0,6 m par image : un fondu de trente mètres en prend une cinquantaine
+			bon = bon and pire < 0.1
+			bilan.append("qualité %d à %.0f km/h : %.0f %% au plus (à %.0f m)" % [q, float(cas[0]) * 3.6, pire * 100.0, ou])
+	m._nb_lumieres = nb
+	m.regler_nuit(nuit)
+	return [bon, " ; ".join(bilan)]
