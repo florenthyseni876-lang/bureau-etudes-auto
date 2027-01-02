@@ -135,6 +135,8 @@ func hauteur_sol(x: float, z: float) -> float:
 func regler_nuit(n: float) -> void:
 	_nuit = n
 	batiments.materiau_facade.set_shader_parameter("nuit", n)
+	batiments.materiau_facade.set_shader_parameter("heure", fposmod(Partie.minute / 60.0, 24.0))
+	HallVitre.regler_heure(Partie.minute, get_tree())
 	mobilier.regler_nuit(n)
 	Outils3D.regler_nuit(n)
 	DecorRegion.regler_nuit(n)
@@ -520,6 +522,7 @@ func _hall(q: Dictionary) -> void:
 	_poser_sur_facade(h, q, 0.0, 0.0)
 	guichets[q.id] = HallVitre.guichet_monde(h, await HallVitre.construire(h, q))
 	Outils3D.fusionner(h)
+	HallVitre.inscrire(h)
 
 
 ## Côté de la façade avant (js/45b : zoneFront) : la porte donne sur l'extérieur, à l'opposé de n.
