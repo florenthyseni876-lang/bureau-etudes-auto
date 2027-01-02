@@ -57,6 +57,16 @@ static func _est_piece_pannes(id: String) -> bool:
 
 ## La voiture possède-t-elle cette pièce ? (pas de kit de distribution sur une chaîne, pas d'huile sur une électrique…)
 static func applique(mdl: String, id: String) -> bool:
+	var de_la_voiture: Dictionary = _appliques.get_or_add(mdl, {})
+	if not de_la_voiture.has(id):
+		de_la_voiture[id] = _applique(mdl, id)
+	return de_la_voiture[id]
+
+
+static var _appliques := {}          ## modèle → {pièce → oui ou non} : le catalogue ne change pas, et un client qui arrive demande tout
+
+
+static func _applique(mdl: String, id: String) -> bool:
 	var v := _voiture(mdl)
 	var e := _moteur(v)
 	# js/44 MWCARS.applies

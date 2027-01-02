@@ -534,8 +534,14 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	_scene[ordre.id].conducteur = conducteur
 	conducteur.demarrer(v, chemin.slice(1), cap)
 	conducteur.termine.connect(_client_descend.bind(ordre), CONNECT_ONE_SHOT)
-	Interface.notifier("%s arrive %s : %s" % [ordre.client, StockAtelier.au(g.nom), demande_dite(ordre)], "info", cle_client(ordre.client))      # la voiture se voit, et son nom est au comptoir
+	dire_ensuite("%s arrive %s : %s" % [ordre.client, StockAtelier.au(g.nom), demande_dite(ordre)], "info", cle_client(ordre.client))      # la voiture se voit, et son nom est au comptoir
 	return ordre
+
+
+## À l'image suivante : bâtir la voiture du client remplit déjà celle-ci.
+func dire_ensuite(texte: String, genre := "info", cle := "") -> void:
+	await get_tree().process_frame
+	Interface.notifier(texte, genre, cle)
 
 
 ## La première panne reçue sans valise de diagnostic : où l'acheter, une seule fois par partie (js/41 makeCar, valiseVue).
@@ -1424,8 +1430,14 @@ func avancer() -> void:
 		_derniere_minute = Partie.rejouer(_derniere_minute, t, _minute)
 
 
+var _modeles_vus := 0             ## modèles dont on connaît déjà les pièces (PiecesAuto.applique) : un par image au début de la partie
+
 func _process(delta: float) -> void:
 	avancer()
+	if _modeles_vus < Catalogues.voitures().size():
+		for p: Dictionary in Catalogues.pieces():
+			PiecesAuto.applique(str(Catalogues.voitures()[_modeles_vus].id), p.id)
+		_modeles_vus += 1
 	if Input.is_action_just_pressed("fiche") and (jeu.mode == "pieton" or jeu.hud.interieur) and not get_tree().paused and Interface.touches_libres() and not Interface.bloque_le_jeu():
 		if jeu.mode == "pieton" and PanneauxAtelier.fiche_debutant(self):      # la fiche courte des premières voitures : on la voit entière, puis courte
 			fiche_entiere = not fiche_entiere

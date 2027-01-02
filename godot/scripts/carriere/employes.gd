@@ -674,7 +674,7 @@ func _clients(zid: String) -> void:
 			o.acc = e.id   # client accueilli (estimation de ce que rapporte l'accueil)
 			break
 	if rec and _proche(zid):
-		Interface.notifier("%s : l'accueil reçoit %s (%s)." % [_nom_lieu(zid), o.client, _a().nom_voiture(o)], "info")
+		_a().dire_ensuite("%s : l'accueil reçoit %s (%s)." % [_nom_lieu(zid), o.client, _a().nom_voiture(o)], "info")
 
 
 const GENE_MAX := 60.0        ## min de jeu (autant de secondes réelles) : au-delà, la voiture se pose même si le joueur manœuvre encore
