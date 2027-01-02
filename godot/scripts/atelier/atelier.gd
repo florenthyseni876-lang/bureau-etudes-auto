@@ -1340,9 +1340,13 @@ func _client_repart(o: Dictionary) -> void:
 	m.name = "Recul_" + str(o.id)
 	add_child(m)
 	s.conducteur = m
+	var bout: Array = tr[-1][0][-1]
+	v.set_meta("recule_vers", Vector3(float(bout[0]) + sin(float(bout[2])) * v.physique.WB * 0.5, 0, float(bout[1]) + cos(float(bout[2])) * v.physique.WB * 0.5))
 	m.demarrer(jeu, v, tr)
 	m.termine.connect(func() -> void:
 		m.queue_free()
+		if is_instance_valid(v):
+			v.remove_meta("recule_vers")
 		if _scene.get(o.id, {}) == s:
 			s.conducteur = null
 			_prendre_la_rue(o), CONNECT_ONE_SHOT)

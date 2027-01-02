@@ -437,6 +437,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			var cour: Rect2 = a.garages[z].cour
 			var d0 := Vector2(v.position.x, v.position.z)
 			await _reculer(v, cour)
+			var d1 := Vector2(v.position.x, v.position.z)
 			if OS.has_environment("MOTS"):
 				dire("RECUL de %s à %s, cap %.2f, vitesse %.1f, cour %s ; voitures proches : %s" % [d0, Vector2(v.position.x, v.position.z), v.physique.ry, v.physique.u, cour,
 					jeu.voitures.filter(func(x: Voiture) -> bool: return is_instance_valid(x) and x != v and x.global_position.distance_to(v.global_position) < 12.0).map(func(x: Voiture) -> String: return "%s %s" % [x.name, x.global_position])])
@@ -445,6 +446,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 				if place >= 0:
 					v.placer(a.garages[z].places[place][0], a.garages[z].places[place][1])
 					_blocage("voiture replacée dans la cour par le script")
+					dire("   sortie de %s à %s, cour %s" % [d0, d1, cour])
 		return true
 	if etape.attente and not etape.forcee.is_empty():      # il suivait celle-là de mémoire et elle n'avance plus (pont, livraison) : une autre
 		var autres := au_travail.filter(func(x: Dictionary) -> bool: return x != etape.forcee)

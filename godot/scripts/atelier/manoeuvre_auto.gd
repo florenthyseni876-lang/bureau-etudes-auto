@@ -201,6 +201,7 @@ static func vers_la_rue(p_jeu: Jeu, v: Voiture, g: GarageAtelier, zone: String) 
 				if not ch.is_empty() and ch[1] < 32.0:
 					l.append([ch[1], ch, r, b])
 	l.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var attendues := p_jeu.voitures.filter(func(x: Voiture) -> bool: return is_instance_valid(x) and x != v and x.has_meta("destination") and not x.commande_externe.is_empty()).map(func(x: Voiture) -> Vector3: return x.get_meta("destination"))
 	var bloquee := []                               # celle d'où il recule bien, mais derrière une voiture garée : s'il n'y a pas mieux
 	for c: Array in l:
 		var poses_ := _echantillons(c[3], c[1], c[2])
@@ -208,6 +209,9 @@ static func vers_la_rue(p_jeu: Jeu, v: Voiture, g: GarageAtelier, zone: String) 
 		if not _passe(p_jeu, v, poses_, e, 1.0):
 			continue
 		var d: Array = c[3]
+		# pas sur la place où un autre client arrive
+		if attendues.any(func(q: Vector3) -> bool: return GarageAtelier._deborde(q, Vector3(float(d[0]) + t.x * e, 0, float(d[1]) + t.y * e), cap)):
+			continue
 		var vers: Vector3 = g.chemin_depart.call(Vector3(float(d[0]) + t.x * e, 0, float(d[1]) + t.y * e))[1]
 		var suite := dubins(d, [vers.x - t.x * e, vers.z - t.y * e, cap], c[2])
 		poses_.reverse()
