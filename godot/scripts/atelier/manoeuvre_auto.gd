@@ -125,6 +125,20 @@ static func trajet(p_jeu: Jeu, v: Voiture, zone: String, pos_cour: Vector3, cap_
 	return r.resultat
 
 
+## La même recherche, étalée à raison de PAR_IMAGE par image (à attendre : `await`).
+static func trajet_etale(p_jeu: Jeu, v: Voiture, zone: String, pos_cour: Vector3, cap_cour: float, pos: Vector3, cap: float) -> Array:
+	var r := Recherche.new(p_jeu, v, zone, pos_cour, cap_cour, pos, cap)
+	var depuis := Time.get_ticks_usec()
+	while not r.avancer():
+		pire_image = maxi(pire_image, Time.get_ticks_usec() - depuis)
+		if Time.get_ticks_usec() - depuis > PAR_IMAGE:
+			await p_jeu.get_tree().process_frame
+			if not is_instance_valid(v) or not v.is_inside_tree():
+				return []
+			depuis = Time.get_ticks_usec()
+	return r.resultat
+
+
 ## La recherche d'un trajet, une étape à la fois : d'un trait (trajet) ou étalée sur plusieurs images (vers_la_rue).
 class Recherche:
 	var resultat: Array = []
@@ -277,16 +291,13 @@ static func vers_la_rue(p_jeu: Jeu, v: Voiture, g: GarageAtelier, zone: String) 
 	for i in g.places.size():                       # pas la place de tourner : il recule jusqu'à une place libre, et de là s'en va. Le trajet d'une place au pont, à l'envers
 		if not _passe(p_jeu, v, [[g.places[i][0].x, g.places[i][0].z, float(g.places[i][1])]], 0.0, 0.0):
 			continue
-		var r := Recherche.new(p_jeu, v, zone, g.places[i][0], g.places[i][1], Vector3(ici.x, 0, ici.y), v.physique.ry)
-		while not r.avancer():
-			pire_image = maxi(pire_image, Time.get_ticks_usec() - depuis)
-			if Time.get_ticks_usec() - depuis > PAR_IMAGE:
-				await p_jeu.get_tree().process_frame
-				if not is_instance_valid(v) or not v.is_inside_tree():
-					return []
-				depuis = Time.get_ticks_usec()
-		if not r.resultat.is_empty():
-			var tr := r.resultat
+		await p_jeu.get_tree().process_frame
+		if not is_instance_valid(v) or not v.is_inside_tree():
+			return []
+		var tr: Array = await trajet_etale(p_jeu, v, zone, g.places[i][0], g.places[i][1], Vector3(ici.x, 0, ici.y), v.physique.ry)
+		if not is_instance_valid(v):
+			return []
+		if not tr.is_empty():
 			tr.reverse()
 			for m: Array in tr:
 				(m[0] as Array).reverse()
