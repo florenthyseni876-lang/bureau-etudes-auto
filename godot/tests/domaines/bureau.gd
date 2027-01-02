@@ -33,6 +33,8 @@ func tests() -> Array:
 		["« Prochain événement » : dit toujours pourquoi il s'arrête, aucune décision sautée, jamais de faillite sans arrêt avant", _test_prochain_evenement],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 		["Marque fondée de nos jours : la voiture proposée au départ peut se vendre ; une norme oubliée se lit à l'étape où elle se corrige, pas à la dernière", _test_homologation],
+		["Marque de la carrière moins riche : seule, elle finit par perdre ; bien menée, elle prospère ; aucune faillite pour qui joue ; le Constructeur garde les règles du web", _test_marque_moins_riche],
+		["Marque déjà riche d'une partie en cours : les nouvelles règles viennent sur trois ans, sans effondrement ni faillite", _test_marque_deja_riche],
 		["Terrain réservé : 5 000 € comptés dans les 48 000 € et rendus si l'on renonce ; le chantier avance à 50 et 75 %, sans reculer ; partie relue", _test_terrain_reserve],
 		["Marque installée sur le terrain industriel : une usine à son nom, solide et éclairée, plus rien « à vendre » ; faillite : le terrain revient à la vente ; partie rechargée : l'usine revient", _test_enseigne_siege],
 		["Pages du constructeur courtes : à l'écran ce qui sert à choisir, le reste derrière « Détails », qui reste ouvert et garde la sélection", _test_pages_courtes],
@@ -587,6 +589,7 @@ func _test_vingt_ans() -> Array:
 	await _images(3)
 	if Interface.bloque_le_jeu() or jeu.get_tree().paused or not jeu.hud.visible or Partie.argent != ville[2]:
 		err.append("retour en ville : panneau %s, pause %s" % [Interface.bloque_le_jeu(), jeu.get_tree().paused])
+	MarcheDurBE.commencer(e, false)           # ce que fait la relecture d'une marque d'avant cette règle : même départ des deux côtés
 	# vrai fichier de partie, puis une partie neuve, puis chargement
 	var fichier := "user://test_marque.json"
 	var avant: Dictionary = car.marque.ecrire()
@@ -2373,3 +2376,86 @@ func _test_prochain_evenement() -> Array:
 	Interface.fermer_tout()
 	var faux := r.keys().filter(func(k: String) -> bool: return not r[k])
 	return [faux.is_empty(), "faux : %s ; %d pressions, %d faillites ; %s" % [faux, presses, faillites, raisons]]
+
+
+const BancMarque := preload("res://tests/reglages_marque.gd")
+
+## Joueurs simulés de tests/reglages_marque.gd, avec les vraies règles. Le tableau complet : outils/reglages_marque.sh
+func _test_marque_moins_riche() -> Array:
+	var banc: Node = BancMarque.new()
+	var r := {}
+	var vu := []
+	for cas: Array in [[2, 1, "seule"], [2, 1, "bon"], [2, 3, "debutant"], [4, 1, "seule"], [4, 1, "moyen"], [4, 3, "debutant"]]:
+		var x: Dictionary = banc._partie({}, cas[2], cas[1], cas[0], 15)
+		vu.append("usine %d %s : %s M€, faillite %s" % [cas[0], cas[2], x.fin, x.faillite])
+		if cas[2] == "seule":
+			r["seule_perd_%d" % cas[0]] = float(x.dernier) < 0.0 if str(x.faillite) == "-" else int(x.faillite) > 40
+		else:
+			r["%s_debout_%d" % [cas[2], cas[0]]] = str(x.faillite) == "-" and float(x.fin) > 500.0
+		if cas[2] == "bon":
+			r.bon_prospere = float(x.fin) > 12000.0 and float(x.fin) < 24000.0
+	# Constructeur à part : rien ne change (valeurs du 2 janvier 2027)
+	for cas: Array in [[1900, "moyen", 23], [1920, "moyen", 43], [1950, "debutant", 594]]:
+		var x: Dictionary = banc._partie({"annee": cas[0]}, cas[1], 1, 0, 10)
+		r["constructeur_%d" % cas[0]] = int(x.c10) == cas[2] and not (banc.e as EntrepriseBE).G.has("dur")
+	banc.free()
+	# le joueur est prévenu, et l'usine montre ses vraies charges
+	var car: Carriere = jeu.get_meta("carriere")
+	var e := _marque_essai(11, 1.2e8)
+	MarcheDurBE.commencer(e, true)
+	car.marque = e
+	for i in 13:
+		e.trimestre()
+		e.G.pendingNews = []
+		if not MarketingBE.decision(e).is_empty():
+			MarketingBE.decider(e, int(MarketingBE.decision(e).get("def", 0)))
+		if i == 11:
+			r.pas_avant_trois_ans = not e.G.lastQ.has("frais")
+	r.prevenu = (e.G.news as Array).any(func(x: Dictionary) -> bool: return "ses frais aussi" in x.t and int(x.y) == 2028)
+	r.frais = absf(float(e.G.lastQ.frais) - float(e.G.lastQ.rev) * 0.05) < 1.0 and absf(float(e.G.lastQ.upk) - EntrepriseBE.charges_usine(2, 2029.0) / 4.0 * 2.5) < float(e.G.lastQ.upk) * 0.03
+	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
+	car.lire(d)
+	r.relue = car.marque.G.dur.neuve and int(car.marque.G.dur.t0) == 2026 * 4
+	car.clore_marque()
+	var faux := r.keys().filter(func(k: String) -> bool: return not r[k])
+	return [faux.is_empty(), "faux : %s ; %s" % [faux, " ; ".join(vu)]]
+
+
+func _test_marque_deja_riche() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var r := {}
+	var vu := []
+	for cas: Array in [[2, 1, "bon"], [4, 1, "bon"], [4, 3, "moyen"], [4, 3, "debutant"]]:
+		var banc: Node = BancMarque.new()
+		banc._partie({"avant": true}, cas[2], cas[1], cas[0], 10)
+		var ancien: EntrepriseBE = banc.e
+		var cle := "%s_%d" % [cas[2], cas[0]]
+		# une vraie partie d'avant, relue
+		car.marque = ancien
+		car.lire(JSON.parse_string(JSON.stringify(car.ecrire())))
+		var e := car.marque
+		e.graine = ancien.graine
+		e.cloture = Callable()
+		r[cle + "_peu_a_peu"] = MarcheDurBE.force(e) == 0.0 and not e.G.dur.neuve
+		banc.e = e
+		var avant := float((e.G.hist as Array)[-1].profit)
+		var riche := float(e.G.cash) - float(e.G.debt)
+		var bas := riche
+		for t in range(40, 60):
+			banc._agir(cas[2], t)
+			e.trimestre()
+			bas = minf(bas, float(e.G.cash) - float(e.G.debt))
+			if not MarketingBE.decision(e).is_empty():
+				MarketingBE.decider(e, int(MarketingBE.decision(e).get("def", 0)))
+			e.G.pendingNews = []
+			CompetitionBE.etat(e).show = []
+		var ans := (e.G.hist as Array).slice(-5).map(func(h: Dictionary) -> int: return roundi(float(h.profit) / 1e6))
+		r[cle + "_debout"] = not e.G.over
+		r[cle + "_garde"] = bas > riche * 0.5             # jamais la moitié de sa fortune perdue
+		r[cle + "_premiere_annee"] = ans[0] * 1e6 > avant * 0.3 - riche * 0.1
+		r[cle + "_complete"] = MarcheDurBE.force(e) == 1.0
+		vu.append("%s : %d M€ en caisse, bénéfice %d, puis %s, caisse au plus bas %d" % [cle, riche / 1e6, avant / 1e6, ans, bas / 1e6])
+		banc.free()
+	car.clore_marque()
+	var faux := r.keys().filter(func(k: String) -> bool: return not r[k])
+	return [faux.is_empty(), "faux : %s ; %s" % [faux, " ; ".join(vu)]]

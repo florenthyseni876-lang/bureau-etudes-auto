@@ -1,5 +1,6 @@
 extends "res://tests/fondateur.gd"
-## Essais de règles qui ne sont PAS dans le jeu : rendre la marque moins riche, sans faire tomber ceux qui débutent.
+## Combien la marque gagne, selon le joueur, et essais de réglages. Sans réglage : les vraies règles (MarcheDurBE). Avec l'un des boutons
+## ci-dessous, ou « avant » : les règles du web, plus ce bouton. « mélange » redonne les vraies règles au chiffre près.
 ##   outils/reglages_marque.sh [ans] [courbes] [poche]      → une ligne par réglage et par joueur, trois graines ; puis les courbes
 ## Trois boutons, seuls puis ensemble :
 ##   dominer : au-delà de 0,4 % du marché mondial (une marque énorme en fait 2 %), les concurrents réagissent, la demande baisse d'autant plus qu'on est gros ;
@@ -21,6 +22,7 @@ class EntrepriseEssai extends EntrepriseBE:
 	var depart := 1                ## première graine
 	var usines := [2, 4]
 	var poche := 150000.0
+	var avant := false             ## les règles d'avant (celles du web), sans MarcheDurBE
 	var sursis := 0                ## trimestres avant que les charges en plus ne commencent
 
 	func f_age(m: Dictionary) -> float:
@@ -110,6 +112,8 @@ func _partie(reglages: Dictionary, joueur: String, graine: int, usine: int, ans:
 	else:
 		e.fonder({"co": "Essai", "y": 2026, "cash": float(f.capital) + ReglesAtelier.rond(float(f.investBase) * 60.0 / 1e5) * 1e5 + 1.0, "debt": 0.0, "fac": usine, "rep": 42.0})
 		e.G.diff = x.diff
+		if reglages.keys().all(func(k: String) -> bool: return k in ["diff", "graines", "depart", "usines"]):
+			MarcheDurBE.commencer(e, true)
 		e.G.cash = float(e.G.cash) * (1.8 if x.diff == "fac" else (0.6 if x.diff == "dur" else 1.0))
 	var r := {"faillite": "-", "courbe": [], "dec": 0, "choix": 0, "arrets": 0, "ev10": 0, "c5": "-", "c10": "-", "fin": "-", "dernier": "-"}
 	var bas := float(e.G.cash)

@@ -26,7 +26,7 @@ static func part(benefice: float) -> Array:
 static func disponible(e: EntrepriseBE) -> float:
 	if int(e.G.negQ) > 0:
 		return 0.0
-	return maxf(0.0, float(e.G.cash) - EntrepriseBE.charges_usine(int(e.G.fac), e.date()) / 4.0 - float(e.G.debt) * 0.06 / 4.0)
+	return maxf(0.0, float(e.G.cash) - MarcheDurBE.charges(e, int(e.G.fac), e.date()) / 4.0 - float(e.G.debt) * 0.06 / 4.0)
 
 
 static func _etat(car: Carriere) -> Dictionary:
