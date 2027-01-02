@@ -371,6 +371,12 @@ Clients, salariés, candidats, conducteurs, contrôleur, voisine, ingénieur, au
   radio, sources} ; `etat()` ; `niveau` (0..1, réglage « Ambiance ») ; `jouer(nom, db, bus)` (événement ponctuel) ;
   `enregistrer(lieu, secondes, chemin)` (WAV hors ligne). Bus créés au lancement : « Ambiance » → Master,
   « AmbianceExterieur » (passe-bas) et « AmbianceInterieur » (réverbération) → Ambiance. Sons : `SyntheAmbiance`.
+- En pause, la ville continue à 0,4 (`_niveau_pause`) et se tait sous un écran du Bureau d'études. Limiteur à la sortie (Master) : plusieurs sons forts
+  ensemble ne saturent pas. `Ambiance.son(nom)` : son déjà calculé pour un lecteur placé ailleurs (souffle des portes du bus, `BusVille._souffler`).
+- `SonMoteur` : `a_bord` (réglé par `CameraJeu` : même force que dehors, étouffé), `choquer(vitesse)` (choc de tôle, appelé par `Voiture`).
+  Un bruit continu s'établit et retombe en quelques millisecondes, jamais d'un coup.
+- **Mesurer le son** : `outils/ecoute.sh <dossier>` enregistre la sortie en temps réel dans une soixantaine de situations (`tests/ecoute/ecoute.gd`) et donne
+  niveaux, spectre et ruptures, avec un .wav par situation. À relancer après tout changement de son.
 
 ### Conduite (`Voiture`, `scripts/vehicule/voiture.gd`) — lot 3
 

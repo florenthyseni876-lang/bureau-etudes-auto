@@ -112,7 +112,7 @@ func grillons(secondes: float = 8.0) -> PackedFloat32Array:
 		for i in n:
 			var t := float(i) / FREQ
 			var train := fmod(t * rythme + g * 0.37, 1.0)
-			var on := 1.0 if train < 0.35 else 0.0
+			var on := clampf(train * 40.0, 0.0, 1.0) * clampf((0.35 - train) * 40.0, 0.0, 1.0)      # ni attaque ni fin nettes : elles claquaient
 			var pulse := 0.5 + 0.5 * sin(t * TAU * 38.0)
 			ph += TAU * f / FREQ
 			s[i] += sin(ph) * on * pulse * 0.25
@@ -396,3 +396,23 @@ func voix() -> PackedFloat32Array:
 		for i in int((0.03 + _alea01() * 0.1) * FREQ):
 			s.append(0.0)
 	return normaliser(s, 0.6)
+
+
+## Portes d'un autobus : souffle d'air comprimé, bref ; à la fermeture il retombe plus vite et finit sur le choc mou des joints.
+func porte_bus(ferme: bool) -> PackedFloat32Array:
+	var d := 0.75 if ferme else 0.6
+	var m := int(d * FREQ)
+	var s := PackedFloat32Array()
+	s.resize(m)
+	var lp := 0.0
+	var grave := 0.0
+	for i in m:
+		var t := float(i) / FREQ
+		var env := minf(1.0, t * 60.0) * exp(-t * (9.0 if ferme else 6.5)) * minf(1.0, (d - t) * 25.0)
+		lp += (_alea() - lp) * (0.62 - 0.35 * t / d)
+		grave += (lp - grave) * 0.13
+		s[i] = (lp - grave) * env
+		if ferme and t > 0.5:
+			var c := t - 0.5
+			s[i] += sin(TAU * 85.0 * c) * exp(-c * 32.0) * minf(1.0, c * 400.0) * 0.5
+	return normaliser(s, 0.7)

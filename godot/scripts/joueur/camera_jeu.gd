@@ -76,6 +76,8 @@ func _process(delta: float) -> void:
 		_orbite.y = clampf(_orbite.y - stick.y * delta * 1.6, -0.5, 0.6)
 		_orbite_delai = 1.0
 	_eclairer_habitacle()
+	if voiture and voiture.son:
+		voiture.son.a_bord = mode == "interieur" and voiture.pilote
 	match mode:
 		"poursuite":
 			_poursuite(delta)

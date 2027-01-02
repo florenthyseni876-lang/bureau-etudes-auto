@@ -12,6 +12,9 @@ const DUREES := {"fait": 0.05, "clic": 0.04, "portiere": 0.25, "caisse": 0.9, "g
 var _lecture: AudioStreamGeneratorPlayback
 var _graine := 4242
 var _continu := ""
+var _dosage := 0.0            ## 0..1 : un bruit continu s'établit et retombe en 20 ms
+var _en_cours := ""           ## celui qu'on entend, tant qu'il n'est pas retombé
+var _grave := 0.0
 var _t := 0.0
 var _evenements: Array = []   ## [nom, temps écoulé]
 var _filtre := 0.0
@@ -44,7 +47,7 @@ func _process(_delta: float) -> void:
 	var n := _lecture.get_frames_available()
 	if n <= 0:
 		return
-	if _continu == "" and _evenements.is_empty():
+	if _continu == "" and _dosage < 0.001 and _evenements.is_empty():
 		# silence : on remplit vite sans calcul
 		var vide := PackedVector2Array()
 		vide.resize(n)
@@ -56,7 +59,10 @@ func _process(_delta: float) -> void:
 	for i in n:
 		_t += dt
 		var x := 0.0
-		match _continu:
+		if _dosage < 0.001:
+			_en_cours = _continu
+		_dosage = move_toward(_dosage, 1.0 if _continu != "" and _continu == _en_cours else 0.0, dt * 50.0)
+		match _en_cours:
 			"cliquet":
 				# un cran toutes les 70 ms : claquement métallique bref
 				var ph := fmod(_t, 0.07)
@@ -66,13 +72,15 @@ func _process(_delta: float) -> void:
 				var ph2 := fmod(_t, 0.11)
 				x += _bruit() * 0.05 + (sin(TAU * 900.0 * ph2) * 0.12 * exp(-ph2 * 60.0))
 			"verse":
-				# glouglou : bruit filtré modulé
+				# glouglou : bruit entre 250 et 900 Hz (de l'huile qui coule, pas un grondement), modulé
 				var b := _bruit()
-				_filtre += 0.06 * (b - _filtre)
-				x += _filtre * (0.9 + 0.5 * sin(TAU * 7.0 * _t) * sin(TAU * 2.3 * _t))
+				_filtre += 0.23 * (b - _filtre)
+				_grave += 0.07 * (_filtre - _grave)
+				x += (_filtre - _grave) * (0.75 + 0.4 * sin(TAU * 7.0 * _t) * sin(TAU * 2.3 * _t))
 			"pont":
 				_phase += 118.0 * dt
 				x += (sin(TAU * _phase) * 0.18 + sin(TAU * _phase * 2.0) * 0.08 + _bruit() * 0.03)
+		x *= _dosage
 		for ev: Array in _evenements:
 			var t: float = ev[1]
 			match ev[0]:
@@ -81,7 +89,7 @@ func _process(_delta: float) -> void:
 				"clic":
 					x += (_bruit() * 0.5 + sin(TAU * 2500.0 * t) * 0.5) * exp(-t * 150.0)
 				"portiere":
-					x += (sin(TAU * 70.0 * t) * 0.8 + _bruit() * 0.4) * exp(-t * 25.0)
+					x += (sin(TAU * 70.0 * t) * 0.65 + _bruit() * 0.3) * exp(-t * 25.0)
 				"caisse":
 					x += sin(TAU * 1568.0 * t) * exp(-t * 6.0) * 0.25
 					if t > 0.15:
