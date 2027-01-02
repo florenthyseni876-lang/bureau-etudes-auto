@@ -7,6 +7,7 @@ const PORTEE := 170.0
 const PLACE := Rect2(-1464.0, 382.5, 36.0, 25.0)
 const COUR := Rect2(-1487.0, 401.0, 14.0, 22.9)
 const POTAGER := Rect2(-1503.0, 404.0, 12.0, 15.0)
+const FONTAINE := Vector2(-1445.0, 395.0)
 const PIERRE := Color(0.72, 0.67, 0.58)
 const GRAVIER := Color(0.36, 0.315, 0.235, 0.0)
 const PAVES := Color(0.3, 0.275, 0.235, RouteMaillage.DALLES)
@@ -134,7 +135,7 @@ static func _place(m: RouteMaillage, dec: DecorRegion) -> void:
 	m.dalle(Rect2(-1455.0, 379.0, 6.0, 3.5), 0.02, PAVES)
 	for c: Array in [[PLACE.position, Vector2(-1455.0, PLACE.position.y)], [Vector2(-1449.0, PLACE.position.y), Vector2(PLACE.end.x, PLACE.position.y)], [Vector2(PLACE.position.x, PLACE.end.y), PLACE.end], [PLACE.position, Vector2(PLACE.position.x, PLACE.end.y)]]:
 		m.poutre(c[0], c[1], 0.0, 0.12, 0.25, PIERRE * 0.95)
-	var f := Vector2(-1445.0, 395.0)
+	var f := FONTAINE
 	var pierre := Outils3D.materiau(Color("bdb39c"), 0.85)
 	for i in 16:
 		var a := TAU * i / 16.0

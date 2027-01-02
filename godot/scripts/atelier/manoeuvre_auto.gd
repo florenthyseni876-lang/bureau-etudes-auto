@@ -60,6 +60,8 @@ func _physics_process(delta: float) -> void:
 	var libre := not _quelqu_un_devant()
 	_attend = 0.0 if libre else _attend + delta
 	if _attend > ATTENTE:
+		if _s < fin:
+			ConducteurAuto.noter_pose("%s, quelqu'un devant depuis %d s" % [voiture.name, int(ATTENTE)])
 		_s = fin
 		_attend = ATTENTE
 	var v_max := VITESSE * (0.8 if arriere else 1.0)
@@ -173,6 +175,61 @@ static func trajet(p_jeu: Jeu, v: Voiture, zone: String, pos_cour: Vector3, cap_
 				if not arriere_.is_empty():
 					morceaux.push_front([_regulier(arriere_), -1])
 				return morceaux
+	return []
+
+
+## Le client reprend sa voiture, le nez vers le garage (sur un pont, ou ressortie en marche arrière par le joueur) : il recule dans la cour en
+## tournant, jusqu'à être dans le sens de la rue. Morceaux prêts à suivre, [] si elle est déjà bien tournée ou si rien ne passe.
+static func vers_la_rue(p_jeu: Jeu, v: Voiture, g: GarageAtelier, zone: String) -> Array:
+	var cap := float(g.places[0][1]) if not g.places.is_empty() else 0.0
+	if g.places.is_empty() or absf(wrapf(v.physique.ry - cap, -PI, PI)) < 1.0:
+		return []
+	var e := v.physique.WB * 0.5
+	var ici := Vector2(v.physique.x, v.physique.z)
+	var a := [ici.x - sin(v.physique.ry) * e, ici.y - cos(v.physique.ry) * e, v.physique.ry]
+	var place := Vector2(g.places[0][0].x, g.places[0][0].z)
+	var t := Vector2(sin(cap), cos(cap))
+	var rue := Vector2(t.y, -t.x)                   # de la file des places vers la route
+	var s := (ici - place).dot(t)
+	var l := []
+	for arriere_de: float in [4.0, 6.0, 8.0, 10.0, 12.0, 15.0, 18.0]:
+		for cote: float in [0.0, 1.2, 2.4, -1.5]:
+			var p := place + t * (s - arriere_de) + rue * cote
+			var b := [p.x - t.x * e, p.y - t.y * e, cap]
+			for r: float in RAYONS:
+				var ch := dubins(b, a, r)
+				if not ch.is_empty() and ch[1] < 32.0:
+					l.append([ch[1], ch, r, b])
+	l.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var attendues := p_jeu.voitures.filter(func(x: Voiture) -> bool: return is_instance_valid(x) and x != v and x.has_meta("destination") and not x.commande_externe.is_empty()).map(func(x: Voiture) -> Vector3: return x.get_meta("destination"))
+	var bloquee := []                               # celle d'où il recule bien, mais derrière une voiture garée : s'il n'y a pas mieux
+	for c: Array in l:
+		var poses_ := _echantillons(c[3], c[1], c[2])
+		poses_.append(a)
+		if not _passe(p_jeu, v, poses_, e, 1.0):
+			continue
+		var d: Array = c[3]
+		# pas sur la place où un autre client arrive
+		if attendues.any(func(q: Vector3) -> bool: return GarageAtelier._deborde(q, Vector3(float(d[0]) + t.x * e, 0, float(d[1]) + t.y * e), cap)):
+			continue
+		var vers: Vector3 = g.chemin_depart.call(Vector3(float(d[0]) + t.x * e, 0, float(d[1]) + t.y * e))[1]
+		var suite := dubins(d, [vers.x - t.x * e, vers.z - t.y * e, cap], c[2])
+		poses_.reverse()
+		# au volant, il ne prend pas ses virages si court : il lui faut aussi 5 m libres droit devant
+		if not suite.is_empty() and suite[1] < 30.0 and _passe(p_jeu, v, _echantillons(d, [["S"], 5.0, [5.0]], c[2]), e, 0.0) and _passe(p_jeu, v, _echantillons(d, suite, c[2]), e, 0.0):
+			return [[_regulier(poses_), -1]]
+		if bloquee.is_empty():
+			bloquee = [[_regulier(poses_), -1]]
+	if not bloquee.is_empty():
+		return bloquee
+	for i in g.places.size():                       # pont décalé de la porte : le trajet d'une place au pont, à l'envers
+		var tr := trajet(p_jeu, v, zone, g.places[i][0], g.places[i][1], Vector3(ici.x, 0, ici.y), v.physique.ry)
+		if not tr.is_empty():
+			tr.reverse()
+			for m: Array in tr:
+				(m[0] as Array).reverse()
+				m[1] = -int(m[1])
+			return tr
 	return []
 
 

@@ -45,6 +45,9 @@ func place_libre(voitures: Array) -> int:
 			if not is_instance_valid(v):
 				continue
 			var va: Vector3 = v.get_meta("destination", v.global_position) if not v.commande_externe.is_empty() else v.global_position
+			if v.has_meta("recule_vers") and _deborde(v.get_meta("recule_vers"), p, float(places[i][1])):      # un client qui s'en va passe par là
+				prise = true
+				break
 			if _deborde(v.global_position, p, float(places[i][1])) or _deborde(va, p, float(places[i][1])):
 				prise = true
 				break

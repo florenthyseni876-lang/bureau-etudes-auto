@@ -20,9 +20,9 @@ func _tout() -> Array:
 	_prise = AudioEffectCapture.new()
 	_prise.buffer_length = 30.0
 	AudioServer.add_bus_effect(0, _prise)
-	while not jeu.ambiance.pret:
+	while not jeu.ambiance.pret or not Ambiance._complet_lieux:
 		await get_tree().process_frame
-	for nom: String in ["moteurs", "conduite", "ville", "garage", "bruitages", "police", "chocs", "bus", "pause"]:
+	for nom: String in ["moteurs", "conduite", "ville", "lieux", "circulation", "pas", "garage", "bruitages", "police", "chocs", "bus", "pause"]:
 		if _seulement == "" or nom in _seulement.split(","):
 			await call("_" + nom)
 	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
@@ -139,6 +139,93 @@ func _ville() -> void:
 	jeu.voiture.physique.u = 0.0
 	jeu.voiture.placer(Vector3(-40, 0, 9), PI * 0.5)
 	jeu.descendre()
+
+
+## Chaque lieu à pied, loin de toute circulation.
+func _lieux() -> void:
+	if jeu.mode == "volant":
+		jeu.voiture.physique.u = 0.0
+		jeu.descendre()
+	var t := jeu.get_node("TraficRegions") as TraficRegions
+	t.set_process(false)
+	t.vider()
+	var c := jeu.get_node("Circulation") as Circulation
+	c.imposer_densite(0, 0)
+	c.vider()
+	var table := Vector2.ZERO
+	for q in jeu.ambiance._terrasses():
+		if table == Vector2.ZERO:
+			table = q
+	for cas: Array in [["campagne_jour", Vector2(-1400, 250), 11.0], ["campagne_nuit", Vector2(-1400, 250), 23.5], ["montagne_jour", Vector2(700, -1250), 11.0], ["pavillons_jour", Vector2(60, 1560), 11.0], ["pavillons_nuit", Vector2(60, 1560), 23.5],
+			["autoroute_a_pied", Vector2(200, 480), 11.0], ["port_jour", Vector2(1900, 420), 11.0], ["commissariat", Commissariat.CENTRE + Vector2(0, -12), 11.0], ["fontaine", PlacesValcombe.FONTAINE + Vector2(5, 0), 11.0], ["terrasse", table + Vector2(3, 3), 11.0], ["terrasse_nuit", table + Vector2(3, 3), 23.5]]:
+		Partie.minute = float(cas[2]) * 60.0
+		var p: Vector2 = cas[1]
+		if Regions.instance:
+			await Regions.instance.preparer_autour(p.x, p.y, true)
+		jeu.pieton.placer(Vector3(p.x, 0.15, p.y), 0.0)
+		await _temps(7.0)
+		await _prendre(cas[0], 16.0)
+	jeu.pieton.placer(Vector3(30, 0.15, 9), 0.0)
+	Partie.minute = 660.0
+	t.set_process(true)
+
+
+## Un véhicule de la circulation seul, qui passe à 4 m du joueur, ou qui attend à côté de lui.
+func _circulation() -> void:
+	if jeu.mode == "volant":
+		jeu.voiture.physique.u = 0.0
+		jeu.descendre()
+	_silence_ambiance(false)
+	var c := jeu.get_node("Circulation") as Circulation
+	c.imposer_densite(0, 0)
+	c.bus.impose = 0
+	c.vider()
+	c.auto = false
+	jeu.pieton.placer(Vector3(75, 0.15, 7.5), 0.0)
+	jeu.ambiance.set_process(false)
+	for l: AudioStreamPlayer in jeu.ambiance.find_children("*", "AudioStreamPlayer", true, false):
+		l.stream_paused = true
+	await _temps(1.0)
+	for cas: Array in [["passe_voiture", 13.0], ["passe_bus", 10.0], ["attend_voiture", 0.0], ["attend_bus", 0.0]]:
+		var bus: bool = String(cas[0]).ends_with("bus")
+		var v: Dictionary
+		if bus:
+			c.bus.impose = 1
+			v = c.bus.poser(1, c.bus.lignes[1].projeter(Vector2(70.0, 3.2), 3.0))
+		else:
+			v = c.poser_voiture(0, 1, 1, 60.0, 0.0)
+		v.v = cas[1]
+		v.x = 75.0 - float(cas[1]) * 3.0
+		var fini := [false]
+		var bouge := func() -> void:
+			while not fini[0]:
+				await get_tree().process_frame
+				if not fini[0]:
+					v.x += float(cas[1]) * get_process_delta_time()
+		bouge.call()
+		await _prendre(cas[0], 6.0)
+		fini[0] = true
+		c.bus.impose = 0
+		c.vider()
+		await _temps(0.8)
+	for l: AudioStreamPlayer in jeu.ambiance.find_children("*", "AudioStreamPlayer", true, false):
+		l.stream_paused = false
+	jeu.ambiance.set_process(true)
+	c.auto = true
+
+
+func _pas() -> void:
+	if jeu.mode == "volant":
+		jeu.voiture.physique.u = 0.0
+		jeu.descendre()
+	_silence_ambiance(true)
+	for cas: Array in [["pas_trottoir", Vector3(30, 0.15, 8.5), PI * 0.5], ["pas_herbe", Vector3(-1400, 0, 250), 0.0], ["pas_atelier", Vector3(-72, 0.05, 19), 0.0]]:
+		jeu.pieton.placer(cas[1], cas[2])
+		await _temps(4.0)
+		jeu.pieton.commande_externe = {"avant": 1.0}
+		await _prendre(cas[0], 3.0)
+		jeu.pieton.commande_externe = {}
+	_silence_ambiance(false)
 
 
 func _garage() -> void:

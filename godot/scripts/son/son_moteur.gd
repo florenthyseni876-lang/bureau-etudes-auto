@@ -57,6 +57,9 @@ var _choc_f := 0.0
 var _klaxon := 0.0        ## 0..1 : le klaxon s'établit et retombe en quelques millisecondes
 var _vent := 0.0
 var _roul := 0.0
+var _pneu1 := 0.0
+var _pneu2 := 0.0
+var _trouble := 0.0
 var _graine := 12345
 var _fondu := 0.0         ## 0..1 : entrée et sortie parmi les moteurs entendus
 var _niveau := 0.0        ## volume moteur lissé (démarrage / arrêt)
@@ -175,6 +178,7 @@ func generer(n: int) -> PackedVector2Array:
 	var amort := exp(-w0 / (2.0 * 3.2))           # résonateur à deux pôles, Q ≈ 3,2
 	var a1 := 2.0 * amort * cos(w0)
 	var a2 := -amort * amort
+	var pneus := 0.34 * minf(1.3, pow(vitesse / 30.0, 1.5))
 	var k_grave := 1.0 - exp(-TAU * 70.0 * dt)
 	var k_habitacle := 1.0 - exp(-TAU * COUPURE_A_BORD * dt)
 	for i in n:
@@ -191,8 +195,10 @@ func generer(n: int) -> PackedVector2Array:
 			_phase_ev += (180.0 + vitesse * 38.0) * dt
 			if _phase_ev > 1000.0:
 				_phase_ev -= 1000.0
-			var fort := 0.07 + 0.24 * _charge_lisse * minf(1.0, vitesse / 6.0)
-			x = (sin(TAU * _phase_ev) + 0.25 * sin(2.0 * TAU * _phase_ev)) * fort * _niveau
+			# plus il monte, plus il s'efface derrière les pneus : un son presque pur à 1 500 Hz fatigue vite
+			var fort := (0.05 + 0.15 * _charge_lisse * minf(1.0, vitesse / 6.0)) / (1.0 + vitesse / 28.0)
+			_trouble += 0.0008 * (b - _trouble)
+			x = (sin(TAU * _phase_ev + 9.0 * _trouble) + 0.3 * sin(0.5 * TAU * _phase_ev) + 0.15 * sin(2.0 * TAU * _phase_ev)) * fort * _niveau
 			x += _aigu * 0.02 * _charge_lisse * _niveau
 		elif _niveau > 0.001:
 			var f := _rpm_lisse / 60.0 * float(cylindres) * 0.5 * (1.0 - 0.18 * sport)
@@ -252,6 +258,10 @@ func generer(n: int) -> PackedVector2Array:
 			_tour_roue += dt * v / 1.95
 			battement = 1.0 + 2.5 * pow(maxf(0.0, sin(_tour_roue * TAU)), 6.0)
 		x += _vent * minf(1.0, (v / 45.0) * (v / 45.0)) * 0.35 + _roul * minf(1.0, v / 25.0) * 0.9 * battement
+		# les pneus sur la chaussée, entre 200 et 700 Hz : ce qu'on entend d'abord à 90 km/h
+		_pneu1 += 0.18 * (b - _pneu1)
+		_pneu2 += 0.055 * (_pneu1 - _pneu2)
+		x += (_pneu1 - _pneu2) * pneus * battement
 		# l'habitacle étouffe moteur, vent et pneus ; pas le klaxon ni les chocs
 		if a_bord or _dedans > 0.001:
 			_dedans += ((1.0 if a_bord else 0.0) - _dedans) * 0.001

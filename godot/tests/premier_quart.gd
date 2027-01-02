@@ -78,6 +78,7 @@ func _images(n: int) -> void:
 		var k := ConducteurAuto.poses_de_force - _poses_vues
 		_poses_vues = ConducteurAuto.poses_de_force
 		_blocage("voiture posée de force par son pilote", k)
+		dire("   %s ; autour : %s" % [ConducteurAuto.derniere_pose, jeu.voitures.filter(func(x: Voiture) -> bool: return is_instance_valid(x)).map(func(x: Voiture) -> String: return "%s (%.1f, %.1f)" % [x.name, x.global_position.x, x.global_position.z])])
 
 
 ## À dire dans le bilan : une voiture posée par le script est une voiture bloquée, jamais une réussite.
