@@ -36,6 +36,7 @@ const EVENEMENTS := [
 ]
 const COUCHES := ["rumeur_ville", "rumeur_nuit", "grillons", "industrie", "atelier", "radio", "hall", "vent"]
 const VARIANTES := 3
+const EN_PAUSE := 0.4            ## menu ou panneau ouvert : la ville continue, plus bas (js/40x : volumeFinal)
 
 var nuit := 0.0
 var dedans := false
@@ -59,6 +60,7 @@ var _rng := RandomNumberGenerator.new()
 var _passe_bas: AudioEffectLowPassFilter
 var _cout_cumule := 0.0
 var _images := 0
+var _pause := 1.0
 
 
 ## Calcul des sons : statique, car le fil ne doit toucher à aucun nœud (la partie peut se fermer pendant le calcul).
@@ -72,6 +74,7 @@ static var _tache := -1
 
 func _ready() -> void:
 	_rng.seed = 40
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_creer_bus()
 	if _complet:
 		_installer_sons.call_deferred()
@@ -107,6 +110,17 @@ func _creer_bus() -> void:
 		r.wet = 0.22
 		r.dry = 0.9
 		AudioServer.add_bus_effect(bus_interieur, r)
+	_limiter()
+
+
+## Limiteur de la sortie : plusieurs sons forts ensemble (moteur, klaxon, sirène) ne saturent pas, à n'importe quel volume.
+func _limiter() -> void:
+	for i in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter:
+			return
+	var l := AudioEffectHardLimiter.new()
+	l.ceiling_db = -0.5
+	AudioServer.add_bus_effect(0, l, 0)
 
 
 func _bus(nom: String, vers: String) -> int:
@@ -136,7 +150,17 @@ static func _calculer_sons() -> void:
 				if _arret:
 					return
 				_cache[cle] = SyntheAmbiance.wav(_synthe.call(e[0]))
+	for nom: String in ["porte_bus_ouvre", "porte_bus_ferme"]:
+		if not _cache.has(nom):
+			if _arret:
+				return
+			_cache[nom] = SyntheAmbiance.wav(_synthe.porte_bus(nom == "porte_bus_ferme"))
 	_complet = true
+
+
+## Un son déjà calculé, pour un lecteur placé ailleurs que dans l'ambiance (portes du bus) ; null tant que le fil ne l'a pas fini.
+static func son(nom: String) -> AudioStreamWAV:
+	return _cache.get(nom) if _complet else null
 
 
 func _installer_sons() -> void:
@@ -286,13 +310,21 @@ func _process(delta: float) -> void:
 		c.gain = lerpf(float(c.gain), float(c.cible), k)
 		var l: AudioStreamPlayer = c.lecteur
 		l.volume_db = linear_to_db(maxf(float(c.gain), 0.0001))
-	AudioServer.set_bus_volume_db(bus_ambiance, linear_to_db(maxf(niveau, 0.0001)) - (12.0 if get_tree().paused else 0.0))
+	_pause = move_toward(_pause, _niveau_pause(), delta * 3.0)
+	AudioServer.set_bus_volume_db(bus_ambiance, linear_to_db(maxf(niveau * _pause, 0.0001)))
 	_cout_cumule += (Time.get_ticks_usec() - debut) / 1000.0
 	_images += 1
 	if _images >= 60:
 		cout_ms = _cout_cumule / _images
 		_cout_cumule = 0.0
 		_images = 0
+
+
+## 1 en jeu, EN_PAUSE dans un menu, 0 dans le Bureau d'études, qui couvre la ville.
+func _niveau_pause() -> float:
+	if not get_tree().paused:
+		return 1.0
+	return 0.0 if get_tree().get_first_node_in_group("ecran_be") else EN_PAUSE
 
 
 func _oreille(jeu: Jeu) -> Vector3:

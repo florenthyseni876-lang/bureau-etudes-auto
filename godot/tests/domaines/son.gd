@@ -13,6 +13,9 @@ func tests() -> Array:
 		["Partie fermée pendant le calcul des sons", _test_fermeture_pendant_calcul],
 		["Sons générés : le générateur survit à son lecteur", _test_flux_generes],
 		["Moteurs : quatre calculés au plus, les plus proches ; douze voitures ne coûtent pas plus que quatre, une voiture qui approche s'entend", _test_moteurs_proches],
+		["Moteur : un ralenti s'entend (harmoniques), dedans comme dehors ; klaxon sans claquement ; un choc s'entend, puis s'éteint", _test_timbre],
+		["Pause : la ville continue plus bas, se tait dans le Bureau d'études ; un seul limiteur à la sortie", _test_pause_et_limiteur],
+		["Portes du bus : un souffle à l'ouverture, un à la fermeture, un seul flux en plus ; rien au-delà de 20 m", _test_souffle_bus],
 		["Garde du son : active à chaque image, même en pause, et presque gratuite", _test_garde_audio, MESURE],
 	]
 
@@ -65,6 +68,115 @@ func _test_moteurs_proches() -> Array:
 		v.son.set_process(true)
 	await _images(2)
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+## Force moyenne (dB) au-dessus de 150 Hz environ : ce que rend un petit haut-parleur.
+static func _force(t: PackedVector2Array) -> float:
+	var somme := 0.0
+	var grave := 0.0
+	var grave2 := 0.0
+	for e in t:
+		grave += 0.042 * (e.x - grave)
+		grave2 += 0.042 * (e.x - grave - grave2)
+		somme += pow(e.x - grave - grave2, 2.0)
+	return linear_to_db(sqrt(somme / t.size()))
+
+
+func _test_timbre() -> Array:
+	var r := {}
+	var lus: Array[String] = []
+	for cas: Array in [["3 cylindres", 3, "essence"], ["diesel", 4, "diesel"], ["V10", 10, "essence"]]:
+		var f: Array[float] = []
+		for bord: bool in [false, true]:
+			for plein: bool in [false, true]:
+				var m := SonMoteur.new()
+				m.cylindres = cas[1]
+				m.carburant = cas[2]
+				m.actif = true
+				m.a_bord = bord
+				m.rpm = 6000.0 if plein else 850.0
+				m.charge = 1.0 if plein else 0.0
+				m.generer(22050)
+				f.append(_force(m.generer(11025)) + (SonMoteur.A_BORD + 7.0 if bord else 0.0))      # 7 dB : de la poursuite au siège, l'oreille se rapproche
+				m.free()
+		r[cas[0]] = f[0] > -36.0 and f[1] - f[0] < 24.0 and absf(f[2] - f[0]) < 9.0 and absf(f[3] - f[1]) < 9.0
+		lus.append("%s %.0f / %.0f dB dehors, %.0f / %.0f à bord" % [cas[0], f[0], f[1], f[2], f[3]])
+	var k := SonMoteur.new()
+	k.klaxon = true
+	var fort := _force(k.generer(8000).slice(4000))
+	k.klaxon = false
+	var fin := k.generer(4000)
+	r.klaxon = fort > -20.0 and absf(fin[3999].x) < 0.001 and range(100).any(func(i: int) -> bool: return absf(fin[i].x) > 0.05)      # il retombe, il ne se coupe pas
+	k.choquer(12.0)
+	var choc := k.generer(3000)
+	k.generer(13000)
+	r.choc = _force(choc) > -22.0 and k._choc == 0.0 and _force(k.generer(2000)) < -60.0
+	lus.append("klaxon %.0f dB, choc %.0f dB" % [fort, _force(choc)])
+	k.free()
+	return [r.values().all(func(b: bool) -> bool: return b), "ralenti / plein régime : %s ; %s" % [" ; ".join(lus), r]]
+
+
+func _test_pause_et_limiteur() -> Array:
+	await _attendre_sons()
+	var a := _amb()
+	var r := {}
+	var db := func() -> float: return AudioServer.get_bus_volume_db(a.bus_ambiance)
+	await _images(40)
+	var jeu_db: float = db.call()
+	get_tree().paused = true
+	await _images(60)
+	r.pause = absf(db.call() - jeu_db - linear_to_db(Ambiance.EN_PAUSE)) < 0.3 and (a.get_node("Couche_rumeur_ville") as AudioStreamPlayer).can_process()
+	var ecran := Node.new()
+	add_child(ecran)
+	ecran.add_to_group("ecran_be")
+	await _images(60)
+	r.bureau = db.call() < -60.0
+	ecran.free()
+	get_tree().paused = false
+	await _images(60)
+	r.reprise = absf(db.call() - jeu_db) < 0.3
+	var n := 0
+	for i in AudioServer.get_bus_effect_count(0):
+		n += 1 if AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter else 0
+	r.limiteur = n == 1
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+func _test_souffle_bus() -> Array:
+	await _attendre_sons()
+	var c := jeu.get_node("Circulation") as Circulation
+	c.auto = false
+	c.bus.impose = 1
+	if jeu.mode == "volant":
+		jeu.descendre()
+	jeu.voiture.placer(Vector3(-76, 0, 8), 0.0)      # elle occupait la voie
+	var vus := {}
+	for loin: bool in [false, true]:
+		c.bus.vider()
+		jeu.pieton.placer(Vector3(44.0, 0.15, 9.5) + (Vector3(30, 0, 0) if loin else Vector3.ZERO), 0.0)
+		await _images(3)
+		if c.bus._souffle:
+			c.bus._souffle.stop()
+		var b := c.bus.poser(1, c.bus.lignes[1].projeter(Vector2(10.0, 3.2), 3.0))
+		var joues: Array[String] = []
+		var change := false
+		var servi := false
+		for i in 20 * 60:
+			c.etape(0.05)
+			if b.ouvre != change:
+				change = b.ouvre
+				var s := c.bus._souffle
+				joues.append("ouvre" if s and s.playing and s.stream == Ambiance.son("porte_bus_ouvre") else ("ferme" if s and s.playing and s.stream == Ambiance.son("porte_bus_ferme") else "rien"))
+				if s:
+					s.stop()
+			servi = servi or b.a_l_arret
+			if servi and not b.a_l_arret:
+				break
+		vus["loin" if loin else "pres"] = joues
+		vus["flux " + str(loin)] = c.bus.find_children("*", "AudioStreamPlayer3D", true, false).size()
+	c.bus.impose = -1
+	c.bus.vider()
+	return [vus.pres == ["ouvre", "ferme"] and vus.loin == ["rien", "rien"] and vus["flux true"] <= 1, str(vus)]
 
 
 ## GardeAudio (défaut de Godot : le fil du son lisait des réglages déjà libérés). Coût mesuré au rythme réel, ambiance en marche.
