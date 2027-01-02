@@ -23,6 +23,7 @@ func tests() -> Array:
 		["Pas du joueur : selon le sol, au rythme de la marche, jamais deux fois le même de suite ; rien à l'arrêt ni au volant", _test_pas],
 		["Budget : moteurs de la circulation dans une ville pleine", _test_budget_circulation, MESURE],
 		["Conduite : creux du moteur à chaque passage de rapport ; freinage, herbe et gravier s'entendent, et cessent", _test_conduite_son],
+		["Derniers bruits de conduite : trottoir selon la vitesse et jamais au pas, pneus en fin de freinage fort, levier à bord en boîte manuelle", _test_petits_bruits],
 		["Garde du son : active à chaque image, même en pause, et presque gratuite", _test_garde_audio, MESURE],
 	]
 
@@ -423,6 +424,77 @@ func _test_conduite_son() -> Array:
 	r.gravier = f.gravier > f.herbe + 2.0
 	r.freinage = f.freine > f.libre + 2.0
 	return [r.values().all(func(b: bool) -> bool: return b), "charge pendant un passage : %.2f au plus ; %s ; %s" % [creux.max() if creux else -1.0, f, r]]
+
+
+func _test_petits_bruits() -> Array:
+	var r := {}
+	var f := {}
+	# trottoir : au synthétiseur, puis en vrai
+	for v: float in [1.5, 4.0, 12.0]:
+		var m := SonMoteur.new()
+		m.cogner(0.15, v)
+		f["trottoir %.0f km/h" % (v * 3.6)] = _force(m.generer(4000))
+		m.generer(8000)
+		r["fin %.0f" % v] = m._bosse == 0.0 and _force(m.generer(2000)) < -60.0
+		m.free()
+	r.trottoir = f["trottoir 5 km/h"] < -60.0 and f["trottoir 14 km/h"] < f["trottoir 43 km/h"] - 3.0 and f["trottoir 43 km/h"] > -30.0
+	var v := jeu.voiture
+	jeu.monter(v)
+	for cas: Array in [["lancé", 6.0], ["au pas", 1.2]]:
+		v.placer(Vector3(30, 0, 3.2), 0.0)      # face au trottoir sud
+		await _images(5)
+		v.son._bosse = 0.0
+		v.physique.u = cas[1]
+		var fort := 0.0
+		for i in 240 if cas[0] == "au pas" else 50:
+			v.physique.u = cas[1]
+			await _images(1)
+			fort = maxf(fort, v.son._bosse)
+		r[cas[0]] = fort > 0.05 if cas[0] == "lancé" else fort == 0.0
+	# levier : boîte manuelle et vue intérieure seulement
+	for cas: Array in [[true, true], [true, false], [false, true]]:
+		var m := SonMoteur.new()
+		m.manuelle = cas[0]
+		m.a_bord = cas[1]
+		m.generer(200)
+		m.passage = true
+		f["levier %s" % [cas]] = _force(m.generer(6000))
+		m.free()
+	r.levier = f["levier [true, true]"] > f["levier [true, false]"] + 6.0 and f["levier [true, true]"] > f["levier [false, true]"] + 6.0
+	# et il dépasse du moteur, dans le creux du passage, sans le couvrir
+	var avec: Array[float] = []
+	for bruit: bool in [false, true]:
+		var m := SonMoteur.new()
+		m.manuelle = bruit
+		m.a_bord = true
+		m.actif = true
+		m.rpm = 4000.0
+		m.charge = 1.0
+		m.vitesse = 15.0
+		m.generer(22050)
+		m.charge = 0.15
+		m.passage = true
+		m.generer(3300)
+		avec.append(_force(m.generer(700)))
+		m.free()
+	f["levier sur le moteur"] = avec[1] - avec[0]
+	r.levier_entendu = avec[1] - avec[0] > 1.0 and avec[1] - avec[0] < 8.0
+	# pneus : en fin de freinage fort venu de loin, pas en se garant
+	for cas: Array in [["fort", 24.0, 1.0, true], ["doux", 24.0, 0.4, false], ["parking", 7.0, 1.0, false]]:
+		v.son.set_process(false)
+		v.son.glissement = 0.0
+		v.son.crissement = 0.0
+		v.son._vite_au_frein = 0.0
+		var pire := 0.0
+		for i in 120:
+			v.son.frein = cas[2]
+			v.son.vitesse = maxf(0.0, float(cas[1]) - float(cas[1]) * i / 110.0)
+			v.son._process(1.0 / 60.0)
+			pire = maxf(pire, v.son.crissement)
+		r[cas[0]] = (pire > 0.08 and pire < 0.25) if cas[3] else pire < 0.01
+		v.son.frein = 0.0
+	v.son.set_process(true)
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s" % [r, f]]
 
 
 ## GardeAudio (défaut de Godot : le fil du son lisait des réglages déjà libérés). Coût mesuré au rythme réel, ambiance en marche.

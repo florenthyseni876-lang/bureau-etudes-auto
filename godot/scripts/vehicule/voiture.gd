@@ -20,6 +20,7 @@ var physique: PhysiqueVoiture
 var carrosserie: Carrosserie
 var plaque := ""                   ## immatriculation (celle de la fiche du client) ; "" : numéro au hasard
 var son: SonMoteur
+var _sous_les_roues: Array[float] = []      ## hauteur du sol sous chaque roue, à l'image d'avant
 var pilote := false                 ## le joueur est au volant
 var commande_externe := {}          ## si non vide : {gaz, volant, frein} imposés (client, tests)
 var phares_allumes := false
@@ -310,6 +311,13 @@ func _suivre_sol(delta: float) -> void:
 		for o: Vector3 in [Vector3(demi, 0, av), Vector3(-demi, 0, av), Vector3(demi, 0, -av), Vector3(-demi, 0, -av)]:
 			var q := global_position + b * o
 			h.append(float(sol.call(q.x, q.z)))
+		if pilote and _sous_les_roues.size() == 4:      # une bordure franchie : la marche la plus haute des quatre roues
+			var marche := 0.0
+			for i in 4:
+				marche = maxf(marche, absf(float(h[i]) - _sous_les_roues[i]))
+			if marche > 0.06 and marche < 0.5:
+				son.cogner(marche, absf(physique.u))
+		_sous_les_roues.assign(h)
 		cible = (h[0] + h[1] + h[2] + h[3]) * 0.25
 		tangage_sol = atan2((h[0] + h[1]) - (h[2] + h[3]), 2.0 * physique.WB)
 		roulis_sol = atan2((h[0] + h[2]) - (h[1] + h[3]), 2.0 * carrosserie.voie)
