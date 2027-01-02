@@ -226,7 +226,7 @@ func _construire_tout(fiche: Dictionary) -> void:
 	await _retenir_dans_la_caisse()
 	await _souffler()
 	# un maillage par matériau (≈ 60 pièces → une quinzaine) ; le volant et les aiguilles bougent : à part
-	await _fondre([volant, aiguille_vitesse, aiguille_regime, get_node_or_null("Ecran")])
+	await _fondre([volant, aiguille_vitesse, aiguille_regime, get_node_or_null("Ecran"), find_child("Glace", true, false)])
 	Carrosserie.sur_la_couche(self)
 	_regler_ombres(false)
 
@@ -363,6 +363,14 @@ func poser_doublure(mesh: ArrayMesh, decalage: Vector3, distance: float) -> void
 func regler_eclairage(allume: bool) -> void:
 	if _lumiere:
 		_lumiere.visible = allume
+	var miroir_dessine := get_node_or_null("MiroirDessine") as MiroirDessine
+	if allume and miroir_dessine == null:
+		var glace := find_child("Glace", true, false) as MeshInstance3D
+		if glace:
+			add_child(MiroirDessine.new(glace))
+	elif not allume and miroir_dessine:
+		remove_child(miroir_dessine)
+		miroir_dessine.queue_free()
 	_regler_ombres(allume)
 
 

@@ -106,6 +106,7 @@ Plus rien.
   ni amende ni règle nouvelle. Le web n'a que le croisement automatique.
 - **Autobus en ville** (ajout accepté par le joueur le 1er janvier) : deux lignes de cinq arrêts, un à trois bus selon la qualité, de 5 h 30 à 23 h 30 ;
   aucun si la circulation est coupée. On ne monte pas à bord. Le web n'a pas de bus.
+- **Rétroviseur intérieur dessiné** : il montre le lieu et les véhicules qui suivent ; sur le web, la glace est grise hors poursuite.
 
 ## À deux : ce que l'invité ne peut pas faire dans l'atelier de l'hôte
 
