@@ -18,7 +18,7 @@ void fragment() {
 	float bord = CARTE * rapport;
 	vec3 c = vec3(0.022, 0.03, 0.045);
 	if (p.x < bord) {
-		vec2 q = vec2(p.x - bord * 0.5, p.y - 0.36);
+		vec2 q = vec2(p.x - bord * 0.5, p.y - (ville > 0.5 ? 0.36 : 0.5));
 		if (ville > 0.5) {
 			vec2 m = q * 210.0;
 			vec2 devant = vec2(sin(cap), cos(cap));
