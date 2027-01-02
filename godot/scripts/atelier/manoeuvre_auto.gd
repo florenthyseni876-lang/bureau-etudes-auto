@@ -14,7 +14,7 @@ const VITESSE := 2.2             ## m/s (8 km/h) ; un peu moins en marche arriè
 const RAYONS := [5.2, 4.5, 3.9]
 const ATTENTE := 20.0            ## quelqu'un reste devant : au-delà, la voiture est posée à l'arrivée
 
-const PAR_IMAGE := 700           ## µs de recherche par image, pour vers_la_rue
+const PAR_IMAGE := 400           ## µs de recherche par image, pour vers_la_rue
 static var pire_image := 0       ## µs, la plus longue part de cette recherche dans une image (essai « cour »)
 
 var jeu: Jeu

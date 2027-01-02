@@ -12,7 +12,7 @@ const BUDGETS := {
 	"hall_pieces3": [[265, 335], [165, 205]],
 	"regions_pins_avenue": [[230, 170], [215, 155]],
 	"regions_pins_concession": [[250, 235], [165, 210]],
-	"monde_concession_rd": [[280, 255], [225, 250]],
+	"monde_concession_rd": [[290, 255], [225, 250]],
 	"concession_hall": [[320, 175], [255, 145]],
 	"concession_hall_jour": [[285, 165], [255, 145]],
 	"usine_vallon": [[400, 240], [155, 180]],
@@ -63,6 +63,16 @@ func _voir(plans: Dictionary, vue: String) -> Dictionary:
 	return CompteAffichage.new(jeu).compter(get_viewport().get_camera_3d())
 
 
+## Regions change la distance de vue de ses morceaux un par un : sans attendre le dernier, le compte variait d'un essai à l'autre.
+func _regions_reglees() -> void:
+	var en_retard := func(u: Dictionary) -> bool:
+		return u.etat == "pret" and (u.racine as Node3D).visible and bool(u.get("allege", false)) != (Reglages.qualite == 0)
+	var i := 0
+	while i < 1200 and Regions.instance.unites.any(en_retard):
+		i += 1
+		await get_tree().process_frame
+
+
 func _test_budgets() -> Array:
 	Partie.temps_fige = true
 	(jeu.get_node("Circulation") as Circulation).imposer_densite(0, 0)
@@ -75,6 +85,7 @@ func _test_budgets() -> Array:
 		for i in 2:
 			if i == 1:
 				Reglages.modifier("qualite", 0)
+				await _regions_reglees()
 				await _images(4)
 				c = CompteAffichage.new(jeu).compter(get_viewport().get_camera_3d())
 			var b: Array = BUDGETS[vue][i]

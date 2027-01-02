@@ -254,7 +254,7 @@ func terminer(racine: Node3D, portee: float, nom := "Bocage") -> void:
 	mi.mesh = maille
 	mi.material_override = materiau
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_meta(&"portee", portee)
+	mi.set_meta(&"portee_haies", portee)
 	mi.add_to_group(&"bocage")
 	mi.visibility_range_end = portee * PORTEES[clampi(Reglages.qualite, 0, 3)]
 	mi.visibility_range_end_margin = 25.0
@@ -269,7 +269,11 @@ func terminer(racine: Node3D, portee: float, nom := "Bocage") -> void:
 ## Basse et Moyenne : les haies lointaines s'effacent plus tôt.
 static func regler_qualite(arbre: SceneTree, q: int) -> void:
 	for mi: MeshInstance3D in arbre.get_nodes_in_group(&"bocage"):
-		mi.visibility_range_end = float(mi.get_meta(&"portee")) * PORTEES[clampi(q, 0, 3)]
+		var portee := float(mi.get_meta(&"portee_haies")) * PORTEES[clampi(q, 0, 3)]
+		if mi.has_meta(&"portee"):          # morceau allégé par Regions, qui lui rendra cette distance
+			mi.set_meta(&"portee", portee)
+		else:
+			mi.visibility_range_end = portee
 
 
 ## Part de l'horizon coupée à moins de `portee` mètres de p par une haie, un bois ou un bâtiment (36 directions).
