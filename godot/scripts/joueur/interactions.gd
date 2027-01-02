@@ -13,7 +13,7 @@ const GESTES := ["freins", "pieces", "vidange", "prepa"]
 const PRES_FENETRE := 0.14
 const PRES := 0.08
 const PRES_VOIR := 0.045
-const GARDE := 0.05             ## (un quart de degré sur un écrou : on passe quand même à son voisin) avantage de la cible actuelle, sur la note et sur les angles
+const GARDE := 0.0087           ## un demi-degré d'avantage à la cible actuelle : six fois moins de sauts sans bouger, et son voisin se prend toujours visé juste
 const IMPOSSIBLE := 0.5         ## recul d'un point impossible : il ne cache plus un point faisable visé presque aussi bien
 
 signal action_faite(inter: Interactif)
@@ -94,10 +94,9 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 		var tolerance := atan2(i.rayon, dist) + 0.07
 		if angle > tolerance * 2.2:
 			continue
-		var score := angle / tolerance + dist * 0.05 + (2.5 if i.secondaire else 0.0)
 		if i == cible:
-			score -= GARDE
-			angle *= 1.0 - GARDE
+			angle = maxf(0.0, angle - GARDE)
+		var score := angle / tolerance + dist * 0.05 + (2.5 if i.secondaire else 0.0)
 		var utile := i.geste and (score < score_geste and angle < PRES_FENETRE or angle < angle_refus) or i.secondaire and angle < angle_voir
 		if not utile and score >= meilleur_score or derriere_un_mur(oeil, oeil + d):
 			continue

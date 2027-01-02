@@ -17,6 +17,7 @@ func tests() -> Array:
 		["Viser dans un garage plein, sans les outils, une voiture en panne capot ouvert : ce qui manque, « Inspecter »", _test_garage.bind(false)],
 		["Viser chez le préparateur et chez le carrossier, voitures aux postes", _test_tuning],
 		["Viser dans un logement et au magasin de pièces", _test_lieux],
+		["Viser cinq écrous au stick droit, joueur simulé au pouce imparfait : réglage actuel, et ce que changeraient courbe et ralentissement", _test_stick, MESURE],
 	]
 
 
@@ -161,6 +162,40 @@ func _part(e: Dictionary) -> float:
 	return float(e.exact) / maxf(1.0, e.places)
 
 
+## Sans vouloir bouger, une seconde devant chaque geste : 1 cm et 0,35 degré de flottement. Sauts de cible par place et par seconde.
+func _flottement(centre: Vector3) -> float:
+	var inter := jeu.interactions
+	var hasard := RandomNumberGenerator.new()
+	hasard.seed = 5
+	var sauts := 0
+	var places := 0
+	for it: Interactif in inter.liste.duplicate():
+		if not is_instance_valid(it.noeud) or not it.noeud.is_inside_tree() or it.position().distance_to(centre) > 24.0 or not it.est_visible() or not (it.geste or it.secondaire):
+			continue
+		var p := it.position()
+		for k in CAPS:
+			var pied := Vector3(p.x + sin(k * TAU / CAPS) * 1.1, 0.0, p.z + cos(k * TAU / CAPS) * 1.1)
+			var oeil := pied + Vector3(0, DEBOUT, 0)
+			if not _tient(pied) or oeil.distance_to(p) > it.portee or not _voit(oeil, p):
+				continue
+			var droit := (p - oeil).normalized()
+			inter.cible = null
+			inter.mettre_a_jour(oeil, droit, 0.0, true)
+			if inter.cible != it:
+				continue
+			places += 1
+			var avant := it
+			var de := Vector3.ZERO
+			var dr := Vector2.ZERO
+			for image in 60:
+				de = de * 0.95 + Vector3(hasard.randfn(), hasard.randfn(), hasard.randfn()) * 0.0031
+				dr = dr * 0.95 + Vector2(hasard.randfn(), hasard.randfn()) * 0.0019
+				inter.mettre_a_jour(oeil + de, droit.rotated(Vector3.UP, dr.x).rotated(droit.cross(Vector3.UP).normalized(), dr.y), 0.0, true)
+				sauts += int(inter.cible != avant)
+				avant = inter.cible
+	return sauts / maxf(1.0, places)
+
+
 ## La fenêtre d'un endroit de la voiture se prend-elle, en regardant autour de son point depuis un endroit où l'on tient ?
 func _fenetre_prise(nom: String) -> bool:
 	var inter := jeu.interactions
@@ -204,6 +239,9 @@ func _test_garage(outils: bool) -> Array:
 			r.append("%s : %d %% de %d places (%s)" % [nom, roundi(100.0 * _part(e)), e.places, e.par])
 		if nom.begins_with("atelier:j") and not _fenetre_prise(nom):
 			r.append("%s : fenêtre hors d'atteinte" % nom)
+	var sauts := _flottement(c)
+	if sauts > 0.25:                      # 0,67 sans avantage à la cible actuelle, 0,11 avec un demi-degré
+		r.append("la cible saute %.2f fois par seconde sans bouger" % sauts)
 	# ce que coûte le choix de la cible, trois voitures ouvertes
 	var oeil := c + Vector3(2.0, 1.62, 1.0)
 	var cout := INF
@@ -212,7 +250,7 @@ func _test_garage(outils: bool) -> Array:
 		for i in 200:
 			jeu.interactions.mettre_a_jour(oeil, Vector3(sin(i * 0.1), -0.3, cos(i * 0.1)).normalized(), 0.0, true)
 		cout = minf(cout, (Time.get_ticks_usec() - t0) / 200.0)
-	return [r.is_empty(), "%d points, %d dans la liste ; choix de la cible : %.0f µs par image ; %s" % [l.size(), jeu.interactions.liste.size(), cout, " | ".join(r)]]
+	return [r.is_empty(), "%d points, %d dans la liste ; sans bouger, la cible saute %.2f fois par seconde ; choix de la cible : %.0f µs par image ; %s" % [l.size(), jeu.interactions.liste.size(), sauts, cout, " | ".join(r)]]
 
 
 func _test_tuning() -> Array:
@@ -257,3 +295,107 @@ func _test_lieux() -> Array:
 	n += l.size()
 	r.append_array(_juger("logement", l))
 	return [r.is_empty() and non == "" and car != null, "%d points ; %s %s" % [n, non, " | ".join(r)]]
+
+
+## Vitesse du regard (rad/s, à droite et en bas) pour une poussée du stick, selon le réglage essayé. 0 : celui du jeu (Pieton).
+##   1 ralenti : moitié moins vite quand le geste faisable visé, ou presque visé (4 degrés), est là ; la caméra ne bouge jamais seule
+##   2 courbe : la zone morte ne fait plus partir à 22 degrés par seconde, petite poussée = petite vitesse, à fond rien ne change
+##   3 les deux
+func _vitesse_stick(reglage: int, s: Vector2, pres: bool) -> Vector2:
+	var l := minf(s.length(), 1.0)
+	if l <= 0.15:
+		return Vector2.ZERO
+	var v := s / s.length() * (pow((l - 0.15) / 0.85, 1.7) if reglage in [2, 3] else l)
+	return Vector2(v.x * 2.6, v.y * 1.9) * (0.5 if reglage in [1, 3] and pres else 1.0)
+
+
+## Un joueur à la manette : toutes les 0,15 s il revoit l'écart et pousse le stick pour le combler, d'après ce qu'il voyait 0,18 s plus tôt ;
+## son pouce se trompe de 18 % et ne tient pas une poussée plus fine que 0,05. Il relâche quand l'écrou est annoncé, attend 0,2 s, puis agit.
+func _au_stick(reglage: int, de: RandomNumberGenerator, oeil: Vector3, points: Array, t_max := 12.0) -> Array:
+	var inter := jeu.interactions
+	inter.cible = null
+	var premier: Vector3 = ((points[0] as Interactif).position() - oeil).normalized()
+	var lacet := atan2(premier.x, premier.z) + de.randf_range(0.2, 0.45) * (1.0 if de.randf() < 0.5 else -1.0)
+	var haut := asin(premier.y) + de.randf_range(0.05, 0.2)
+	var temps := []
+	var depasse := 0
+	for it: Interactif in points:
+		var t := 0
+		var tenu := 0
+		var s := Vector2.ZERO
+		var vus: Array[Vector2] = []
+		var annonces: Array[bool] = []
+		var cote := 0.0
+		while t < int(t_max * 60.0):
+			var regard := Vector3(sin(lacet) * cos(haut), sin(haut), cos(lacet) * cos(haut))
+			inter.mettre_a_jour(oeil, regard, 0.0, true)
+			var d := (it.position() - oeil).normalized()
+			vus.append(Vector2(wrapf(atan2(d.x, d.z) - lacet, -PI, PI), asin(d.y) - haut))
+			var ici := inter.cible == it
+			annonces.append(ici)
+			tenu = tenu + 1 if ici else 0
+			if tenu >= 12 and s == Vector2.ZERO:
+				break
+			if t % 9 == 0:
+				var e := vus[maxi(0, vus.size() - 11)]
+				if annonces[maxi(0, annonces.size() - 11)]:      # il le voit annoncé, avec le même retard
+					s = Vector2.ZERO
+				else:
+					# il connaît sa manette : il vise la poussée qui comblerait 70 % de l'écart en 0,25 s
+					var veut := Vector2(e.x, e.y) * 0.7 / 0.25
+					var l := clampf(maxf(absf(veut.x) / 2.6, absf(veut.y) / 1.9), 0.0, 1.0)
+					if reglage in [2, 3]:
+						l = 0.15 + 0.85 * pow(l, 1.0 / 1.7)
+					l = clampf(snappedf(maxf(l, 0.2), 0.05) * (1.0 + de.randfn() * 0.18), 0.0, 1.0)
+					s = Vector2(veut.x / 2.6, veut.y / 1.9).normalized() * l
+					s = s.rotated(de.randfn() * 0.12)
+				if cote != 0.0 and signf(e.x) != cote and absf(e.x) > 0.01:
+					depasse += 1
+				cote = signf(e.x)
+			var pres := inter.cible != null and inter.cible.geste and inter.cible.pourquoi_pas() == "" and (inter.cible.position() - oeil).normalized().angle_to(regard) < 0.07
+			var v := _vitesse_stick(reglage, s, pres)
+			lacet += v.x / 60.0
+			haut += v.y / 60.0
+			t += 1
+		temps.append(t / 60.0)
+	return [temps, depasse]
+
+
+func _test_stick() -> Array:
+	var g := await _garage_plein(true)
+	var inter := jeu.interactions
+	var v := g.ponts[0].global_position
+	var dit := []
+	var moyennes := []
+	for reglage in 4:
+		var de := RandomNumberGenerator.new()
+		de.seed = 11
+		var somme := 0.0
+		var rates := 0
+		var n := 0
+		var depasse := 0
+		var series := []
+		for essai in 60:
+			var roue := essai % 4
+			var ecrous := inter.liste.filter(func(i: Interactif) -> bool: return ":ecrou:%d:" % roue in i.nom and i.est_visible())
+			ecrous = ecrous.slice(0, 5)
+			if ecrous.size() < 4:
+				continue
+			if ecrous.size() < 5:                 # quatre écrous : il revient au premier
+				ecrous.append(ecrous[0])
+			var p: Vector3 = (ecrous[0] as Interactif).position()
+			var dehors := signf(p.x - v.x)
+			var oeil := Vector3(p.x + dehors * de.randf_range(0.8, 1.3), DEBOUT if essai % 2 else 1.05, p.z + de.randf_range(-0.5, 0.5))
+			var r := _au_stick(reglage, de, oeil, ecrous)
+			var total := 0.0
+			for t: float in r[0]:
+				total += t
+				somme += t
+				n += 1
+				rates += int(t >= 11.9)
+			series.append(total)
+			depasse += int(r[1])
+		series.sort()
+		moyennes.append(somme / maxi(1, n))
+		dit.append("%s : cinq écrous en %.1f s (9 sur 10 sous %.1f s), %.2f s par écrou, %d dépassements, %d manqués sur %d" % [["jeu actuel", "ralenti", "courbe", "ralenti et courbe"][reglage], series[series.size() / 2], series[int(series.size() * 0.9)], moyennes[-1], depasse, rates, n])
+	return [moyennes.size() == 4, " ; ".join(dit)]
