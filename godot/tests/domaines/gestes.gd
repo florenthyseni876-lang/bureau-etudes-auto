@@ -260,6 +260,7 @@ func _test_viser_ecrous() -> Array:
 								var axe := droit.cross(Vector3.UP).normalized()
 								for ecart: Vector2 in [Vector2.ZERO, Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2), Vector2(4, 0), Vector2(-4, 0), Vector2(0, 4), Vector2(0, -4), Vector2(6, 0), Vector2(0, -6)]:
 									var regard := droit.rotated(Vector3.UP, deg_to_rad(ecart.x)).rotated(axe, deg_to_rad(ecart.y))
+									inter.cible = null      # un premier regard, sans l'avantage de la cible d'avant
 									inter.mettre_a_jour(oeil, regard, 0.0, true)
 									total += 1
 									if inter.cible and inter.cible.nom == "pont" and ecart.length() > 5.0:

@@ -97,7 +97,7 @@ static func comptoir(a: Atelier, zone: String, details := "") -> Panneau:
 			var part := ReglesAtelier.paie({"mainOeuvre": d.mainOeuvre, "facture": d.facture}, a.employeur_de(o)) if a.employeur().get("paie", "") == "tache" else 0.0
 			if part > 0.0:
 				lignes.append(["Votre part", _e(part)])
-			if promis <= 660 or int(a.stats.rendues) > 0:      # à la toute première voiture, rien ne presse : un mot de moins à lire
+			if promis <= 660 or int(a.stats.rendues) > 0 or plusieurs:      # à la toute première voiture, rien ne presse : un mot de moins à lire ; à plusieurs, on compare
 				lignes.append(["À rendre", "première fois : prenez votre temps"] if a.sans_delai(o) else ["À rendre", "rien ne presse"] if promis > 660 else ["À rendre dans", ("%d h %02d" % [promis / 60, promis % 60] if promis >= 60 else "%d min" % promis) + " d'ouverture"])
 			var sous := (_ligne_voiture(o) if entier else str(o.client)) + ("\nIl veut récupérer ses anciennes pièces." if o.get("rend", false) else "")
 			var attente := livraison_a_prevoir(a, o)
