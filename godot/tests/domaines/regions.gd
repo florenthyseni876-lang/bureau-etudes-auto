@@ -1486,7 +1486,7 @@ func _test_trafic_vrais() -> Array:
 			var l: Array = TraficRegions.NOMBRES[n]
 			r["q%d_%d" % [n, int(nuit)]] = simples + vraies == vues and vues > 8 and (vraies > 0) == (n > 0) \
 				and range(3).all(func(f: int) -> bool: return t.vrais.vraies[f] <= int(l[f][0])) \
-				and t.vrais._halos.multimesh.visible_instance_count == (vraies * 4 if nuit > 0.0 else 0) and (t.ombres.montrees > 0) == (n > 0)
+				and t.vrais._halos.multimesh.visible_instance_count == (vraies * 4 + t.vrais.ronds if nuit > 0.0 else 0) and (t.ombres.montrees > 0) == (n > 0)
 	CorpsVille._prets.clear()
 	t.qualite = 2
 	t._dessiner()

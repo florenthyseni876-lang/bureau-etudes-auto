@@ -234,7 +234,7 @@ func _test_repetition() -> Array:
 	var bilan: Array[String] = []
 	var manque: Array[String] = []
 	for nom: String in Ambiance.EVENEMENTS:
-		for k in Ambiance.VARIANTES:
+		for k in Ambiance.variantes(nom):
 			if not a._sons.has("%s_%d" % [nom, k]):
 				manque.append(nom)
 	for cas: Array in [["ville", Vector2(-30, 2)], ["campagne", Vector2(-1400, 250)], ["bord de l'A2", Vector2(300, 455)], ["atelier", Vector2(-72, 24)], ["port", Vector2(1900, 420)]]:

@@ -7,14 +7,22 @@ extends RefCounted
 
 ## Halo des feux la nuit : rayon (m), éclat au centre ; il s'éteint au carré vers le bord. Un lot, deux triangles par feu.
 const APPEL := 0.9                ## s : durée des deux appels de phares
+## Rond des phares au sol, la nuit : dans le même lot que les halos, sans vraie lumière. Largeur et longueur (m), éclat, distance où il s'efface.
+const ROND := Vector2(6.5, 13.0)
+const ROND_ECLAT := 0.3
+const ROND_PORTEE := Vector2(42.0, 60.0)
+const RONDS := 12                 ## au plus par lot
+const RONDS_PAR_FILE := 2         ## au-delà, ils se superposeraient : lumière brûlée et pixels peints plusieurs fois
 const HALOS := {"phare": [0.3, 2.0], "feu": [0.28, 1.0], "stop": [0.4, 2.4]}
 const SHADER_HALO := "shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 // Disque tourné vers la caméra, un peu devant le feu ; jamais plus petit que 2 pixels de rayon environ ; éteint pour qui n'est pas devant.
-// INSTANCE_CUSTOM : couleur × éclat, rayon.
+// INSTANCE_CUSTOM : couleur × éclat, rayon. Rayon négatif : rond des phares, carré posé au sol (x à gauche, y vers l'avant), tel que l'instance le place.
 uniform float nuit = 0.0;
 varying vec3 v_eclat;
+varying float v_sol;
 void vertex() {
+	v_sol = INSTANCE_CUSTOM.a < 0.0 ? 1.0 : 0.0;
 	vec3 o = MODEL_MATRIX[3].xyz;
 	vec3 vers = CAMERA_POSITION_WORLD - o;
 	float d = length(vers);
@@ -23,12 +31,24 @@ void vertex() {
 	vec4 vue = VIEW_MATRIX * vec4(o + vers / d * min(0.3, d * 0.4), 1.0);
 	vue.xy += VERTEX.xy * rayon;
 	POSITION = PROJECTION_MATRIX * vue;
+	if (v_sol > 0.5) {
+		v_eclat = INSTANCE_CUSTOM.rgb * nuit;
+		POSITION = PROJECTION_MATRIX * VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0);
+	}
 }
 void fragment() {
 	float k = max(0.0, 1.0 - length(UV * 2.0 - 1.0));
+	if (v_sol > 0.5) {
+		// du pare-chocs (v = 0) au bout : il s'élargit, et s'éteint en douceur de tous les côtés
+		float v = 1.0 - UV.y;
+		float cote = abs(UV.x * 2.0 - 1.0) / mix(0.5, 1.0, v);
+		k = (1.0 - smoothstep(0.0, 1.0, cote)) * smoothstep(0.0, 0.22, v) * (1.0 - v);
+		k = sqrt(k) * (1.0 - smoothstep(0.55, 1.0, max(cote, v)));
+	}
 	ALBEDO = v_eclat * k * k;
 }"
 
+var ronds := 0                   ## ronds de phares posés à cette image
 var vraies := [0, 0, 0]          ## voitures dessinées à cette image dans chaque finesse
 var lots := {}                   ## « finesse|id » → MultiMeshInstance3D
 var _parent: Node3D
@@ -52,7 +72,7 @@ func _init(parent: Node3D, materiau: Material, mat_roue: Material, feux := true,
 		_mat_halo.shader.code = SHADER_HALO
 		var carre := QuadMesh.new()
 		carre.size = Vector2(2, 2)
-		_halos = _lot(carre, (int(l[0][0]) + int(l[1][0]) + int(l[2][0])) * 4, _mat_halo, "Halos", true)
+		_halos = _lot(carre, (int(l[0][0]) + int(l[1][0]) + int(l[2][0])) * 4 + RONDS, _mat_halo, "Halos", true)
 
 
 func regler_nuit(n: float) -> void:
@@ -123,7 +143,9 @@ func ecrire(proches: Array, limites: Array) -> Array:
 	_montrer(_roues[0], roues[0])
 	_montrer(_roues[1], roues[1])
 	if _halos:
-		_montrer(_halos, (int(vraies[0]) + int(vraies[1]) + int(vraies[2])) * 4 if _nuit > 0.0 else 0)
+		var n := (int(vraies[0]) + int(vraies[1]) + int(vraies[2])) * 4
+		ronds = _poser_ronds(proches, n) if _nuit > 0.0 else 0
+		_montrer(_halos, n + ronds if _nuit > 0.0 else 0)
 	return reste
 
 
@@ -143,6 +165,39 @@ func _poser_halos(c: Dictionary, rang: int) -> void:
 			p.x *= 1.0 if s == 0 else -1.0
 			_halos.multimesh.set_instance_transform(rang + k * 2 + s, Transform3D(b * Basis(Vector3.UP, 0.0 if k == 0 else PI), o + b * p))
 			_halos.multimesh.set_instance_custom_data(rang + k * 2 + s, Color(teinte.r, teinte.g, teinte.b, float(h[0]) * force))
+
+
+## Ronds des phares, après les halos : les véhicules les plus proches d'abord, RONDS_PAR_FILE au plus dans une même file. Chacun entre et sort en fondu.
+func _poser_ronds(proches: Array, debut: int) -> int:
+	var poses: Array[Dictionary] = []
+	var n := 0
+	var pas := _parent.get_process_delta_time() * 2.5
+	for q: Array in proches:
+		var c: Dictionary = q[1]
+		var h := Vector2(sin(c.ry), cos(c.ry))
+		var voulu := 0.0
+		if int(c.corps) > 0 and CorpsVille.corps(c.modele.id).halos[0] != Vector3.INF and poses.size() < RONDS:
+			var dans_la_file := 0
+			for o in poses:
+				var rel := Vector2(o.x - c.x, o.z - c.z)
+				if Vector2(sin(o.ry), cos(o.ry)).dot(h) > 0.9 and absf(rel.dot(h.orthogonal())) < 2.0 and absf(rel.dot(h)) < 45.0:
+					dans_la_file += 1
+			if dans_la_file < RONDS_PAR_FILE:
+				voulu = 1.0 - smoothstep(ROND_PORTEE.x, ROND_PORTEE.y, float(q[0]))
+		c.rond = move_toward(float(c.get("rond", 0.0)), voulu, pas)
+		if voulu > 0.0:
+			poses.append(c)
+		if c.rond <= 0.004 or n >= RONDS:
+			continue
+		var avant: Vector3 = CorpsVille.corps(c.modele.id).halos[0]
+		var b := Basis(Vector3.UP, c.ry)
+		# repère du carré : x à gauche, y vers l'avant, z en l'air ; toutes les routes où passe la circulation sont plates, même à la Corniche
+		var o := Vector3(c.x, float(c.get("y", 0.0)) + 0.05, c.z) + b * Vector3(0, 0, avant.z + ROND.y * 0.5 - 0.3)
+		_halos.multimesh.set_instance_transform(debut + n, Transform3D(Basis(b.x * ROND.x * 0.5, b.z * ROND.y * 0.5, b.y), o))
+		var e: float = ROND_ECLAT * float(c.rond)
+		_halos.multimesh.set_instance_custom_data(debut + n, Color(e, e * 0.9, e * 0.7, -1.0))
+		n += 1
+	return n
 
 
 ## Ce qu'une paire de halos ajoute, vue de face (m² × éclat) : ∫ (1 − r)² sur le disque = π/6.

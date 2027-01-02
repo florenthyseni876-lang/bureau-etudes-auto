@@ -4,6 +4,7 @@ extends PlansCaptures
 
 func plans() -> Dictionary:
 	return {
+		"circulation_ronds_phares": [22.5 * 60, _plan_ronds],
 		"circulation_carrefour": [11.0 * 60, _plan_carrefour],
 		"circulation_pietons": [11.0 * 60, _plan_pietons],
 		"circulation_silhouettes": [11.0 * 60, _plan_silhouettes],
@@ -89,3 +90,83 @@ func _plan_visages() -> void:
 		p.v = 0.0
 	jeu.pieton.regarder(Vector3(-30.0, 1.25, 8.4))
 	await _attendre(8)
+
+
+## Ronds de lumière des phares au sol, avant (à gauche) et après : rue de la ville, file au feu, nationale droite, Corniche.
+func _plan_ronds() -> void:
+	Interface.fermer_tout()
+	var vignette := Vector2i(800, 450)
+	var planche := Image.create(vignette.x * 2, vignette.y * 4, false, Image.FORMAT_RGB8)
+	var c := jeu.get_node("Circulation") as Circulation
+	var t := jeu.get_node("TraficRegions") as TraficRegions
+	(jeu.get_node("Police") as Police).active = false
+	c.corps.finir()
+	jeu.voiture.placer(Vector3(-76, 0, 8), 0.0)
+	c.bus.impose = 0
+	t.set_process(false)
+	t.vrais.regler_nuit(1.0)
+	t._materiau.set_shader_parameter("nuit", 1.0)
+	jeu.hud.visible = false
+	var ch: Chemin = Regions.instance.reseau.troncon_id("MI_Co1").chemin
+	for k in 4:
+		c.vider()
+		c.imposer_densite(0, 0)
+		c.set_process(false)
+		t.vider()
+		var oeil := Vector3(18, 1.7, -1.6)
+		var vise := Vector3(-30, 0.4, 2.5)
+		var lot := c.vrais
+		if k < 2:      # la vraie circulation du soir : en marche, puis arrêtée au feu rouge
+			if k == 1:
+				oeil = Vector3(-3, 2.4, -2.5)
+				vise = Vector3(-26, 0.0, 2.8)
+			_remplir(Vector3(-20, 0, 3), 40.0)
+			c.auto = false
+			for i in 20 * 25:
+				if k == 1 or i > 20 * 10:
+					c.feux.horloge = 30.0 if k == 1 else 8.0
+				c.etape(0.05)
+				if k == 0 and i > 20 * 12 and c.voitures.any(func(v: Dictionary) -> bool: return v.on and v.ry > 0.5 and absf(v.z - 3.2) < 1.0 and absf(v.x + 9.0) < 2.0):
+					break
+		else:
+			lot = t.vrais
+			if k == 2:
+				oeil = Vector3(-430, 1.7, 2.0)
+				vise = Vector3(-500, 0.6, -1.0)
+			else:
+				oeil = Vector3(ch.pos(330.0, 2.0).x, 1.7, ch.pos(330.0, 2.0).y)
+				vise = Vector3(ch.pos(375.0, 0.0).x, 0.6, ch.pos(375.0, 0.0).y)
+			await Regions.instance.preparer_autour(oeil.x, oeil.z, true)
+			for q: Array in [[16.0, -1.0, 0], [34.0, -1.0, 2], [22.0, 1.0, 3]]:
+				var v := t.poser(0, 0.0, 0.0, q[2])
+				var sur: Vector2 = Vector2(-430.0 - q[0], 2.0 * q[1]) if k == 2 else ch.pos(330.0 + q[0], 2.0 * q[1])
+				var cap: Vector2 = Vector2(-1, 0) if k == 2 else ch.tangente(330.0 + q[0])
+				v.x = sur.x
+				v.z = sur.y
+				v.ry = atan2(cap.x * q[1], cap.y * q[1])
+		jeu.camera.changer_mode("libre")
+		jeu.camera.global_position = oeil
+		jeu.camera.look_at(vise)
+		jeu.camera.fov = 60.0
+		await _attendre(30)
+		c.corps.finir()
+		for v in c.voitures + t.voitures:
+			v.attend = false
+		for i in 40:      # le fondu d'entrée
+			if k < 2:
+				c._ecrire_instances()
+			else:
+				t._dessiner()
+			await _attendre(1)
+		for apres: int in [1, 0]:
+			if apres == 0:
+				lot._halos.multimesh.visible_instance_count -= lot.ronds
+			await _attendre(3)
+			await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image()
+			im.convert(Image.FORMAT_RGB8)
+			print("## vue ", k, " après ", apres, " ronds ", lot.ronds, " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+			im.resize(vignette.x, vignette.y, Image.INTERPOLATE_LANCZOS)
+			planche.blit_rect(im, Rect2i(Vector2i.ZERO, vignette), Vector2i(apres, k) * vignette)
+	planche.save_png("res://captures/ronds_phares_planche.png")
+	jeu.hud.visible = true
