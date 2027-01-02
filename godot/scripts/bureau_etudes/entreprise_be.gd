@@ -611,9 +611,6 @@ func concevoir(modele: Dictionary = {}) -> void:
 	EpoquesBE.corriger(S, epoque())
 	if modele.is_empty():
 		_sans_cliquetis()
-		# de 1954 à 1959, l'époque impose des flancs hauts : la roue dépassait de 2 mm, et la voiture proposée par le jeu bloquait sa propre étape
-		while float(S.rim) * 25.4 + 2.0 * float(S.tireW) * float(S.profile) / 100.0 > float(table("BODY")[S.body].tireMax) and float(S.tireW) > 125.0:
-			S.tireW = float(S.tireW) - 5.0
 	calculer()
 	# la voiture proposée au départ doit pouvoir se vendre : celle de 2026 n'avait pas le filtre à particules obligatoire
 	if modele.is_empty() and str(interdiction(mesurer(moteur, vehicule), float(G.y), true).get("need", "")) == "filtre à particules":
@@ -621,6 +618,15 @@ func concevoir(modele: Dictionary = {}) -> void:
 		EpoquesBE.corriger(S, epoque())
 		calculer()
 	G.wiz = {"max": 0}
+
+
+## La voiture proposée au joueur : celle de `concevoir`, qui passe ses sept étapes sans rien y changer. De 1954 à 1959, l'époque impose des
+## flancs hauts et la roue dépassait de 2 mm : l'étape des trains roulants restait fermée. (À part : `concevoir` reste celui du web, comparé au chiffre près.)
+func proposer() -> void:
+	concevoir()
+	while float(S.rim) * 25.4 + 2.0 * float(S.tireW) * float(S.profile) / 100.0 > float(table("BODY")[S.body].tireMax) and float(S.tireW) > 125.0:
+		S.tireW = float(S.tireW) - 5.0
+	calculer()
 
 
 ## Part d'une voiture dessinée avant la fondation, au bureau d'études libre : ce qui n'est pas encore permis (année, recherche) est remplacé par

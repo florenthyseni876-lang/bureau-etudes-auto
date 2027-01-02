@@ -206,7 +206,7 @@ func a_faire() -> Array:
 func nouvelle_voiture() -> void:
 	var f := func() -> void:
 		if dessin().is_empty():
-			e.concevoir()
+			e.proposer()
 			reprendre()
 		else:
 			_choisir_depart()
@@ -233,7 +233,7 @@ func _choisir_depart() -> void:
 			montrer_remplacements(l)]], VERT)
 	p.carte(p.corps(), "Partir d'une page blanche", "Votre dessin reste au centre technique : il pourra servir pour une autre voiture.", [], [["Page blanche", func() -> void:
 		p.fermer()
-		e.concevoir()
+		e.proposer()
 		reprendre()]])
 	p.bouton_pied("Annuler", p.fermer, true)
 	Interface.ouvrir(p)
