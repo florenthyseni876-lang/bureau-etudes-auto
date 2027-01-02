@@ -538,6 +538,8 @@ func _test_lots_de_sons() -> Array:
 	var pire := 0
 	var total := 0
 	var lots := 0
+	Ambiance._calculer_sons()              # la ville, en une fois : prête dès les premières secondes
+	var ville_prete := Ambiance._complet and not Ambiance._complet_lieux
 	while not Ambiance._complet_lieux and lots < 2000:
 		var debut := Time.get_ticks_msec()
 		Ambiance._calculer_sons()
@@ -548,7 +550,7 @@ func _test_lots_de_sons() -> Array:
 	var tous := Ambiance._cache.size() == ville.size() and Ambiance._cache_lieux.size() == lieux.size()
 	Ambiance._cache = ville
 	Ambiance._cache_lieux = lieux
-	return [tous and lots > 10 and pire < total / 5, "%d sons en %d lots, %d ms en tout, le plus long %d ms" % [ville.size() + lieux.size(), lots, total, pire]]
+	return [tous and ville_prete and lots > 10 and pire < total / 5, "%d sons en %d lots, %d ms en tout, le plus long %d ms" % [ville.size() + lieux.size(), lots, total, pire]]
 
 
 ## Recommencer ou quitter dans les premières secondes : le calcul s'arrête avec la partie et la suivante le reprend.
