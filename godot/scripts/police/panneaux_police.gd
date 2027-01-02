@@ -7,6 +7,15 @@ static func _points(n: int) -> String:
 	return "%d point%s" % [n, "s" if n > 1 else ""]
 
 
+## À deux, chez l'hôte : l'amende et les points sont ceux de cette partie-là (Partie.prelever ne prend rien à un invité, et son dossier à lui
+## revient quand il rentre). "" quand on joue dans sa partie.
+static func chez_ami(jeu: Jeu) -> String:
+	if not Partie.invite:
+		return ""
+	var nom := jeu.atelier.nom_ami if jeu.atelier.nom_ami != "" else "votre ami"
+	return "[color=#7fe08a]Cette amende et ces points restent dans la partie %s : rien n'est pris dans la vôtre, ni argent, ni point.[/color]" % OutilsBE.de(nom)
+
+
 static func controle(a: AffairePolice) -> Panneau:
 	var p := Panneau.creer("Contrôle de police", "", 760.0, 520.0)
 	p.fermeture_echap = false
@@ -22,6 +31,8 @@ static func controle(a: AffairePolice) -> Panneau:
 	if a.frais:
 		p.ligne(p.corps(), "• Frais de procédure (poursuite)", Partie.euros(BaremePolice.FRAIS_POURSUITE))
 	p.texte(p.corps(), "Total : [b]%s[/b] · %s du permis (vous en avez %d sur %d)." % [Partie.euros(t.montant), _points(t.points), a.police.dossier.points, BaremePolice.POINTS_MAX])
+	if chez_ami(a.police.jeu) != "":
+		p.texte(p.corps(), chez_ami(a.police.jeu))
 	# ce que chaque réponse peut changer, dit avant de choisir (AffairePolice.repondre)
 	for r: Array in [["cooperer", "Coopérer : « Vous avez raison, je paie. »"],
 			["contester", "Contester : « Je n'étais pas en infraction. »\n" + ("Vous avez fui : ce sera refusé, et l'amende montera de 30 %." if a.niveau > 1 else "Si c'est accepté, plus d'amende ; si c'est refusé, elle monte de 30 %.")],
@@ -33,11 +44,13 @@ static func controle(a: AffairePolice) -> Panneau:
 	return p
 
 
-static func avis(d: Dictionary, phrase: String, conseils: Array, solde: int) -> Panneau:
+static func avis(d: Dictionary, phrase: String, conseils: Array, solde: int, chez := "") -> Panneau:
 	var p := Panneau.creer("Avis de contravention", "", 760.0, 460.0)
 	p.texte(p.corps(), "[i]%s[/i]" % phrase)
 	carte_avis(p, p.corps(), d)
 	p.texte(p.corps(), "Solde du permis : [b]%d/%d[/b]" % [solde, BaremePolice.POINTS_MAX])
+	if chez != "":
+		p.texte(p.corps(), chez)
 	if not conseils.is_empty():
 		p.texte(p.corps(), "[b]À faire[/b] : %s Un contrôle technique à jour réduit l'amende de moitié." % " ".join(conseils))
 	p.bouton_pied("Prendre l'avis", p.fermer, true)

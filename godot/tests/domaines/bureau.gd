@@ -33,6 +33,7 @@ func tests() -> Array:
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 		["Marque fondée de nos jours : la voiture proposée au départ peut se vendre ; une norme oubliée se lit à l'étape où elle se corrige, pas à la dernière", _test_homologation],
 		["Marque installée sur le terrain industriel : une usine à son nom, solide et éclairée, plus rien « à vendre » ; faillite : le terrain revient à la vente ; partie rechargée : l'usine revient", _test_enseigne_siege],
+		["De l'usine achetée à la marque : l'objectif dit où la fonder, et reste quand on redevient salarié ; usine pleine : agrandir, attendre les travaux, ou seulement les prix", _test_objectif_marque],
 		["Mission d'ingénieur dont la demande principale est manquée : le compte rendu dit laquelle, ce qu'elle coûte, et si elle compte pour la promotion", _test_compte_rendu],
 	]
 
@@ -1793,6 +1794,17 @@ func _test_homologation() -> Array:
 		dit.append("%d %s" % [y, "se vend" if ban.is_empty() else ban.need])
 		if not ban.is_empty():
 			mal.append("%d : %s" % [y, ban.need])
+	# chaque année, avec tout ce qui est déjà inventé : la voiture proposée passe ses sept étapes sans rien y changer
+	for y in range(1900, 2031):
+		var v := EntrepriseBE.new()
+		v.fonder({"co": "Essai", "y": y, "cash": 2e8, "fac": 2, "rep": 50.0})
+		for t: Array in OutilsBE.table("TECHS"):
+			if float(t[3]) <= y and not v.a_tech(t[0]):
+				v.G.techs.append(t[0])
+		v.concevoir()
+		for et: Array in OutilsBE.table("STEPS"):
+			for b: Dictionary in ConceptionBE.problemes(v, et[0]).bloque:
+				mal.append("%d, étape %s bloquée : %s" % [y, et[1], b.d])
 	var e := EntrepriseBE.new()
 	e.fonder({"co": "Essai", "y": 2026, "cash": 2e8, "fac": 2, "rep": 50.0})
 	e.concevoir()
@@ -1807,6 +1819,52 @@ func _test_homologation() -> Array:
 	if not "Vente interdite" in texte.call(etape) or "Vente interdite" in texte.call("carrosserie") or (ConceptionBE.problemes(e, "vente").bloque as Array).is_empty():
 		mal.append("norme « %s » mal signalée" % norme.need)
 	return [mal.is_empty(), "%s ; %s" % [", ".join(dit), "rien à redire" if mal.is_empty() else " ; ".join(mal)]]
+
+
+## De l'usine achetée à la marque dirigée : l'objectif dit toujours où aller, et « À faire maintenant » ne demande que ce qui est possible.
+func _test_objectif_marque() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var r := {}
+	jeu.descendre()
+	car.c.stats.merge({"jobs": 300, "vid": 5, "paid": 50}, true)
+	car.c.dipl = {"cap": 1, "bts": 1, "ing": 1}
+	car.embaucher("ing")
+	car.c.grade = 1
+	jeu.atelier.reputation = 60.0
+	jeu.atelier.xp.moteur = 5000.0
+	Partie.minute = 600.0
+	Partie.argent = 431000.0
+	r.achetee = car.immo.acheter("usine1", "cash") == ""
+	var g := car.objectif_courant()
+	r.fonder_ici = g.titre == "Fonder votre marque" and g.zone == "usine1" and "bureau d'études" in g.aide
+	r.fondee = car.fonder_marque("Essai", "usine1")
+	r.fondateur = car.objectif_courant().titre == "Concevoir votre première voiture"
+	car.embaucher("meca")
+	var buts := car.objectifs().filter(func(x: Dictionary) -> bool: return x.id == "marque")
+	r.salarie = buts.size() == 1 and buts[0].titre == "Concevoir votre première voiture" and buts[0].zone == "usine1"
+	# usine pleine : agrandir, puis attendre les travaux, puis plus rien à agrandir
+	var e := car.marque
+	e.concevoir()
+	e.lancer_modele("Modèle 1", ConceptionBE.prix_conseille(e))
+	e.G.wiz = null
+	var m: Dictionary = e.G.models[0]
+	m.st = "prod"
+	m.last = {"u": 10.0, "dem": 99.0, "lim": true, "uc": 1.0, "war": 0.0}
+	var q := EcranMarque.ouvrir(car)
+	await _images(2)
+	var dit := func() -> String:
+		for x: Dictionary in q.a_faire():
+			if "usine" in str(x.t):
+				return "%s|%s" % [x.t, x.d]
+		return ""
+	r.agrandir = "agrandissez l'usine" in dit.call()
+	e.G.build = {"l": 4, "left": 2}
+	r.travaux = "prête dans 2 trimestres" in dit.call() and not "agrandissez" in dit.call()
+	e.G.build = null
+	e.G.fac = (OutilsBE.table("FAC") as Array).size() - 1
+	r.maximum = "déjà la plus grande" in dit.call() and not "agrandissez" in dit.call()
+	Interface.fermer_tout()
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
 
 
 func _test_enseigne_siege() -> Array:
