@@ -347,7 +347,7 @@ func _garnir(k: Vector2i, tampon: PackedFloat32Array) -> void:
 			if case.has_point(p):
 				var g := absi(hash(p))
 				var la := haut * Bocage.silhouette(p)
-				var ton: Color = (h[4] as Color) * (1.3 + (g % 17) * 0.022)
+				var ton: Color = (h[4] as Color) * (1.02 + (g % 17) * 0.017)
 				ton.a = 1.0
 				# des arbustes serrés, chacun à sa hauteur : sur un flanc, sur l'autre, et un qui dépasse
 				for q: Array in [[0.42, g / 17 % 11, 1.0], [-0.42, g / 187 % 11, 1.0], [0.0, 11, 0.8]]:

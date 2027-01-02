@@ -306,7 +306,7 @@ func _mettre_a_jour(p: Vector2) -> void:
 func _alleger(u: Dictionary, oui: bool) -> void:
 	u.allege = oui
 	for n: Node in (u.racine as Node).get_children():
-		if n is Garage or n is Concession or String(n.name).begins_with("Enseigne"):
+		if n is Garage or n is Concession or String(n.name).begins_with("Enseigne") or n.is_in_group(&"bocage"):
 			continue
 		var l: Array = n.find_children("*", "GeometryInstance3D", true, false)
 		l.append(n)
