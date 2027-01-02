@@ -11,6 +11,7 @@ func tests() -> Array:
 		["Coût de l'ambiance par image", _test_cout],
 		["Enregistrements WAV des ambiances", _test_wav],
 		["Partie fermée pendant le calcul des sons", _test_fermeture_pendant_calcul],
+		["Calcul des sons par petits lots : il ne tient jamais longtemps le fil d'arrière-plan, les modèles de voitures passent entre deux", _test_lots_de_sons, MESURE],
 		["Sons générés : le générateur survit à son lecteur", _test_flux_generes],
 		["Moteurs : quatre calculés au plus, les plus proches ; douze voitures ne coûtent pas plus que quatre, une voiture qui approche s'entend", _test_moteurs_proches],
 		["Moteur : un ralenti s'entend (harmoniques), dedans comme dehors ; klaxon sans claquement ; un choc s'entend, puis s'éteint", _test_timbre],
@@ -476,6 +477,34 @@ func _test_wav() -> Array:
 		l.append("%s rms %.3f" % [lieu, r.rms])
 		ok = ok and r.rms > 0.01 and FileAccess.file_exists(dossier.path_join("son_ambiance_%s.wav" % lieu))
 	return [ok, "7 extraits de 12 s : " + ", ".join(l)]
+
+
+## D'un seul bloc, les voitures des clients attendaient jusqu'à 15 s derrière les sons, sur une machine à deux cœurs.
+func _test_lots_de_sons() -> Array:
+	await _attendre_sons()
+	while not Ambiance._complet_lieux or Ambiance._tache >= 0:
+		await get_tree().process_frame
+	var ville := Ambiance._cache
+	var lieux := Ambiance._cache_lieux
+	Ambiance._cache = {}
+	Ambiance._cache_lieux = {}
+	Ambiance._complet = false
+	Ambiance._complet_lieux = false
+	Ambiance._synthe = null
+	var pire := 0
+	var total := 0
+	var lots := 0
+	while not Ambiance._complet_lieux and lots < 2000:
+		var debut := Time.get_ticks_msec()
+		Ambiance._calculer_sons()
+		var d := Time.get_ticks_msec() - debut
+		pire = maxi(pire, d)
+		total += d
+		lots += 1
+	var tous := Ambiance._cache.size() == ville.size() and Ambiance._cache_lieux.size() == lieux.size()
+	Ambiance._cache = ville
+	Ambiance._cache_lieux = lieux
+	return [tous and lots > 10 and pire < total / 5, "%d sons en %d lots, %d ms en tout, le plus long %d ms" % [ville.size() + lieux.size(), lots, total, pire]]
 
 
 ## Recommencer ou quitter dans les premières secondes : le calcul s'arrête avec la partie et la suivante le reprend.
