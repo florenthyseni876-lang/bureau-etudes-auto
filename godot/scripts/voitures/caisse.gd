@@ -17,6 +17,8 @@ static func coque(S: FormeCaisse) -> GeoVoiture:
 		var cabine := z > S.zrb + 0.01 and z < S.zc - 0.01
 		anneaux.append(S.anneau(z, capot or cabine, cabine))
 	var g := GeoVoiture.loft(anneaux, true)
+	for j in g.p.size():
+		g.p[j] = sous_l_ourlet(S, g.p[j], -0.0005)
 	g.normales_de_grille((anneaux[0].pts as PackedVector2Array).size(), true, 0.012, 0.007)
 	if S.sh.has("pare_chocs"):
 		# face avant et arrière au-dessus du pare-chocs : normale mesurée sur la tôle (les triangles y partent en éventail)
@@ -38,6 +40,17 @@ static func coque(S: FormeCaisse) -> GeoVoiture:
 		for j in range(1, K - 1):
 			g.i.append_array([debut, debut + j, debut + j + 1, debut, debut + j + 1, debut + j])
 	return g
+
+
+## Aux montants d'un passage de roue, la dernière tranche de tôle, mesurée déjà dans l'arche, sort plus large que ses voisines : elle perçait l'ourlet de
+## l'aile, et sa doublure aussi. Le point est tenu à `marge` m derrière la tôle d'à côté.
+static func sous_l_ourlet(S: FormeCaisse, p: Vector3, marge: float) -> Vector3:
+	for r: Array in S.roues:
+		var R := S.arch_r(r[1])
+		var d := p.z - float(r[0])
+		if absf(absf(d) - R) < 0.03 and (absf(d) < R + 0.0005 or marge > 0.0) and p.y < float(r[1]) + R * 0.35:
+			p.x = signf(p.x) * minf(absf(p.x), S.x_flanc(float(r[0]) + signf(d) * (R + 0.014), maxf(p.y, S.gc + 0.06)) - marge)
+	return p
 
 
 ## Habitacle : flanc, arrondi d'arête et toit bombé, du pied de lunette au pied du pare-brise (60 tranches).
