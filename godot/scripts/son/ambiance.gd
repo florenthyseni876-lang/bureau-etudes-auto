@@ -174,7 +174,7 @@ func _bus(nom: String, vers: String) -> int:
 
 # ═══════════ Calcul des sons (fil d'arrière-plan) ═══════════
 
-## Un petit lot de sons par tâche, le reste au tour suivant (_process). D'un seul bloc (5 s, trois fois plus sur un petit ordinateur), il
+## Ceux de la ville d'abord, en une fois (1 s) ; puis les autres lieux par petits lots, un par tâche (_process). D'un seul bloc (5 s, trois fois plus sur un petit ordinateur), il
 ## occupait le seul fil d'arrière-plan d'une machine à deux cœurs : les modèles de voitures attendaient derrière, clients compris.
 const LOT_MS := 120
 static var _lieux: SyntheLieux
@@ -185,9 +185,7 @@ static func _calculer_sons() -> void:
 		_synthe = SyntheAmbiance.new(1977)
 	if not _complet:
 		for x: Array in _sons_de_la_ville():
-			if _cache.has(x[0]):
-				continue
-			if Time.get_ticks_msec() - debut >= LOT_MS or not _un_son(_cache, x[0], x[1]):
+			if not _un_son(_cache, x[0], x[1]):
 				return
 		_complet = true
 		return
