@@ -222,7 +222,7 @@ func garage_depuis_monde(gc: Node3D, id: String, nom: String) -> GarageAtelier:
 				chemin.push_front(dep)
 				var decal := pl - p0
 				for j in range(1, chemin.size()):
-					chemin[j] += decal * (float(j) / float(chemin.size() - 1))
+					chemin[j] += decal      # le même trajet, plus loin dans la rue
 				return chemin
 		return [Vector3(95.0, 0, -Ville.VOIE), Vector3(minf(pl.x + 12.5, 60.0), 0, -Ville.VOIE), Vector3(pl.x + 4.5, 0, -3.2), Vector3(pl.x + 0.7, 0, -7.5), pl]
 	g.cap_arrivee = float(gc.get("cap_depart_client")) if gc.get("cap_depart_client") != null else -PI * 0.5
