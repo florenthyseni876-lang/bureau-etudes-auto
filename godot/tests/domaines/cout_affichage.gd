@@ -76,6 +76,8 @@ func _regions_reglees() -> void:
 func _test_budgets() -> Array:
 	Partie.temps_fige = true
 	(jeu.get_node("Circulation") as Circulation).imposer_densite(0, 0)
+	jeu.atelier.arrivees_automatiques = false          # rues vides : ni client ni patrouille de passage dans le compte
+	(jeu.get_node("Police") as Police).active = false
 	var plans := _plans()
 	var notes: Array[String] = []
 	var trop: Array[String] = []
