@@ -2,7 +2,7 @@
 # Lance TOUS les tests automatiques (sans fenêtre). Code de sortie 0 si tout passe.
 # Usage : GODOT=/chemin/vers/Godot_v4.7.2-stable_linux.x86_64 godot/outils/tests.sh [domaine…]
 #   PARALLELE    : domaines testés en même temps (3 par défaut)
-#   LIMITE_TESTS : durée maximale d'un domaine, en secondes (600 par défaut)
+#   LIMITE_TESTS : durée maximale d'un domaine, en secondes (900 par défaut : « police » a pris de 320 à plus de 600 s selon la machine)
 #   PARTIE       : « 2/3 » ne lance que la deuxième de trois parts, à faire tourner sur trois machines (GitHub) ; vide : tout
 # Chaque domaine (tests/domaines/<domaine>.gd) tourne dans son propre moteur, avec ses propres données utilisateur.
 # Un domaine échoue si un test échoue, si un script s'est arrêté sur une erreur, s'il n'y a pas de bilan (blocage) ou si le moteur plante, même à la fermeture.
@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 DOSSIER="$(mktemp -d)"
 # les domaines les plus longs partent les premiers (l'ordre ne change que la durée totale)
 LONGS="reseau_atelier bureau carriere police reseau_garage regions atelier reseau_tuning aide_pannes gestes circulation aide_niveaux pieces_posees voitures conduite habitacles arrivees_garages outillage depannage aide_niveaux_2 demarrage reseau guide aide reseau_associes reseau_semaine"
-export DOSSIER LIMITE="${LIMITE_TESTS:-600}"
+export DOSSIER LIMITE="${LIMITE_TESTS:-900}"
 
 # Lance un domaine : lancer_domaine <nom> <arguments du lanceur…> ; code 200 si le moteur est toujours là 30 s après le bilan (arrêt bloqué) : sa pile est dans le journal.
 lancer_domaine() {
