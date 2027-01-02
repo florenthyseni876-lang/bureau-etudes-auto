@@ -7,6 +7,7 @@ func tests() -> Array:
 	return [
 		["Approche d'une voiture : habitacle bâti par étapes, caché, puis le même que d'un trait", _test_par_etapes],
 		["Passages de roue : ni tôle ni habitacle dans l'arche (66 modèles)", _test_arches],
+		["Montants des passages de roue : ni la tôle ni la doublure ne sortent devant l'ourlet de l'aile (66 modèles)", _test_montants],
 		["Rétroviseur intérieur : visible en entier en regardant devant, au-dessus de l'horizon (66 modèles, 16:9 et 16:10)", _test_retroviseur_visible],
 		["Vue du conducteur : 66 modèles, dehors par les vitres seulement, jamais par un jour", _test_vue_du_conducteur],
 		["Habitacles léger et détaillé : rien ne traverse la tôle, les vitres ni le toit (66 modèles)", _test_habitacles_dans_la_tole],
@@ -509,3 +510,40 @@ func _test_niveaux() -> Array:
 			c.free()
 	Partie.minute = m0
 	return [ok, "ancienne %d, courante %d, haut de gamme %d modèles ; %s" % [nombre[0], nombre[1], nombre[2], " ; ".join(bilan)]]
+
+
+## La tranche de tôle mesurée dans l'arche sortait jusqu'à 2 cm trop large : éclats de peinture ou de doublure devant l'ourlet.
+func _test_montants() -> Array:
+	var fautes: Array[String] = []
+	var points := 0
+	var prises := 0
+	for id: String in _modeles():
+		var c := Carrosserie.new()
+		add_child(c)
+		c.construire_modele(id, Color.GRAY)
+		var S: FormeCaisse = c.modele.S
+		var d := DoublureVoiture.construire(S, c.modele.geo_coque, c.modele.geo_habitacle, ChassisVoiture.assembler(c.modele.chassis, [], []))
+		for cas: Array in [["tôle", c.modele.geo_coque, 0.001], ["doublure", d, -0.004]]:
+			var pire := 0.0
+			for v: Vector3 in (cas[1] as GeoVoiture).p:
+				for r: Array in S.roues:
+					var R := S.arch_r(r[1])
+					var e := v.z - float(r[0])
+					if absf(e) < R + 0.0005 and absf(e) > R - 0.03 and v.y < float(r[1]) + R * 0.3:
+						points += 1
+						pire = maxf(pire, absf(v.x) - S.x_flanc(float(r[0]) + signf(e) * (R + 0.014), maxf(v.y, S.gc + 0.06)) - float(cas[2]))
+			if pire > 0.0:
+				fautes.append("%s %s : %.0f mm" % [id, cas[0], pire * 1000.0])
+		# prise d'air d'un moteur central : le milieu de chaque facette reste devant la tôle (à cheval sur un pli, elle s'y déchirait)
+		var f := {"dark": [], "trim": [], "paint": []}
+		FlancsVoiture.ecopes(S, f)
+		for g: GeoVoiture in f.dark:
+			var dedans := 0
+			for k in range(0, g.i.size(), 3):
+				var m := (g.p[g.i[k]] + g.p[g.i[k + 1]] + g.p[g.i[k + 2]]) / 3.0
+				dedans += 1 if absf(m.x) < S.x_flanc(m.z, m.y) + 0.002 else 0
+			prises += 1
+			if dedans > 0:
+				fautes.append("%s prise d'air : %d facettes dans la tôle" % [id, dedans])
+		c.free()
+	return [fautes.is_empty() and points > 1000 and prises == 6, "66 modèles, %d points, %d prises d'air ; %s" % [points, prises, "aucun ne sort" if fautes.is_empty() else " | ".join(fautes.slice(0, 12))]]

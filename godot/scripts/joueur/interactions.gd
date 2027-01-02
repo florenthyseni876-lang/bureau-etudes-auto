@@ -4,11 +4,16 @@ extends Node3D
 ## l'entoure d'un repère, affiche l'action (ou la raison qui l'empêche), gère l'appui et le maintien de E.
 
 ## Un geste sur la voiture (écrou, vis, bouchon) est petit ; la fenêtre de l'endroit (« Roues avant », « Dessous ») est grande et juste devant.
-## Un geste qu'on peut faire gagne sur une fenêtre jusqu'à 8 degrés du regard (au-delà, on vise
-## le pneu ou le reste : la fenêtre reste accessible), et sur tout le reste (commande du pont derrière) jusqu'à 4,5.
+##  · un geste qu'on peut faire gagne sur une fenêtre jusqu'à 8 degrés du regard (au-delà, on vise le pneu ou le reste : la fenêtre reste
+##    accessible), et sur tout le reste (commande du pont derrière) jusqu'à 4,5 ;
+##  · un geste qu'on ne peut pas encore faire aussi, jusqu'à 4,5 degrés : il dit ce qui manque (« Il vous faut : boulonneuse ») ;
+##  · « Inspecter », « Observer » (secondaire) gagne sur la fenêtre s'il est mieux visé qu'elle et à moins de 2,6 degrés, et sur un geste à plus de 8 ;
+##  · la cible garde un léger avantage : elle ne saute pas de l'un à l'autre quand on ne bouge presque pas.
 const GESTES := ["freins", "pieces", "vidange", "prepa"]
 const PRES_FENETRE := 0.14
 const PRES := 0.08
+const PRES_VOIR := 0.045
+const GARDE := 0.05             ## (un quart de degré sur un écrou : on passe quand même à son voisin) avantage de la cible actuelle, sur la note et sur les angles
 const IMPOSSIBLE := 0.5         ## recul d'un point impossible : il ne cache plus un point faisable visé presque aussi bien
 
 signal action_faite(inter: Interactif)
@@ -69,9 +74,14 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 	var meilleure: Interactif = null
 	var meilleur_score := INF
 	# (un point de la voiture qui n'ouvre pas de fenêtre maintenant, le capot à refermer, est lui aussi un geste : au mieux visé)
+	var angle_meilleure := INF
 	var geste: Interactif = null              # le geste faisable le mieux visé
 	var score_geste := INF
 	var angle_geste := INF
+	var refus: Interactif = null              # le geste impossible le mieux visé
+	var angle_refus := PRES
+	var voir: Interactif = null               # ce qu'on peut inspecter ou observer
+	var angle_voir := PRES_VOIR
 	for i in liste:
 		# la distance d'abord : il y a deux cents points dans la ville, et savoir si l'un est visible peut coûter cher
 		if i.noeud == null or not is_instance_valid(i.noeud) or not i.noeud.is_inside_tree():
@@ -85,17 +95,39 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 		if angle > tolerance * 2.2:
 			continue
 		var score := angle / tolerance + dist * 0.05 + (2.5 if i.secondaire else 0.0)
-		if i.geste and score < score_geste and angle < PRES_FENETRE and i.pourquoi_pas() == "" and not derriere_un_mur(oeil, oeil + d):
+		if i == cible:
+			score -= GARDE
+			angle *= 1.0 - GARDE
+		var utile := i.geste and (score < score_geste and angle < PRES_FENETRE or angle < angle_refus) or i.secondaire and angle < angle_voir
+		if not utile and score >= meilleur_score or derriere_un_mur(oeil, oeil + d):
+			continue
+		var possible := i.pourquoi_pas() == ""
+		if i.geste and possible and score < score_geste and angle < PRES_FENETRE:
 			geste = i
 			score_geste = score
 			angle_geste = angle
-		if score < meilleur_score and i.pourquoi_pas() != "":      # deux points au même endroit : celui qu'on peut faire d'abord
+		elif i.geste and not possible and angle < angle_refus:
+			refus = i
+			angle_refus = angle
+		elif i.secondaire and angle < angle_voir:
+			voir = i
+			angle_voir = angle
+		if not possible:      # deux points au même endroit : celui qu'on peut faire d'abord
 			score += IMPOSSIBLE
-		if score < meilleur_score and not derriere_un_mur(oeil, oeil + d):
+		if score < meilleur_score:
 			meilleur_score = score
 			meilleure = i
-	if geste != null and not meilleure.geste and (meilleure.est_une_fenetre() or angle_geste < PRES and not meilleure.fenetre.is_valid()):
-		meilleure = geste
+			angle_meilleure = angle
+	if meilleure != null and not meilleure.geste:
+		var fenetre := meilleure.est_une_fenetre()
+		if geste != null and (fenetre or angle_geste < PRES and not meilleure.fenetre.is_valid()):
+			meilleure = geste
+		elif fenetre and refus != null:
+			meilleure = refus
+		elif fenetre and voir != null and angle_voir < angle_meilleure:
+			meilleure = voir
+	elif meilleure != null and voir != null and angle_meilleure > PRES_FENETRE:
+		meilleure = voir
 	if meilleure != cible:
 		_annuler()
 		cible = meilleure
