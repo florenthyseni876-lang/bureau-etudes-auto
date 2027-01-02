@@ -167,7 +167,13 @@ func a_faire() -> Array:
 	if not dev.is_empty() and prod.is_empty():
 		t.append({"t": "%s est en développement" % dev[0].name, "d": "Encore %d trimestre%s avant la sortie. « Trimestre suivant », en bas, fait avancer le temps." % [int(dev[0].devLeft), "s" if int(dev[0].devLeft) > 1 else ""]})
 	if prod.any(func(m: Dictionary) -> bool: return m.last != null and m.last.lim):
-		t.append({"t": "Votre usine tourne à plein", "d": "Des clients repartent sans voiture : agrandissez l'usine ou augmentez vos prix.", "b": ["Voir l'usine", _vers(3)]})
+		if G.build != null:
+			var reste := int(G.build.left)
+			t.append({"t": "Votre usine s'agrandit", "d": "Elle tourne à plein : la nouvelle sera prête dans %d trimestre%s. En attendant, vous pouvez augmenter vos prix." % [reste, "s" if reste > 1 else ""], "b": ["Voir ma gamme", _vers(1)]})
+		elif int(G.fac) + 1 >= (OutilsBE.table("FAC") as Array).size():
+			t.append({"t": "Votre usine tourne à plein", "d": "C'est déjà la plus grande : augmentez vos prix, des clients repartent sans voiture.", "b": ["Voir ma gamme", _vers(1)]})
+		else:
+			t.append({"t": "Votre usine tourne à plein", "d": "Des clients repartent sans voiture : agrandissez l'usine ou augmentez vos prix.", "b": ["Voir l'usine", _vers(3)]})
 	if not prod.is_empty() and prod.all(func(m: Dictionary) -> bool: return m.last != null and float(m.last.u) == 0.0):
 		t.append({"t": "Aucune vente ce trimestre", "d": "Votre prix est peut-être trop élevé, ou la voiture n'attire aucune clientèle. Comparez-la aux attentes dans la page Marché.", "b": ["Voir le marché", _vers(4)]})
 	if (G.resL as Array).size() < e.places_recherche() and not (G.models as Array).is_empty():

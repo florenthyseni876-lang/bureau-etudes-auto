@@ -801,6 +801,21 @@ func _test_fin_poursuite() -> Array:
 	r.frais = a.resultat.montant == 135.0 + 1500.0 + 150.0 and a.resultat.points == 10
 	Interface.fermer_tout()
 	p.finir_affaire()
+	# à deux, chez l'hôte : les deux fenêtres disent que rien n'est pris dans sa partie à lui, et c'est vrai ; seul, elles n'en parlent pas
+	for invite: bool in [true, false]:
+		Partie.invite = invite
+		jeu.atelier.nom_ami = "Léa" if invite else ""
+		p.lancer_affaire(_derriere(p, 0.0, -60.0), {"type": "feu"}, "temoin")
+		a = p.affaire
+		a.phase = "dialogue"
+		a._ouvrir_dialogue()
+		var argent := Partie.argent
+		var dit := [MotsBE.lu(a.panneau)]
+		a.repondre("cooperer")
+		dit.append(MotsBE.lu(a.panneau))
+		r["chez_ami_%s" % invite] = dit.all(func(t: String) -> bool: return ("dans la partie de Léa" in t and "rien n'est pris dans la vôtre" in t) == invite) and (Partie.argent == argent) == invite
+		Interface.fermer_tout()
+		p.finir_affaire()
 	# le joueur garde sa voiture, qui roule, et n'est ni déplacé ni immobilisé
 	var avant := jeu.voiture.global_position
 	r.voiture = jeu.voiture_conduite == jeu.voiture and jeu.voitures.has(jeu.voiture) and jeu.voiture.reglages.is_empty()

@@ -325,7 +325,7 @@ static func bienvenue(car: Carriere) -> Panneau:
 	var i: Array = OutilsBE.table("FAC")[int(G.fac)]
 	var pan := Panneau.creer("Votre marque est fondée", str(G.co), 820.0, 480.0)
 	var o := pan.corps()
-	pan.texte(o, "[b]%s[/b] s'installe %s [b]%s[/b]. Vous passez de la carrière de mécanicien à celle de constructeur." % [G.co, "dans" if str(f.id) != "" else "sur", f.usine])
+	pan.texte(o, "[b]%s[/b] s'installe %s [b]%s[/b]. Vous passez de la carrière de mécanicien à celle de constructeur." % [G.co, "dans son usine :" if str(f.id) != "" else "sur", f.usine])
 	pan.carte(o, "Votre départ", "", [["Usine", "%s, %s voitures par an" % [i[0], Concessions._milliers(int(i[1]))]], ["Votre épargne", _e(float(f.apport))], ["Investisseurs", _e(float(f.investisseurs))], ["Capital", _e(float(f.apport) + float(f.investisseurs))]], [], VERT)
 	pan.texte(o, "Vous gardez votre réputation, vos diplômes et vos compétences. Le quartier général se retrouve %s ; vous pouvez aussi retourner travailler dans un garage : le temps de la marque ne passe que lorsque vous êtes au quartier général." % ("au bureau d'études de l'usine, ou à sa porte" if str(f.id) != "" else "au terrain industriel"))
 	pan.bouton_pied("Commencer", func() -> void:
