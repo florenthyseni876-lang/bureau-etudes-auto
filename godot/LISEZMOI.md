@@ -71,6 +71,9 @@ clavier du joueur, ou les boutons de la manette dès qu'on s'en sert. Presque to
 | Menu | Échap | Start |
 | Afficher les performances | F3 | — |
 
+Regard à la manette : « Stick précis » (Échap → Réglages, allumé par défaut) tourne lentement pour une petite poussée, pour viser un écrou. Mesuré
+avec un joueur simulé seulement : il reste à le sentir sur une vraie manette.
+
 ## Essayer à deux, sur deux ordinateurs Windows
 
 Il faut la **même version du jeu** sur les deux ordinateurs (sinon le jeu dit lequel des deux est à mettre à jour), branchés à la **même box** (câble ou Wi-Fi, pas le Wi-Fi « invité »).

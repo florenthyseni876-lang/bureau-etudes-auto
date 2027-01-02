@@ -285,6 +285,24 @@ func _inspecter(etape: EtapeSuivante) -> void:
 	dire("INSPECTÉ %d fois : « %s » → « %s »" % [vues.size(), avant, etape.phrase])
 
 
+## À côté de la voiture, face à elle.
+func _se_poster(v: Voiture) -> void:
+	jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.6, 0.0)
+	jeu.pieton.regarder(v.global_position + Vector3(0, 0.9, 0))
+
+
+## Tout droit en arrière, jusque dans la cour.
+func _reculer(v: Voiture, cour: Rect2) -> void:
+	v.commande_externe = {"gaz": -0.5, "volant": 0.0}
+	for i in 1200:
+		if cour.grow(-0.8).has_point(Vector2(v.position.x, v.position.z)):
+			break
+		await get_tree().physics_frame
+	v.commande_externe = {"gaz": 0.6, "volant": 0.0}
+	await _images(40)
+	v.commande_externe = {}
+
+
 func _suivre(t: String, but: Dictionary) -> bool:
 	var a := jeu.atelier
 	var z := a.zone_travail() if a.zone_travail() != "" else "garage1"
@@ -405,8 +423,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		await _images(30)
 		return true
 	if pas.contains("prendre le volant") or monter:
-		jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.6, 0.0)
-		jeu.pieton.regarder(v.global_position + Vector3(0, 0.9, 0))
+		await _se_poster(v)
 		await _images(10)
 		await _lire("devant la voiture")
 		await _action("voiture")
@@ -419,14 +436,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		if not monter:
 			var cour: Rect2 = a.garages[z].cour
 			var d0 := Vector2(v.position.x, v.position.z)
-			v.commande_externe = {"gaz": -0.5, "volant": 0.0}
-			for i in 1200:
-				if cour.grow(-0.8).has_point(Vector2(v.position.x, v.position.z)):
-					break
-				await get_tree().physics_frame
-			v.commande_externe = {"gaz": 0.6, "volant": 0.0}
-			await _images(40)
-			v.commande_externe = {}
+			await _reculer(v, cour)
 			if OS.has_environment("MOTS"):
 				dire("RECUL de %s à %s, cap %.2f, vitesse %.1f, cour %s ; voitures proches : %s" % [d0, Vector2(v.position.x, v.position.z), v.physique.ry, v.physique.u, cour,
 					jeu.voitures.filter(func(x: Voiture) -> bool: return is_instance_valid(x) and x != v and x.global_position.distance_to(v.global_position) < 12.0).map(func(x: Voiture) -> String: return "%s %s" % [x.name, x.global_position])])
@@ -488,8 +498,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		return true
 	if etape.repere.is_finite() and etape.phrase != "":      # « retournez à la voiture » : l'anneau est sur elle
 		await _lire("loin de la voiture")
-		jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.6, 0.0)
-		jeu.pieton.regarder(v.global_position + Vector3(0, 0.9, 0))
+		await _se_poster(v)
 		await _images(40)
 		return true
 	return false
