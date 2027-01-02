@@ -920,7 +920,9 @@ func _voiture_a_rejoindre() -> Dictionary:
 ## Garage fermé et plus rien en cours : on va dormir. Sans cela, la fiche ne disait rien et l'on attendait 8 h, onze minutes durant.
 ## Pour un salarié seulement : un patron a son bureau et ses soirées. Rien non plus pour qui a choisi de ne pas être guidé.
 func fin_de_journee() -> Dictionary:
-	if jeu == null or jeu.atelier == null or not Immobilier.fait_nuit() or c.emp in ["aucun", "ing", "fondateur"] or but() == AUCUN_BUT or jeu.atelier.zone_emploi() == "":
+	if jeu == null or jeu.atelier == null or not Immobilier.fait_nuit() or c.emp in ["aucun", "ing", "fondateur"] or but() == AUCUN_BUT or jeu.atelier.zone_emploi() == "" and not Tuning.EMPLOIS.has(c.emp):
+		return {}
+	if _preparation_a_faire():
 		return {}
 	if jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff") and not _attend_livraison(o)):
 		return {}
@@ -928,6 +930,28 @@ func fin_de_journee() -> Dictionary:
 	return {"titre": "Fin de journée : allez dormir", "aide": "%s à la porte de chez vous, puis « Dormir » : le garage rouvre à 8 h.\nOu %s%s." % [Reglages.nom_touche("interagir"),
 		"profitez de la ville" if z == "" else "réparez la voiture déposée à votre garage (%s)" % StockAtelier.nom_lieu(z),
 		" : petites annonces devant Pièces Auto Express" if z == "" and noir and noir.n.unlocked else ""], "zone": "appart"}
+
+
+## Préparateur, carrossier : une commande de son atelier à accepter, à continuer ou à rendre.
+func _preparation_a_faire() -> bool:
+	var t := Tuning.de(jeu) if Tuning.EMPLOIS.has(c.emp) else null
+	return t != null and t.clients.de_zone(Tuning.EMPLOIS[c.emp]).any(func(o: Dictionary) -> bool: return t.clients.livraison(o) < 0)
+
+
+## … et toutes attendent une pièce : ce qu'on peut faire d'ici là. {} sinon.
+func _attente_preparation() -> Dictionary:
+	var t := Tuning.de(jeu)
+	if t == null or _preparation_a_faire():
+		return {}
+	var zone: String = Tuning.EMPLOIS[c.emp]
+	var l := t.clients.de_zone(zone)
+	if l.is_empty():
+		return {}
+	var due: int = l.map(func(o: Dictionary) -> int: return t.clients.livraison(o)).min()
+	var place: bool = l.size() < t.clients.postes(zone).size()
+	return {"titre": "Pièces livrées %s" % StockAtelier.texte_echeance(due, jeu.atelier.t_abs()), "zone": zone,
+		"aide": "Rien à faire sur %s d'ici là. %s" % ["cette voiture" if l.size() == 1 else "ces voitures",
+			"Un autre client peut encore arriver." if place else "Tous les postes sont pris : aucun client ne viendra avant, votre temps est libre."]}
 
 
 ## Tout ce qu'il reste à monter sur cette voiture est commandé : rien à y faire avant la livraison, donc rien qui empêche d'aller dormir.
@@ -988,6 +1012,8 @@ func _commencee(o: Dictionary) -> bool:
 func attente_piece() -> Dictionary:
 	if jeu == null or jeu.atelier == null or Partie.invite or Immobilier.fait_nuit() or but() == AUCUN_BUT:
 		return {}
+	if Tuning.EMPLOIS.has(c.emp):
+		return _attente_preparation()
 	var a := jeu.atelier
 	var zone := a.zone_travail()
 	if a.zone_emploi() == "" or not a.payeur(zone) in ["emp", "biz"]:

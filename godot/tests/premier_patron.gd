@@ -190,7 +190,8 @@ func _pas_du_patron(t: String) -> bool:
 
 ## La fenêtre de commande : ce que le panier propose, avec l'apport s'il en demande un.
 func _commander() -> bool:
-	await _agir(_point("atelier:garage1:ordinateur"))
+	var z := jeu.atelier.zone_travail()
+	await _agir(_point("atelier:%s:ordinateur" % (z if z != "" else "garage1")))
 	await _images(20)
 	if _trouver("Commander des pièces"):
 		await _presser("Commander des pièces")
@@ -203,7 +204,7 @@ func _commander() -> bool:
 	if _trouver("Express") and not _trouver("Express").disabled:
 		await _presser("Express")
 		await _images(20)
-	var ok := await _presser("Commander ·")
+	var ok := await _presser("Commander ·" if jeu.atelier.payeur(jeu.atelier.zone_travail()) != "emp" else "Commander")
 	await _images(20)
 	await _lire("commande passée")
 	Interface.fermer_tout()

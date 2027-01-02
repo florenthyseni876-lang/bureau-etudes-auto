@@ -52,10 +52,11 @@ func _test_feux() -> Array:
 	c.feux.horloge = 0.0
 	await _images(3)
 	var mat_eo: StandardMaterial3D = jeu.ville.mobilier._materiaux_feux[0]
-	var vert := mat_eo.albedo_color.g > mat_eo.albedo_color.r
+	var lentille: Node3D = jeu.ville.mobilier._lentilles[0]
+	var vert := mat_eo.albedo_color.g > mat_eo.albedo_color.r and lentille.position.y < -0.1          # vert en bas, rouge en haut
 	c.feux.horloge = 30.0
 	await _images(3)
-	var rouge := mat_eo.albedo_color.r > mat_eo.albedo_color.g
+	var rouge := mat_eo.albedo_color.r > mat_eo.albedo_color.g and lentille.position.y > 0.1
 	var ok := sur and vus.size() >= 6 and vert and rouge
 	return [ok, "séquence (est-ouest, nord-sud ; 0 vert, 1 orange, 2 rouge) : %s ; jamais deux verts : %s ; lentilles du décor : vert %s, puis rouge %s" % [
 		" → ".join(vus), sur, vert, rouge]]

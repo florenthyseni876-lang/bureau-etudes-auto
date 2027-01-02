@@ -562,11 +562,13 @@ static func rond_point(h: Dictionary, dec: DecorRegion) -> void:
 	var c := Vector2(h.cx, h.cz)
 	var ri: float = h.ri
 	var fleurs: Array[Color] = [Color("e04a5a"), Color("f2c230"), Color("f08a30"), Color("d070c0"), Color("f4f0f0"), Color("8a4ad0")]
-	for rang in 2:
-		var r := ri - 3.2 - rang * 1.8
-		for k in 54:
-			var a := TAU * k / 54.0
-			dec.fleur(c + Vector2(cos(a), sin(a)) * r, 0.4 + 0.5 * (1.0 - r / (ri - 1.0)), fleurs[(k + rang * 3) % 6])
+	# couronnes de vraies fleurs, par massifs d'une même couleur
+	for rang in 5:
+		var r := ri - 2.6 - rang * 0.75
+		var nb := roundi(TAU * r / 0.85)
+		for k in nb:
+			var a := TAU * (k + 0.5 * (rang % 2)) / nb
+			dec.fleurs_basses(c + Vector2(cos(a), sin(a)) * r, fleurs[(floori(a / TAU * 12.0) + (0 if rang < 3 else 2)) % 6], 0.4 + 0.5 * (1.0 - r / (ri - 1.0)), 0.55)
 	var y := 0.88
 	var pierre := Outils3D.materiau(Color("d8ccb0"), 0.9)
 	var acier := Outils3D.materiau(Color("c8ccd0"), 0.35, 0.7)

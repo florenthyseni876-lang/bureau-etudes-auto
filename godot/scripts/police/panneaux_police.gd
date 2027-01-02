@@ -10,7 +10,6 @@ static func _points(n: int) -> String:
 static func controle(a: AffairePolice) -> Panneau:
 	var p := Panneau.creer("Contrôle de police", "", 760.0, 520.0)
 	p.fermeture_echap = false
-	p.arrete_horloge = true
 	var intro := "« Bonjour, contrôle de police. Vous avez commis une infraction. Voici ce que j'ai constaté : »"
 	if a.niveau > 1:
 		intro = "« Vous avez refusé de vous arrêter. Permis de conduire et carte grise (papiers de la voiture), s'il vous plaît. »"
@@ -36,7 +35,6 @@ static func controle(a: AffairePolice) -> Panneau:
 
 static func avis(d: Dictionary, phrase: String, conseils: Array, solde: int) -> Panneau:
 	var p := Panneau.creer("Avis de contravention", "", 760.0, 460.0)
-	p.arrete_horloge = true
 	p.texte(p.corps(), "[i]%s[/i]" % phrase)
 	carte_avis(p, p.corps(), d)
 	p.texte(p.corps(), "Solde du permis : [b]%d/%d[/b]" % [solde, BaremePolice.POINTS_MAX])

@@ -12,7 +12,7 @@ func tests() -> Array:
 		["Panneaux : carnet, onglets, clavier, Échap", _test_panneaux],
 		["Pause par les panneaux : pile de fenêtres, fermeture dans tous les ordres", _test_pause_panneaux],
 		["Touches par contexte : H guide à pied, klaxon au volant", _test_touches_contexte],
-		["Horloge arrêtée par un panneau (grande carte), moteur actif", _test_horloge_arretee],
+		["Lire une fenêtre arrête l'heure (seul), jamais le moteur ; l'écran le montre ; à deux l'heure continue ; le pont et l'huile finissent", _test_horloge_arretee],
 		["Actions de l'atelier et du mécanicien à pied : défauts, contexte, réattribution", _test_actions_pied],
 		["Quitter : le programme se ferme toujours, même avec des calculs en attente", _test_quitter],
 		["Symboles des textes : tous dans les polices du jeu, sans coût de mise en page", _test_symboles],
@@ -344,8 +344,7 @@ func _test_touches_contexte() -> Array:
 ## et la physique avancent, les tests aussi) ; elle repart à la fermeture. Action « carte » : M, sans conflit.
 func _test_horloge_arretee() -> Array:
 	Partie.temps_fige = false
-	var p := Panneau.creer("Essai", "")
-	p.arrete_horloge = true
+	var p := Panneau.creer("Essai", "")          # une fenêtre ordinaire, sans rien régler
 	Interface.ouvrir(p)
 	var m0 := Partie.minute
 	var f0 := Engine.get_physics_frames()
@@ -357,8 +356,51 @@ func _test_horloge_arretee() -> Array:
 	var repart := Partie.minute > m0
 	var lettre := Reglages.nom_touche("carte")
 	var sans_conflit := Reglages.conflits("carte").is_empty()
-	var ok := arretee and moteur and repart and lettre == "M" and sans_conflit
-	return [ok, "heure figée pendant le panneau : %s ; moteur actif (%d images physiques) : %s ; repart à la fermeture : %s ; carte : « %s », sans conflit : %s" % [
+	# ce que l'écran montre, et la même fenêtre à deux
+	var r := {}
+	r.heure_normale = not "arrêtée" in jeu.hud.lbl_heure.text
+	PanneauxAtelier.comptoir(jeu.atelier, "garage1")
+	await _images(3)
+	r.signe = "(arrêtée)" in jeu.hud.lbl_heure.text
+	Partie.a_deux = true
+	var m1 := Partie.minute
+	await _images(60)
+	r.a_deux = Partie.minute > m1 + 0.5 and not "arrêtée" in jeu.hud.lbl_heure.text
+	Partie.a_deux = false
+	Interface.fermer_tout()
+	# le pont qui monte et l'huile qui coule suivent le temps réel : ils finissent, fenêtre ouverte, sans faire bouger l'heure
+	var a := jeu.atelier
+	(jeu.get_meta("carriere") as Carriere).embaucher("apprenti")
+	if jeu.mode == "volant":
+		jeu.descendre()
+	jeu.voiture.placer(Vector3(40.0, 0, Ville.VOIE), PI * 0.5)
+	var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "golf7"}, "garage1")
+	a.accepter(o)
+	var pont: PontElevateur = (a.garages["garage1"] as GarageAtelier).ponts[0]
+	a.voiture_de(o).placer(pont.global_position, pont.global_rotation.y)
+	await _images(3)
+	a.basculer_pont(o)
+	PanneauxAtelier.carnet(a)
+	var m2 := Partie.minute
+	for i in 60 * 20:
+		await _images(1)
+		if not pont.en_mouvement() and pont.hauteur > 1.0:
+			break
+	r.pont = pont.hauteur > 1.0 and pont.voiture == a.voiture_de(o) and absf(Partie.minute - m2) < 0.01
+	var g := a.gestes_de(o) as GestesVidange
+	g.e.bac = "pose"
+	g.e.bouchon = "retire"
+	g.e.coule = true
+	var coule0 := float(g.e.vidange)
+	await _images(120)
+	r.huile = float(g.e.vidange) > coule0 and absf(Partie.minute - m2) < 0.01
+	Interface.fermer_tout()
+	pont.regler_hauteur(0.0, null)
+	a._vider()
+	# la vue rapprochée n'est pas une fenêtre à lire : on y travaille, l'heure tourne
+	r.vue = not (load("res://scripts/atelier/gestes/vue_atelier.gd") as GDScript).get_base_script() is GDScript
+	var ok: bool = arretee and moteur and repart and lettre == "M" and sans_conflit and r.values().all(func(x: bool) -> bool: return x)
+	return [ok, str(r) + " ; heure figée pendant le panneau : %s ; moteur actif (%d images physiques) : %s ; repart à la fermeture : %s ; carte : « %s », sans conflit : %s" % [
 		arretee, Engine.get_physics_frames() - f0, moteur, repart, lettre, sans_conflit]]
 
 

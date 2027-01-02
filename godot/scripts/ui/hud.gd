@@ -174,7 +174,9 @@ func regler_ami(texte: String) -> void:
 
 
 func _process(_delta: float) -> void:
-	lbl_heure.text = "Jour %d · %s" % [Partie.jour, Partie.heure_texte()]
+	var arret := Partie.horloge_arretee() and not Partie.temps_fige      # une fenêtre est ouverte : on voit que lire ne coûte rien
+	lbl_heure.text = "Jour %d · %s%s" % [Partie.jour, Partie.heure_texte(), " (arrêtée)" if arret else ""]
+	lbl_heure.self_modulate.a = 0.6 if arret else 1.0
 	lbl_argent.text = Partie.euros(Partie.argent)
 	lbl_argent.self_modulate = Color(1.7, 0.6, 0.6) if Partie.argent < 0.0 else Color.WHITE      # à découvert : en rouge
 

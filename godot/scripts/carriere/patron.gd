@@ -274,6 +274,7 @@ const PERDUS_JOURS := 3           ## … sur autant de jours
 const NOTES := 5                  ## les dernières voitures rendues, toutes à 4 ou 5 étoiles
 const CONSEIL_JOURS := 14         ## le conseil n'est redit qu'après ce temps ; à l'ordinateur il reste CONSEIL_VU jours
 const CONSEIL_VU := 3
+const REP_PRIX := 60.0            ## points de réputation (sur 100, 4 étoiles) : en dessous, monter les prix fait retomber les étoiles
 const DEJA_CHER := 1.1            ## indice de prix : au-delà, le joueur a compris, et monter encore coûterait des étoiles
 
 
@@ -284,9 +285,9 @@ func client_perdu(zid: String) -> void:
 		j.perdus = int(j.get("perdus", 0)) + 1
 
 
-## Plus de clients que de place, et des notes bonnes : les prix peuvent monter. Jamais avec une note sous 4 : monter les prix en ferait perdre.
+## Plus de clients que de place, des notes bonnes et 4 étoiles au garage : les prix peuvent monter. Jamais avec une note sous 4 : monter les prix en ferait perdre.
 func peut_monter_ses_prix(zid: String) -> bool:
-	if not mine(zid) or indice(zid) >= DEJA_CHER:
+	if not mine(zid) or indice(zid) >= DEJA_CHER or reputation(zid) < REP_PRIX:
 		return false
 	var jours: Dictionary = carriere.gestion.G(zid).jours
 	var perdus := 0

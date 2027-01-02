@@ -26,6 +26,7 @@ static func ouvrir(a: Atelier) -> Panneau:
 		"6. [b]Rendez la voiture au comptoir[/b] : facture, note sur 5, votre part de la main-d'œuvre, pourboire pour un travail parfait, réputation et expérience.",
 		"",
 		"[b]La note du client[/b] : −1,5 par travail demandé non fait, −1 par pièce changée pour rien, −0,5 par demi-heure de retard (le délai part quand vous acceptez la voiture), et les gestes mal faits (niveau d'huile).",
+		"[b]L'heure[/b] : quand vous lisez une fenêtre, le temps s'arrête : ni patience, ni délai, ni livraison. À deux, il continue.",
 		"[b]Travail automatique[/b] : une compétence au niveau %d le débloque pour ses travaux (touche %s près de la voiture, ou habitacle → Travail automatique) ; on gagne deux fois moins d'expérience." % [Atelier.NIVEAU_AUTO, Reglages.nom_touche("travail_auto")],
 		"[b]Touches[/b] : %s ouvre ce guide (à pied), %s le travail automatique, %s le carnet (onglet Atelier), %s replie la fiche de travail." % ["guide", "travail_auto", "carnet", "fiche"].map(Reglages.nom_touche),
 	]))

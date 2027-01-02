@@ -70,6 +70,7 @@ func _lancer() -> void:
 			if options.has("--mesures" if not mesure else "--sans-mesures"):
 				continue
 			total += 1
+			Partie.temps_fige = true            # un essai qui a remis l'heure en marche ne la laisse pas tourner pour le suivant
 			await suite._nouveau_jeu()
 			var debut := Time.get_ticks_msec()
 			var res: Array = await (liste[i][1] as Callable).call()

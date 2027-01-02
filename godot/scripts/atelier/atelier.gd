@@ -30,7 +30,7 @@ var _marche := -1.0                    ## instant jusqu'où les annonces d'occas
 var inventaire := InventaireAtelier.new()
 var xp := {}                          ## compétence → points d'expérience (js/41 MW.S.xp)
 var reputation := 0.0                 ## 0 à 100 (js/41 MW.S.rep)
-var stats := {"rendues": 0, "note": 0, "gain": 0.0}
+var stats := {"rendues": 0, "note": 0, "gain": 0.0, "faits": {}}      ## « faits » : travaux rendus au moins une fois ; absent d'une partie d'avant (lire)
 var hist: Array = []                  ## 15 dernières voitures rendues
 var mal_placees := {}              ## ordre → descentes de suite sans être bien placé sur le pont (PlacementPont)
 var ordres: Array = []                ## ordres en cours (dictionnaires JSON, voir ReglesAtelier)
@@ -1301,8 +1301,27 @@ func _faire_partir(o: Dictionary) -> void:
 	cl.arrive.connect(_client_repart.bind(o), CONNECT_ONE_SHOT)
 
 
+const SORTIE_MIN := 2.0            ## min : ce que met une voiture finie à dégager son pont, à l'allure du jeu
+var passe_vite := false:          ## la journée file (FinDeJournee) : une voiture finie ne roule pas, elle libère son pont après SORTIE_MIN
+	set(oui):
+		passe_vite = oui
+		for o: Dictionary in ordres if oui else []:          # celles qui roulaient déjà vers la sortie : le temps file pour elles aussi
+			if o.get("etat", "") == "depart":
+				o.part_a = t_abs() + SORTIE_MIN
+		if not oui:
+			_partir_d_un_coup(INF)
+
+func _partir_d_un_coup(t: float) -> void:
+	for o: Dictionary in ordres.duplicate():
+		if float(o.get("part_a", INF)) <= t and o.has("part_a"):
+			_fin_client(o)
+
+
 func _client_repart(o: Dictionary) -> void:
 	var s: Dictionary = _scene.get(o.id, {})
+	if passe_vite:
+		o.part_a = t_abs() + SORTIE_MIN
+		return
 	if s.get("client"):
 		(s.client as Personnage).queue_free()
 		s.client = null
@@ -1399,6 +1418,8 @@ func _minute() -> void:
 	for c: Dictionary in stock.livrer(t_abs()):
 		var t: Array = (c.items as Dictionary).keys().map(func(id: String) -> String: return "%d × %s" % [int(c.items[id]), str(Catalogues.piece(id).nom).to_lower()])
 		Interface.notifier("Livraison reçue (%s) : %s." % [StockAtelier.nom_lieu(str(c.lieu)), ", ".join(t)], "bien")
+	if passe_vite:
+		_partir_d_un_coup(t_abs())
 	var zone := zone_travail()
 	for o: Dictionary in ordres.duplicate():
 		if o.get("etat", "") == "depart" or o.get("etat", "") == "arrivee" or o.has("staff") or o.has("noir") or o.has("depot"):
@@ -1409,10 +1430,12 @@ func _minute() -> void:
 			Partie.emettre("atelier:client_parti", {"ordre": o, "raison": "attente"})
 			_faire_partir(o)
 	# js/41 onMinute : quand on travaille dans un autre garage, les voitures de l'ancien repartent avec leur client
-	# (sans emploi, on peut encore finir les voitures présentes ; il n'en arrive plus de nouvelles)
+	# (sans emploi, on peut encore finir les voitures présentes ; il n'en arrive plus de nouvelles). Un emploi hors des garages
+	# (préparateur, carrossier, ingénieur) est un autre emploi : sinon les clients de l'ancien attendaient pour rien et coûtaient de la réputation
 	var ze := zone_emploi()
+	var ailleurs := ze != "" or not str(employeur().get("id", "aucun")) in ["", "aucun"]
 	for o: Dictionary in ordres.duplicate():
-		if ze != "" and o.get("etat", "") != "depart" and str(o.zone) != ze and not o.has("staff") and not o.has("noir") and not o.has("depot"):
+		if ailleurs and o.get("etat", "") != "depart" and str(o.zone) != ze and not o.has("staff") and not o.has("noir") and not o.has("depot"):
 			_faire_partir(o)
 	file = file.filter(func(w: Dictionary) -> bool: return str(w.get("zone", ze)) == ze)      # ceux qui patientaient chez l'ancien employeur ne suivent pas le joueur
 	if ze == "":
@@ -1526,6 +1549,9 @@ func _visuels(o: Dictionary, delta: float) -> void:
 	c.regler_levee(int(o.st.lifted) == 1)
 	if (c._baie_detaillee == null or not c._baie_detaillee.attendue) and pont_de(v) != null:
 		c.preparer_mecanique()
+	# la journée file : une voiture partie pendant le calcul de sa mécanique figerait l'image jusqu'à ce qu'il finisse ; il attend la reprise
+	if c._baie_detaillee != null:
+		c._baie_detaillee.set_process(not passe_vite)
 	for i in 4:
 		c.roues[i].visible = int(o.st.av if i < 2 else o.st.ar) == 0
 

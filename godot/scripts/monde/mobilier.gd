@@ -6,10 +6,12 @@ extends Node3D
 ## Éclairage de nuit : une réserve de lumières (8 à 28 selon la qualité) est posée sur les lampadaires les plus proches de
 ## la caméra (mise à jour 4 fois par seconde) ; les têtes de lampadaire restent lumineuses partout (émission).
 
+const PAS_FEU := 0.28             ## m entre deux verres d'un feu
 const PAS_LAMPADAIRES := 32.0
 const CLES_DIRECTION: Array[String] = ["garage1", "pieces", "concess", "garage2", "garage3", "garage4", "ecole", "banque", "bureau"]
 const LUMIERES_PAR_QUALITE: Array[int] = [8, 14, 20, 28]
 
+var _lentilles: Array[MultiMeshInstance3D] = [null, null]   ## de même : la lentille allumée monte ou descend dans son boîtier
 var _materiaux_feux: Array = [null, null]   ## matériaux des lentilles [est-ouest, nord-sud] (regler_feux)
 var _etats_feux: Array[int] = [-1, -1]
 var ville: Ville
@@ -30,6 +32,7 @@ var trottoir: Trottoir
 var _rng := RandomNumberGenerator.new()
 var _murs: Node3D
 var _semis: Array[SemisVisible] = []
+var _petits: Array = []          ## [SemisVisible, portée] : petites pièces de toute la ville, montrées objet par objet selon leur distance
 var _qualite := 2
 var _fixe: Node3D                          ## détails fixes (fusionnés à la fin)
 
@@ -100,8 +103,23 @@ func _fusionner_par_quartier() -> void:
 		Outils3D.fusionner(q)
 
 
-## Réglage bas : arbres et mâts hors de l'image non dessinés (appelé par Ville à chaque image).
+## Petite pièce répétée dans toute la ville (bras, lanternes, feux). Une portée réglée sur le semis entier se mesurerait depuis le centre
+## de la ville : au bout des avenues, les lanternes flottaient sans leur bras et les feux n'avaient plus de boîtier.
+func petite_piece(m: MultiMeshInstance3D, places: Array, portee: float) -> MultiMeshInstance3D:
+	m.visibility_range_end = 0.0
+	m.visibility_range_end_margin = 0.0
+	m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	_petits.append([SemisVisible.new(m, places), portee])
+	return m
+
+
+## Réglage bas : arbres et mâts hors de l'image non dessinés (appelé par Ville à chaque image). Petites pièces : toujours.
 func trier(cam: Camera3D) -> void:
+	for p: Array in _petits:
+		if RetroPolice.actif:
+			(p[0] as SemisVisible).montrer_tout()
+		else:
+			(p[0] as SemisVisible).trier(cam, p[1])
 	if _qualite > 0:
 		return
 	for s in _semis:
@@ -246,18 +264,19 @@ func _lampadaires() -> void:
 	cyl.height = 6.2
 	cyl.radial_segments = 8
 	cyl.rings = 1
-	var semis := Outils3D.multimesh(self, cyl, mats, mat_poteau, [], 190.0)
+	var semis := Outils3D.multimesh(self, cyl, mats, mat_poteau)
 	semis.name = "Mats"
 	_semis.append(SemisVisible.new(semis, mats))
 	var socle := BoxMesh.new()
 	socle.size = Vector3(0.36, 0.5, 0.36)
-	_sans_ombre(Outils3D.multimesh(self, socle, socles, mat_poteau, [], 90.0), "Socles")
+	_sans_ombre(petite_piece(Outils3D.multimesh(self, socle, socles, mat_poteau), socles, 90.0), "Socles")
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.08, 0.08, 1.8)
-	_sans_ombre(Outils3D.multimesh(self, bm, bras, mat_poteau, [], 140.0), "Bras")
+	_sans_ombre(petite_piece(Outils3D.multimesh(self, bm, bras, mat_poteau), bras, 170.0), "Bras")
 	var tete := BoxMesh.new()
 	tete.size = Vector3(0.32, 0.12, 0.95)
-	Outils3D.multimesh(self, tete, tetes, Outils3D.materiau(Color(0.3, 0.33, 0.36), 0.5, 0.5), [], 160.0).name = "Lanternes"
+	# sans ombre, comme le bras qui la porte : son ombre seule faisait une tache carrée au milieu de la chaussée
+	_sans_ombre(petite_piece(Outils3D.multimesh(self, tete, tetes, Outils3D.materiau(Color(0.3, 0.33, 0.36), 0.5, 0.5)), tetes, 170.0), "Lanternes")
 	# au-delà de la réserve de vraies lumières, un rond de lumière au sol, comme dans les régions
 	var disque := PlaneMesh.new()
 	disque.size = Vector2.ONE
@@ -278,7 +297,7 @@ func _lampadaires() -> void:
 	materiau_ampoule.emission_enabled = true
 	materiau_ampoule.emission = Color(1.0, 0.84, 0.6)
 	materiau_ampoule.emission_energy_multiplier = 0.15
-	var mmv := Outils3D.multimesh(self, vasque, vasques, materiau_ampoule, [], 260.0)
+	var mmv := petite_piece(Outils3D.multimesh(self, vasque, vasques, materiau_ampoule), vasques, 300.0)
 	mmv.name = "Vasques"
 	mmv.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -301,9 +320,10 @@ func _feux() -> void:
 					for k in 2:
 						var vers := Vector3(0, 0, -sz) if k == 0 else Vector3(-sx, 0, 0)
 						var b := Basis.looking_at(-vers, Vector3.UP)
-						var c := p + Vector3(0, 3.15, 0) + (Vector3(sx * 0.0, 0, 0) if k == 0 else Vector3(0, 0, 0)) + vers * 0.2 + (Vector3(0.3 * -sx, 0, 0) if k == 0 else Vector3(0, 0, 0.3 * -sz))
+						# chacun de son côté du poteau : côte à côte, ils se traversaient et se cachaient la moitié des verres
+						var c := p + Vector3(0, 3.15, 0) + vers * 0.24 + (Vector3(sx * 0.12, 0, 0) if k == 0 else Vector3(0, 0, sz * 0.12))
 						boitiers.append(Transform3D(b, c))
-						var lentille := Transform3D(b, c + vers * 0.16 + Vector3(0, -0.28 if k == 0 else 0.28, 0))
+						var lentille := Transform3D(b, c + vers * 0.16)          # au milieu ; regler_feux la met à la hauteur de sa couleur
 						if k == 0:
 							verts.append(lentille)
 						else:
@@ -313,16 +333,22 @@ func _feux() -> void:
 	cyl.bottom_radius = 0.09
 	cyl.height = 3.5
 	cyl.radial_segments = 8
-	Outils3D.multimesh(self, cyl, poteaux, Outils3D.materiau(Color(0.18, 0.2, 0.22), 0.5, 0.5), [], 160.0).name = "PoteauxFeux"
+	Outils3D.multimesh(self, cyl, poteaux, Outils3D.materiau(Color(0.18, 0.2, 0.22), 0.5, 0.5)).name = "PoteauxFeux"
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.3, 0.98, 0.3)
-	_sans_ombre(Outils3D.multimesh(self, bm, boitiers, Outils3D.materiau(Color(0.09, 0.1, 0.11), 0.6), [], 160.0), "BoitiersFeux")
+	_sans_ombre(petite_piece(Outils3D.multimesh(self, bm, boitiers, Outils3D.materiau(Color(0.09, 0.1, 0.11), 0.6)), boitiers, 170.0), "BoitiersFeux")
 	var lm := CylinderMesh.new()
 	lm.top_radius = 0.1
 	lm.bottom_radius = 0.1
 	lm.height = 0.03
 	lm.radial_segments = 12
 	var rot := Basis().rotated(Vector3.RIGHT, PI * 0.5)
+	# les trois verres éteints de chaque boîtier, un peu en retrait de celui qui est allumé
+	var verres: Array = []
+	for t: Transform3D in verts + rouges:
+		for y: float in [-PAS_FEU, 0.0, PAS_FEU]:
+			verres.append(Transform3D(t.basis * rot, t.origin - t.basis.z * 0.008 + Vector3(0, y, 0)))
+	_sans_ombre(petite_piece(Outils3D.multimesh(self, lm, verres, Outils3D.materiau(Color(0.045, 0.05, 0.055), 0.25, 0.2)), verres, 60.0), "VerresFeux")
 	# deux groupes de lentilles, chacun avec son matériau : face aux rues nord-sud, face aux rues est-ouest ;
 	# la circulation (lot 6) les anime avec regler_feux (vert, orange, rouge)
 	var k := 0
@@ -336,8 +362,10 @@ func _feux() -> void:
 		mat.emission_enabled = true
 		mat.emission = groupe[1]
 		mat.emission_energy_multiplier = 3.0
-		var mm := Outils3D.multimesh(self, lm, l, mat, [], 160.0)
+		var mm := petite_piece(Outils3D.multimesh(self, lm, l, mat), l, 200.0)
 		mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_lentilles[1 - k] = mm
+		mm.position.y = -PAS_FEU if k == 0 else PAS_FEU
 		_materiaux_feux[1 - k] = mat     # k = 0 : face aux rues nord-sud (o = 1) ; k = 1 : est-ouest (o = 0)
 		k += 1
 
@@ -352,6 +380,7 @@ func regler_feux(etats: Array[int]) -> void:
 		var c: Color = [Color(0.25, 1.0, 0.45), Color(1.0, 0.62, 0.08), Color(1.0, 0.18, 0.1)][etats[o]]
 		mat.albedo_color = c
 		mat.emission = c
+		_lentilles[o].position.y = [-PAS_FEU, 0.0, PAS_FEU][etats[o]]          # vert en bas, rouge en haut
 
 
 # ═══════════ Arbres (js/45b : tree) : feuillus en trois masses, conifères ═══════════
@@ -410,7 +439,7 @@ func _arbres() -> void:
 		par_essence[essence][1].append(Arbres.teinte(essence, _rng))
 		Outils3D.poteau(_murs, 0.25, 2.6, p + Vector3(0, 1.3, 0))
 	for essence: int in par_essence:
-		var semis := Arbres.semer(self, essence, par_essence[essence][0], par_essence[essence][1], 260.0)[0]
+		var semis := Arbres.semer(self, essence, par_essence[essence][0], par_essence[essence][1], 0.0)[0]          # sans portée : elle se mesurerait depuis le centre de la ville
 		semis.name = "Arbres%d" % essence
 		_semis.append(SemisVisible.new(semis, par_essence[essence][0], par_essence[essence][1]))
 
@@ -465,14 +494,14 @@ static func maillage_feuillage(graine: int) -> ArrayMesh:
 # ═══════════ Bancs, poubelles, abribus (js/45b) ═══════════
 
 func _bancs_et_abribus() -> void:
-	var bancs := [[-52, -8.3, 0.0], [-52, 8.4, PI], [40, -8.3, 0.0], [40, 8.4, PI], [100, 8.4, PI], [-8, -8.3, 0.0], [-120, -8.3, 0.0], [8, 8.4, PI],
+	var bancs := [[-52, -8.3, 0.0], [-52, 8.4, PI], [40, -8.3, 0.0], [40, 8.4, PI], [100, 8.4, PI], [-14.5, -8.3, 0.0], [-120, -8.3, 0.0], [14.5, 8.4, PI],
 		[-100, 141.7, 0.0], [60, 158.3, PI], [-60, -141.7, 0.0], [100, -158.3, PI], [-141.7, -60, PI * 0.5], [141.7, 70, -PI * 0.5], [8.3, -80, -PI * 0.5], [-8.3, 90, PI * 0.5],
 		[-104, 8.4, PI], [-30, -8.3, 0.0], [62, 8.4, PI], [76, -8.3, 0.0], [130, -8.3, 0.0], [-60, 141.7, 0.0], [20, 141.7, 0.0], [110, 158.3, PI], [-110, -158.3, PI], [30, -141.7, 0.0],
 		[8.3, 45, -PI * 0.5], [-8.3, -45, PI * 0.5], [8.3, 105, -PI * 0.5], [-8.3, -110, PI * 0.5], [141.7, -50, -PI * 0.5], [-141.7, 60, PI * 0.5]]
 	for b: Array in bancs:
 		if _libre(b[0], b[1], 0.9):
 			trottoir.banc(Vector2(b[0], b[1]), b[2])
-	ArretsBus.poser(ville, self, _fixe, trottoir)
+	ArretsBus.poser(self, _fixe, trottoir)
 
 
 ## Terrasses des cafés dont la façade donne sur un trottoir (et non sur le cœur d'un îlot).
@@ -533,7 +562,7 @@ func _panneaux_direction() -> void:
 				n.position = Vector3(pos.x, Ville.HAUTEUR_TROTTOIR, pos.y)
 				n.rotation.y = atan2(-dir.x, -dir.y)
 				_fixe.add_child(n)
-				Outils3D.cylindre(n, 0.05, 3.1, Vector3(0, 1.55, 0), gris, 6)
+				Outils3D.cylindre(n, 0.05, 3.1, Vector3(0, 1.55, -0.085), gris, 6)      # derrière le panneau : il barrait les noms
 				Outils3D.boite(n, Vector3(2.18, 0.86, 0.03), Vector3(0, 2.55, -0.02), gris)
 				Outils3D.boite(n, Vector3(2.1, 0.79, 0.02), Vector3(0, 2.55, 0.005), bleu)
 				Outils3D.boite(n, Vector3(1.96, 0.012, 0.01), Vector3(0, 2.83, 0.018), blanc)

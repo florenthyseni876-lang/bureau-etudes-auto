@@ -25,14 +25,14 @@ static func creer(parent: Node3D, titre: String, sous_titre: String, fond: Color
 		var c := Outils3D.boite(racine, Vector3(e, hauteur - 2.0 * m, 0.01), Vector3(s * (largeur * 0.5 - m), 0, 0.025), mat_lisere)
 		c.visibility_range_end = minf(distance, 75.0)
 		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var haut_titre := hauteur * (0.46 if sous_titre != "" else 0.56)
+	var haut_titre := hauteur * (0.4 if sous_titre != "" else 0.56)
 	if lumineux:
 		encre = Color(encre.r * 1.5, encre.g * 1.5, encre.b * 1.5)   # lettres lumineuses : lisibles de loin la nuit
 	var t := texte(racine, titre, encre, haut_titre, largeur * 0.86, distance)
-	t.position = Vector3(0, hauteur * (0.1 if sous_titre != "" else 0.0), 0.03)
+	t.position = Vector3(0, hauteur * (0.13 if sous_titre != "" else 0.0), 0.03)
 	if sous_titre != "":
-		var st := texte(racine, sous_titre, encre, hauteur * 0.17, largeur * 0.86, distance * 0.6)
-		st.position = Vector3(0, -hauteur * 0.26, 0.03)
+		var st := texte(racine, sous_titre, encre, hauteur * 0.14, largeur * 0.86, distance * 0.6)
+		st.position = Vector3(0, -hauteur * 0.24, 0.03)
 	return racine
 
 

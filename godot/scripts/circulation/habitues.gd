@@ -3,6 +3,7 @@ extends RefCounted
 ## Gens assis aux terrasses et sur les bancs, voyageurs qui attendent aux abribus. Ils ont le
 ## même maillage et le même habillage que les passants et sont dessinés avec eux (FouleAffichee) ; ils existent aussi dans les
 ## régions, loin de la foule de la ville.
+## Quand un bus s'arrête, ceux de l'abri se lèvent, montent par la porte du milieu et s'en vont avec lui (`bord` : leur bus).
 ## Une place est prise ou libre selon l'heure ; personne n'apparaît ni ne disparaît sous les yeux du joueur.
 
 const NOMBRE := 24
@@ -17,12 +18,17 @@ const PLAGES := {
 	"voisin": [Vector2(6.7, 9.3), Vector2(12.0, 13.5), Vector2(17.0, 20.5)],
 }
 const VIFS: Array[int] = [0, 1, 3, 4, 5, 7, 9]          ## hauts aux couleurs franches (Circulation.HAUTS) : jamais deux côte à côte
+const PAS := 1.25               ## m/s, de l'abri à l'allée du bus
+const PORTE := -0.175           ## vantail arrière de la porte du milieu (CorpsBus.PORTES), et places debout dans l'allée, du fond vers la porte
+const ALLEE := [-2.8, -2.2, -1.6, -1.05, -0.55]
+const PLANCHER := 0.39
 enum Pose { DEBOUT = 0, DISCUTE = 1, ASSIS = 2, ASSIS_PARLE = 3 }
 
 var circ: Circulation
 var gens: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _pris := {}                 ## identifiant de la place → personne
+var _partis := {}               ## identifiant de la place → [fois où l'on y est monté dans un bus, heure (Circulation.temps) où quelqu'un revient]
 var tampon := PackedFloat32Array()
 var _premier := true            ## début de partie ou joueur déplacé d'un coup : on peuple tout de suite, même en vue
 var _avant := Vector3.INF
@@ -32,7 +38,7 @@ func _init(c: Circulation) -> void:
 	circ = c
 	tampon.resize(NOMBRE * Circulation.PAS_TAMPON)
 	for k in NOMBRE:
-		gens.append({"i": k, "on": false, "place": {}, "x": 0.0, "z": 0.0, "ph": 0.0})
+		gens.append({"i": k, "on": false, "place": {}, "x": 0.0, "z": 0.0, "ph": 0.0, "amp": 0.0, "bord": {}, "route": []})
 
 
 func vider() -> void:
@@ -52,13 +58,16 @@ func reconcilier(places: Array[Dictionary], heure: float) -> void:
 		_premier = true
 	_avant = j
 	for p in gens:
-		if p.on:
+		if p.on and not p.route.is_empty():           # monté dans un bus : il y reste tant qu'on peut le voir
+			if p.bord.is_empty() or _premier or not p.bord.a_l_arret and _discret(p.x, p.z):
+				_partir(p)
+		elif p.on:
 			var d := Vector2(p.x - j.x, p.z - j.z).length()
 			if d > RAYON + 8.0 or (not occupee(p.place, heure) and (_premier or _discret(p.x, p.z))):
 				_partir(p)
 	var proches: Array = []
 	for place in places:
-		if _pris.has(place.id):
+		if _pris.has(place.id) or _partis.has(place.id) and circ.temps < float(_partis[place.id][1]) and not _premier:
 			continue
 		var q: Vector3 = place.pos
 		var d := Vector2(q.x - j.x, q.z - j.z).length()
@@ -107,7 +116,7 @@ func _installer(p: Dictionary, place: Dictionary) -> void:
 	# les tirages de la circulation ne doivent rien aux habitués (trajets reproductibles dans les tests)
 	var rng := circ._rng
 	circ._rng = _rng
-	_rng.seed = hash([place.id, Partie.jour])
+	_rng.seed = hash([place.id, Partie.jour] + ([_partis[place.id][0]] if _partis.has(place.id) else []))      # un autre, si le premier est parti en bus
 	circ._habiller(p, tampon)
 	var ecolier: bool = place.genre == "recreation"
 	while ecolier != (p.k < 0.85):             # des enfants dans la cour de l'école, jamais seuls ailleurs
@@ -119,6 +128,9 @@ func _installer(p: Dictionary, place: Dictionary) -> void:
 		tampon[g] = int(tampon[g]) / 16 * 16 + p.haut
 	circ._rng = rng
 	p.place = place
+	p.route = []
+	p.bord = {}
+	p.amp = 0.0
 	p.on = true
 	p.x = place.pos.x
 	p.z = place.pos.z
@@ -132,18 +144,85 @@ func _installer(p: Dictionary, place: Dictionary) -> void:
 
 
 func _partir(p: Dictionary) -> void:
-	if p.on:
+	if p.on and is_same(_pris.get(p.place.id), p):
 		_pris.erase(p.place.id)
 	p.on = false
+	p.route = []
+	p.bord = {}
 	for q in 12:
 		tampon[p.i * Circulation.PAS_TAMPON + q] = 0.0
 
 
+## Les voyageurs d'un arrêt où un bus vient de se ranger : les plus près de la porte d'abord, un toutes les neuf dixièmes de seconde.
+func _faire_monter() -> void:
+	for b in circ.bus.bus:
+		if not b.a_l_arret:
+			b.erase("montee")
+			continue
+		if b.has("montee"):
+			continue
+		b.montee = true
+		var file: Array = []
+		for p in gens:
+			if p.on and p.route.is_empty() and p.place.genre == "abribus":
+				var l := _dans_le_bus(b, p)
+				if l.x < -CorpsBus.W * 0.5 and l.x > -6.0 and absf(l.y - PORTE) < 5.0:
+					file.append([l.distance_to(Vector2(-CorpsBus.W * 0.5, PORTE)), p, l])
+		file.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+		for k in mini(file.size(), ALLEE.size()):
+			var p: Dictionary = file[k][1]
+			p.bord = b
+			_partis[p.place.id] = [int(_partis.get(p.place.id, [0])[0]) + 1, circ.temps + 45.0 + k * 20.0]
+			p.local = file[k][2]
+			p.route = [Vector2(-1.8, PORTE), Vector2(0.0, PORTE), Vector2(0.0, ALLEE[k])]
+			p.rang = 0
+			p.attend = 0.5 + k * 0.9
+
+
+## Place d'une personne dans le repère du bus : x vers sa gauche, y vers l'avant.
+func _dans_le_bus(b: Dictionary, p: Dictionary) -> Vector2:
+	var q := Vector2(p.x - b.x, p.z - b.z)
+	return Vector2(q.dot(Vector2(cos(b.ry), -sin(b.ry))), q.dot(Vector2(sin(b.ry), cos(b.ry))))
+
+
+func _monter(p: Dictionary, dt: float) -> void:
+	var b: Dictionary = p.bord
+	if b.is_empty():
+		return
+	p.amp = 0.0
+	p.attend -= dt
+	var vers := Vector2(0, 1)
+	if p.attend <= 0.0 and p.rang < p.route.size():
+		var but: Vector2 = p.route[p.rang]
+		vers = but - p.local
+		p.local = (p.local as Vector2).move_toward(but, PAS * dt)
+		p.ph += PAS * dt * 4.2
+		p.amp = 0.46
+		p.pose = Pose.DEBOUT
+		if p.local == but:
+			p.rang += 1
+	if p.local.x < -0.9:
+		b.t = maxf(b.t, 0.6)               # on ne ferme pas la porte sur lui
+	if p.attend <= 0.0:
+		var cap: float = b.ry + (atan2(vers.x, vers.y) if vers.length() > 0.01 else 0.0)
+		p.ry = lerp_angle(p.ry, cap, minf(1.0, dt * 7.0)) if p.rang < p.route.size() else b.ry + lerp_angle(p.get("dedans", p.ry - b.ry), 0.0, minf(1.0, dt * 4.0))
+		p.dedans = p.ry - b.ry
+		var haut := smoothstep(-1.6, -1.2, p.local.x)
+		p.y = lerpf(p.place.pos.y, PLANCHER, haut) - (1.0 - cos(sin(p.ph) * p.amp)) * 0.8 * p.k
+	var c := cos(b.ry)
+	var s := sin(b.ry)
+	p.x = b.x + c * p.local.x + s * p.local.y
+	p.z = b.z - s * p.local.x + c * p.local.y
+
+
 ## Place chaque personne dans le tampon, que Circulation donne à dessiner.
 func ecrire(dt: float) -> void:
+	_faire_monter()
 	for p in gens:
 		if not p.on:
 			continue
+		if not p.route.is_empty():
+			_monter(p, dt)
 		p.ph = fmod(p.ph + dt * 0.7, TAU)
 		var o: int = p.i * Circulation.PAS_TAMPON
 		var c: float = cos(p.ry) * p.k
@@ -157,5 +236,5 @@ func ecrire(dt: float) -> void:
 		tampon[o + 10] = c
 		tampon[o + 11] = p.z
 		tampon[o + 16] = p.ph
-		tampon[o + 17] = 0.0
+		tampon[o + 17] = p.amp
 		tampon[o + 18] = p.pose

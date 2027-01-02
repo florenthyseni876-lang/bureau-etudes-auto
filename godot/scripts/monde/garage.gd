@@ -163,6 +163,8 @@ func _construire() -> void:
 		return
 	for gi: Node in find_children("*", "GeometryInstance3D", true, false):
 		if (gi as GeometryInstance3D).visibility_range_end == DISTANCE_INTERIEUR:
+			(gi as GeometryInstance3D).visibility_range_end_margin = 6.0
+			(gi as GeometryInstance3D).visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			# un petit objet (outil, boîte) garde l'ombre de contact du SSAO, pas une ombre portée
 			if (gi as GeometryInstance3D).get_aabb().size.length() > 0.7:
 				_ombres_interieur.append(gi)
@@ -422,9 +424,9 @@ func _facade() -> void:
 		Outils3D.boite(self, Vector3(LARGEUR_PORTE + 0.6, 0.22, 0.6), Vector3(cx, PORTE_H + 0.1, e * 0.5), mat_cadre)
 		Outils3D.boite(self, Vector3(LARGEUR_PORTE, 0.1, 0.62), Vector3(cx, PORTE_H - 0.05, e * 0.5), mat_jaune)
 		Outils3D.boite(self, Vector3(LARGEUR_PORTE + 0.2, 0.03, 0.7), Vector3(cx, 0.015, e * 0.5), Outils3D.materiau(Color(0.5, 0.5, 0.5), 0.6, 0.7))
-		# applique extérieure au-dessus de la porte
-		Outils3D.boite(self, Vector3(0.5, 0.12, 0.35), Vector3(cx, PORTE_H + 0.45, -0.18), mat_cadre)
-		Outils3D.boite(self, Vector3(0.42, 0.03, 0.27), Vector3(cx, PORTE_H + 0.38, -0.2), mat_lampe)
+		# applique extérieure sur le linteau, sous l'enseigne qu'elle ne doit pas cacher
+		Outils3D.boite(self, Vector3(0.5, 0.1, 0.35), Vector3(cx, PORTE_H + 0.17, -0.2), mat_cadre)
+		Outils3D.boite(self, Vector3(0.42, 0.03, 0.27), Vector3(cx, PORTE_H + 0.11, -0.22), mat_lampe)
 		_tache_au_sol(Vector3(cx, 0.15, -3.2))
 		# porte sectionnelle relevée (panneaux nervurés sous le plafond) et ses rails
 		for k in 8:
@@ -569,6 +571,10 @@ func _accorder_portee(voulue: float) -> void:
 	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 		if is_equal_approx(g.visibility_range_end, _portee):
 			g.visibility_range_end = voulue
+			# en réglage bas, pas de fondu : sa marge redessinerait les intérieurs six mètres plus loin
+			var fondu := voulue == DISTANCE_INTERIEUR
+			g.visibility_range_end_margin = 6.0 if fondu else 0.0
+			g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF if fondu else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	_portee = voulue
 
 

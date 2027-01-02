@@ -197,6 +197,9 @@ func terminer() -> void:
 		for n: Node in c.find_children("*", "GeometryInstance3D", true, false):
 			var gi := n as GeometryInstance3D
 			gi.visibility_range_end = minf(gi.visibility_range_end, portee_fixe) if gi.visibility_range_end > 0.0 else portee_fixe
+			if gi.visibility_range_end <= 300.0:          # assez près pour qu'on voie l'objet surgir : en fondu
+				gi.visibility_range_end_margin = 20.0
+				gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		c.visible = true
 		if not await regions.tranche():
 			return
@@ -376,6 +379,8 @@ func _poser_garees() -> void:
 		mi.material_override = materiau_garees
 		mi.layers = Carrosserie.COUCHE_VOITURES
 		mi.visibility_range_end = 260.0
+		mi.visibility_range_end_margin = 20.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		racine.add_child(mi)
 		if not await Regions.instance.tranche():
 			return
@@ -458,14 +463,10 @@ func buisson(x: float, z: float, r: float, h: float) -> void:
 
 
 ## Touffe d'un massif de fleurs (BordsHabites.massif) : la même que dans les jardins de la ville, en semis par carré.
-func fleurs_basses(p: Vector2, couleur: Color) -> void:
+func fleurs_basses(p: Vector2, couleur: Color, y: float = 0.0, taille: float = 0.42) -> void:
 	var c := couleur
 	c.a = 0.0
-	_fleurs.append([Transform3D(Basis(Vector3.UP, float(absi(hash(p)) % 628) * 0.01).scaled(Vector3.ONE * 0.42), Vector3(p.x, -0.02, p.y)), c])
-
-
-func fleur(p: Vector2, y: float, col: Color) -> void:
-	_masses.append([Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(0.6, 0.36, 0.6)), Vector3(p.x, y + 0.12, p.y)), col])
+	_fleurs.append([Transform3D(Basis(Vector3.UP, float(absi(hash(p)) % 628) * 0.01).scaled(Vector3.ONE * taille), Vector3(p.x, y - 0.02, p.y)), c])
 
 
 func rocher(p: Vector3, taille: Vector3) -> void:
@@ -543,7 +544,12 @@ func lampadaires_troncon(e: Dictionary, pas: float, off: float = -1.0) -> void:
 func candelabres_autoroute(e: Dictionary, s0: float, s1: float) -> void:
 	var ch: Chemin = e.chemin
 	var s := s0 + fmod(60.0 - fmod(s0, 60.0), 60.0)
+	# jamais au ras d'un giratoire, où le muret commence à peine : on les prenait pour un poteau au milieu de la voie
+	var libre := Vector2(maxf(float(e.coupe_a), float(e.surface_a)) + 14.0, float(e.longueur) - float(e.coupe_b) - 14.0)
 	while s < s1:
+		if s < libre.x or s > libre.y:
+			s += 60.0
+			continue
 		var q := ch.pos(s, 0.0)
 		var t := ch.tangente(s)
 		var n := Vector2(-t.y, t.x)
@@ -601,7 +607,7 @@ func panneau_autoroute(e: Dictionary, s: float, inverse: bool) -> void:
 	fixe.add_child(n)
 	var gris := Outils3D.materiau(Color(0.55, 0.57, 0.6), 0.4, 0.7)
 	for x: float in [-2.4, 2.4]:
-		Outils3D.cylindre(n, 0.1, 5.6, Vector3(x, 2.8, 0), gris, 8)
+		Outils3D.cylindre(n, 0.1, 5.6, Vector3(x, 2.8, -0.2), gris, 8)      # derrière le caisson, pas à travers
 	var km := roundf((s if inverse else float(e.longueur) - s) / 100.0) / 10.0
 	var p := Enseigne.creer(n, "%s · %s" % [e.nom, d[1] if inverse else d[0]], "%s km" % String.num(km, 1).replace(".", ","), Color("1d3f7a"), Color.WHITE, 5.2, 2.0, false, 260.0)
 	p.position = Vector3(0, 4.6, 0.06)

@@ -68,6 +68,16 @@ func _test_debuts() -> Array:
 	a.stats.faits.merge(bat.done)
 	r.ensuite = not EtapeSuivante.nouveau(a, bat)
 	bat.done.erase("batterie")
+	# partie neuve rechargée après une formation, avant la première réparation : l'expérience vient de l'école, tout reste nouveau
+	var neuf := Atelier.new()
+	var avancee := a.stats
+	var partie_neuve: Dictionary = JSON.parse_string(JSON.stringify(a.ecrire()))
+	partie_neuve.stats = JSON.parse_string(JSON.stringify(neuf.stats))
+	partie_neuve.xp = {"electricite": 300.0}
+	neuf.free()
+	a.lire(partie_neuve)
+	r.apres_formation = EtapeSuivante.nouveau(a, {"ordre": ["batterie"]})
+	a.stats = avancee
 	# partie d'avant : ce qui a rapporté de l'expérience est connu, le reste non ; la phrase de fin n'est pas redite
 	a.xp = {"entretien": 300.0}
 	var d: Dictionary = JSON.parse_string(JSON.stringify(a.ecrire()))

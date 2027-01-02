@@ -9,12 +9,15 @@ func tests() -> Array:
 	return [
 		["Réseau de la version web : autoroute, nationales, échangeurs", _test_reseau],
 		["Limitations et route sous la voiture", _test_limites],
+		["Carrefours de rues : l'enrobé sans trou d'une bouche à l'autre", _test_carrefours],
+		["Giratoires : ni trait, ni trottoir, ni muret d'une route sur l'anneau", _test_bouches_giratoires],
 		["Les Pins construits à l'approche : garage, concessions, zones", _test_pins],
 		["Parking des Pins : on y entre par les deux rues et on traverse chaque voie, haies garnies autour du joueur", _test_parking_pins],
 		["Terre-pleins du port : rien sur une chaussée, un trottoir, un bâtiment ni devant un quai de chargement", _test_terre_pleins],
 		["Cour de la longère et place de l'église : accès libre, rien de solide sur une rue ni contre un bâtiment", _test_places_valcombe],
 		["Sortie sud, Quai du Mistral et pelouses des Pins : rien de solide sur une rue, contre un bâtiment ou devant un accès", _test_bords_habites],
 		["Quartier qui arrive : rien de montré avant d'être regroupé", _test_arrivee],
+		["Quartier qui arrive : bâti dans la brume, avant qu'on le voie", _test_surgissement],
 		["Matières des régions éveillées d'avance, hors de vue", _test_eveil],
 		["Voies dégagées sur toutes les routes des régions", _test_voies],
 		["Port-Neuf : quai, conteneurs, lieux, mer infranchissable", _test_port],
@@ -74,6 +77,67 @@ func _test_reseau() -> Array:
 	ok = ok and ecarts.is_empty()
 	return [ok, "%d tronçons, %d giratoires ; autoroute %.1f km ; manquants : %s ; échangeurs mal placés : %s" % [
 		r.troncons.size(), r.giratoires.size(), km, ", ".join(manque) if manque else "aucun", ", ".join(ecarts) if ecarts else "aucun"]]
+
+
+## L'enrobé d'un carrefour de rues va sans trou d'une bouche à l'autre : pas d'herbe en travers de la chaussée.
+func _test_carrefours() -> Array:
+	var r := Reseau.principal()
+	var vus := 0
+	var trous := 0
+	var exemple := ""
+	for id: String in r.noeuds:
+		var n: Dictionary = r.noeuds[id]
+		if n.genre != "carrefour" or n.has("jonction") or (n.troncons as Array).size() < 3:
+			continue
+		var bras: Array = (n.troncons as Array).map(func(i: String) -> Dictionary: return r.troncon_id(i))
+		if not bras.any(func(e: Dictionary) -> bool: return e.classe == "rue"):
+			continue
+		vus += 1
+		var m := RouteMaillage.new()
+		m.placette(n)
+		for e: Dictionary in bras:
+			m.surface(e)
+		var sommets := m.st_route.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		for e: Dictionary in bras:
+			var demi: float = RouteMaillage.DEMI_CHAUSSEE[e.classe]
+			for k in 20:
+				var s := 0.27 + k * 0.45
+				for o: float in [-demi + 0.1, -1.0, 1.0, demi - 0.1]:
+					var p := (e.chemin as Chemin).pos(s if e.a == n else float(e.longueur) - s, o)
+					if not _couvert(sommets, p):
+						trous += 1
+						exemple = "%s %s" % [id, p]
+	return [vus >= 13 and trous == 0, "%d carrefours de rues, %d points sans enrobé %s" % [vus, trous, exemple]]
+
+
+## Rien d'une route (trait, trottoir, muret, glissière) ne mord sur l'anneau d'un giratoire ; chaque entrée a son « cédez le passage ».
+func _test_bouches_giratoires() -> Array:
+	var r := Reseau.principal()
+	var vus := 0
+	var dedans := 0
+	var exemple := ""
+	for g in r.giratoires:
+		var c := Vector2(g.cx, g.cz)
+		for b: Dictionary in g.branches:
+			for id: String in r.noeuds[b.noeud].troncons:
+				vus += 1
+				var m := RouteMaillage.new()
+				m.surface(r.troncon_id(id))
+				for st: SurfaceTool in [m.st_route, m.st_metal, m.st_beton]:
+					for v: Vector3 in st.commit_to_arrays()[Mesh.ARRAY_VERTEX] if st.commit_to_arrays()[Mesh.ARRAY_VERTEX] else PackedVector3Array():
+						var base := RouteMaillage.Y_ROUTE + 0.005 if st == m.st_route else -1.0
+						if v.y > base and c.distance_to(Vector2(v.x, v.z)) < float(g.ro) - 0.3:
+							dedans += 1
+							exemple = "%s %s" % [id, v]
+	return [vus >= 15 and dedans == 0, "%d routes qui débouchent, %d points sur un anneau %s" % [vus, dedans, exemple]]
+
+
+func _couvert(sommets: PackedVector3Array, p: Vector2) -> bool:
+	for i in range(0, sommets.size(), 3):
+		var a := sommets[i]
+		if absf(a.y - RouteMaillage.Y_ROUTE) < 0.01 and Geometry2D.point_is_inside_triangle(p, Vector2(a.x, a.z), Vector2(sommets[i + 1].x, sommets[i + 1].z), Vector2(sommets[i + 2].x, sommets[i + 2].z)):
+			return true
+	return false
 
 
 func _test_limites() -> Array:
@@ -484,6 +548,16 @@ func _test_arrivee() -> Array:
 		construit = construit and (c.is_visible_in_tree() or not c.construit or not c.progressif)      # celles de la ville sont masquées, au loin
 	cam.queue_free()
 	return [construit and calmes >= 20 and pire <= fin + 60, "Les Pins en %d images : %d maillages montrés au plus pendant l'arrivée, %d une fois finie ; garage et concessions montrés : %s" % [images, pire, fin, construit]]
+
+
+## À 130 km/h, un quartier (283 images mesurées, 400 au pire) est bâti avant de sortir de la brume : il ne surgit pas d'un coup.
+func _test_surgissement() -> Array:
+	await _nouveau_jeu()
+	_regions()
+	jeu.ciel.regler_brume(1.0)
+	var bati := Regions.CHARGE - 400.0 / 60.0 * 130.0 / 3.6
+	var brume: float = jeu.ciel.brume_a(bati)
+	return [brume > 0.93, "bâti à %.0f m au plus tard : la brume en cache %.0f %%" % [bati, brume * 100.0]]
 
 
 ## Une matière qui n'apparaît qu'en région fige l'image à sa première pièce : chacune doit être éveillée d'avance (EveilMatieres).

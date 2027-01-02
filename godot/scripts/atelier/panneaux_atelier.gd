@@ -600,9 +600,10 @@ static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: 
 	lignes.append(["Livraison", "offerte" if payeur == "emp" else _e(frais)])
 	lignes.append(["Livraison prévue", StockAtelier.texte_echeance(StockAtelier.echeance(mode, a.t_abs()), a.t_abs())])
 	var total := ReglesAtelier.r2(sous_total + frais) if payeur != "emp" else 0.0
-	p.carte(o_panier, "Panier : %d pièce(s)" % n, "", lignes, [
+	# l'employeur livre toujours le lendemain : pas de choix à montrer, donc pas de bouton « Express » toujours grisé
+	p.carte(o_panier, "Panier : %d pièce(s)" % n, "", lignes, ([] if payeur == "emp" else [
 		["Demain à 9 h", func() -> void: _rafraichir(p, func() -> void: ordinateur(a, zone, panier, "next"))],
-		["Express", func() -> void: _rafraichir(p, func() -> void: ordinateur(a, zone, panier, "express")), StockAtelier.express_possible(a.t_abs(), payeur)],
+		["Express", func() -> void: _rafraichir(p, func() -> void: ordinateur(a, zone, panier, "express")), StockAtelier.express_possible(a.t_abs(), payeur)]]) + [
 		["Vider le panier", func() -> void: _rafraichir(p, func() -> void: ordinateur(a, zone, {}, mode)), n > 0],
 		["Commander" + ("" if payeur == "emp" else " · " + _e(total)), func() -> void:
 			if Partie.attente_hote:
