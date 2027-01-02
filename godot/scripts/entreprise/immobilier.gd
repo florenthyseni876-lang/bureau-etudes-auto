@@ -204,6 +204,13 @@ func vendre(id: String) -> String:
 	return ""
 
 
+## Usine à nous où la marque n'est pas encore fondée (la plus grande), ou "".
+func usine_achetee() -> String:
+	var l := catalogue().filter(func(p: Dictionary) -> bool: return p.kind == "usine" and a(p.id))
+	l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.fac) > int(y.fac))
+	return str(l[0].id) if not l.is_empty() else ""
+
+
 func _change(id: String) -> void:
 	maj_monde()
 	Partie.emettre("carriere:immo", {"bien": id})
@@ -409,31 +416,40 @@ func maj_monde() -> void:
 	var ou := [marque_hote, lieu_hote] if Partie.invite else carriere.installee()
 	var nom: String = ou[0]
 	var lieu: String = ou[1]
-	_terrain(nom if lieu == "" else "")
+	var prevu: Array = chantier_hote if Partie.invite else TerrainReserve.chantier(carriere)
+	_terrain(nom if lieu == "" else "", prevu if nom == "" else ["", 0])
 	_facade(nom if lieu != "" else "", lieu)
 
 
 var usine: SiegeMarque              ## bâtiment posé sur le terrain industriel, ou null
 var marque_hote := ""               ## en visite : marque de l'hôte installée sur ce terrain ("" : aucune)
 var lieu_hote := ""                 ## en visite : usine achetée où elle siège ("" : le terrain)
+var chantier_hote := ["", 0]        ## en visite : terrain réservé par l'hôte, [nom, étape]
+var chantier: ChantierMarque        ## terrain réservé, ou null
 var enseigne: Node3D                ## nom de la marque sur une usine achetée, ou null
 const TERRAIN := ["Terrain industriel à vendre", "Terrain à vendre"]
 
 
 ## Le terrain industriel une fois la marque installée : il n'est plus à vendre, ni sur la carte, ni sur sa porte, et son usine y est.
 ## En visite, c'est le monde de l'hôte : on y voit la sienne ou le terrain nu, la nôtre attend chez nous.
-func _terrain(marque: String) -> void:
+func _terrain(marque: String, prevu := ["", 0]) -> void:
 	var z := Monde.zone("terrain")
-	z.nom = "Siège " + OutilsBE.de(marque) if marque != "" else TERRAIN[0]
-	z.court = marque if marque != "" else TERRAIN[1]
+	z.nom = "Siège " + OutilsBE.de(marque) if marque != "" else ("Terrain réservé : %s" % prevu[0] if prevu[1] > 0 else TERRAIN[0])
+	z.court = marque if marque != "" else ("Terrain réservé" if prevu[1] > 0 else TERRAIN[1])
 	if carriere.jeu == null or carriere.jeu.ville == null:
 		return
+	if not (is_instance_valid(chantier) and chantier.marque == prevu[0] and chantier.etape == prevu[1]):
+		if is_instance_valid(chantier):
+			chantier.queue_free()
+		chantier = null
+		if prevu[1] > 0:
+			chantier = ChantierMarque.dresser(carriere.jeu, str(prevu[0]), int(prevu[1]))
 	if is_instance_valid(usine):
 		if usine.marque == marque:
 			return
 		usine.queue_free()
 	usine = null
-	SiegeMarque.chantier(carriere.jeu.ville, marque == "")
+	SiegeMarque.chantier(carriere.jeu.ville, marque == "" and prevu[1] == 0, marque == "" and prevu[1] < 2)
 	if marque != "":
 		usine = SiegeMarque.poser(carriere.jeu, marque)
 

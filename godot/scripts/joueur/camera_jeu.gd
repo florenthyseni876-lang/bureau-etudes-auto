@@ -70,12 +70,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	# stick droit de la manette : regarder autour
-	var stick := Vector2(Reglages.axe(JOY_AXIS_RIGHT_X), Reglages.axe(JOY_AXIS_RIGHT_Y))
-	if stick.length() > 0.2 and mode != "pieton":
+	var stick := Reglages.stick_regard(0.2)
+	if stick != Vector2.ZERO and mode != "pieton":
 		_orbite.x -= stick.x * delta * 2.4
 		_orbite.y = clampf(_orbite.y - stick.y * delta * 1.6, -0.5, 0.6)
 		_orbite_delai = 1.0
 	_eclairer_habitacle()
+	if voiture and voiture.son:
+		voiture.son.a_bord = mode == "interieur" and voiture.pilote
 	match mode:
 		"poursuite":
 			_poursuite(delta)

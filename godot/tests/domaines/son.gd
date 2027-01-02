@@ -13,6 +13,14 @@ func tests() -> Array:
 		["Partie fermée pendant le calcul des sons", _test_fermeture_pendant_calcul],
 		["Sons générés : le générateur survit à son lecteur", _test_flux_generes],
 		["Moteurs : quatre calculés au plus, les plus proches ; douze voitures ne coûtent pas plus que quatre, une voiture qui approche s'entend", _test_moteurs_proches],
+		["Moteur : un ralenti s'entend (harmoniques), dedans comme dehors ; klaxon sans claquement ; un choc s'entend, puis s'éteint", _test_timbre],
+		["Pause : la ville continue plus bas, se tait dans le Bureau d'études ; un seul limiteur à la sortie", _test_pause_et_limiteur],
+		["Portes du bus : un souffle à l'ouverture, un à la fermeture, un seul flux en plus ; rien au-delà de 20 m", _test_souffle_bus],
+		["Lieux des régions : chacun a son ambiance, fondue d'un lieu à l'autre ; fontaines, terrasses, commissariat ; oiseaux le jour, grillons la nuit", _test_lieux],
+		["Dix minutes dans chaque lieu : jamais deux fois de suite le même bruit, ni trop de bruits à la fois", _test_repetition],
+		["Circulation : trois lecteurs au plus, sur les plus proches ; camions et bus plus graves ; effet de passage ; on s'éteint en fondu", _test_circulation],
+		["Pas du joueur : selon le sol, au rythme de la marche, jamais deux fois le même de suite ; rien à l'arrêt ni au volant", _test_pas],
+		["Budget : moteurs de la circulation dans une ville pleine", _test_budget_circulation, MESURE],
 		["Garde du son : active à chaque image, même en pause, et presque gratuite", _test_garde_audio, MESURE],
 	]
 
@@ -65,6 +73,311 @@ func _test_moteurs_proches() -> Array:
 		v.son.set_process(true)
 	await _images(2)
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+## Force moyenne (dB) au-dessus de 150 Hz environ : ce que rend un petit haut-parleur.
+static func _force(t: PackedVector2Array) -> float:
+	var somme := 0.0
+	var grave := 0.0
+	var grave2 := 0.0
+	for e in t:
+		grave += 0.042 * (e.x - grave)
+		grave2 += 0.042 * (e.x - grave - grave2)
+		somme += pow(e.x - grave - grave2, 2.0)
+	return linear_to_db(sqrt(somme / t.size()))
+
+
+func _test_timbre() -> Array:
+	var r := {}
+	var lus: Array[String] = []
+	for cas: Array in [["3 cylindres", 3, "essence"], ["diesel", 4, "diesel"], ["V10", 10, "essence"]]:
+		var f: Array[float] = []
+		for bord: bool in [false, true]:
+			for plein: bool in [false, true]:
+				var m := SonMoteur.new()
+				m.cylindres = cas[1]
+				m.carburant = cas[2]
+				m.actif = true
+				m.a_bord = bord
+				m.rpm = 6000.0 if plein else 850.0
+				m.charge = 1.0 if plein else 0.0
+				m.generer(22050)
+				f.append(_force(m.generer(11025)) + (SonMoteur.A_BORD + 7.0 if bord else 0.0))      # 7 dB : de la poursuite au siège, l'oreille se rapproche
+				m.free()
+		r[cas[0]] = f[0] > -36.0 and f[1] - f[0] < 24.0 and absf(f[2] - f[0]) < 9.0 and absf(f[3] - f[1]) < 9.0
+		lus.append("%s %.0f / %.0f dB dehors, %.0f / %.0f à bord" % [cas[0], f[0], f[1], f[2], f[3]])
+	var k := SonMoteur.new()
+	k.klaxon = true
+	var fort := _force(k.generer(8000).slice(4000))
+	k.klaxon = false
+	var fin := k.generer(4000)
+	r.klaxon = fort > -20.0 and absf(fin[3999].x) < 0.001 and range(100).any(func(i: int) -> bool: return absf(fin[i].x) > 0.05)      # il retombe, il ne se coupe pas
+	k.choquer(12.0)
+	var choc := k.generer(3000)
+	k.generer(13000)
+	r.choc = _force(choc) > -22.0 and k._choc == 0.0 and _force(k.generer(2000)) < -60.0
+	lus.append("klaxon %.0f dB, choc %.0f dB" % [fort, _force(choc)])
+	k.free()
+	return [r.values().all(func(b: bool) -> bool: return b), "ralenti / plein régime : %s ; %s" % [" ; ".join(lus), r]]
+
+
+func _test_pause_et_limiteur() -> Array:
+	await _attendre_sons()
+	var a := _amb()
+	var r := {}
+	var db := func() -> float: return AudioServer.get_bus_volume_db(a.bus_ambiance)
+	await _images(40)
+	var jeu_db: float = db.call()
+	get_tree().paused = true
+	await _images(60)
+	r.pause = absf(db.call() - jeu_db - linear_to_db(Ambiance.EN_PAUSE)) < 0.3 and (a.get_node("Couche_rumeur_ville") as AudioStreamPlayer).can_process()
+	var ecran := Node.new()
+	add_child(ecran)
+	ecran.add_to_group("ecran_be")
+	await _images(60)
+	r.bureau = db.call() < -60.0
+	ecran.free()
+	get_tree().paused = false
+	await _images(60)
+	r.reprise = absf(db.call() - jeu_db) < 0.3
+	var n := 0
+	for i in AudioServer.get_bus_effect_count(0):
+		n += 1 if AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter else 0
+	r.limiteur = n == 1
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+func _test_souffle_bus() -> Array:
+	await _attendre_sons()
+	var c := jeu.get_node("Circulation") as Circulation
+	c.auto = false
+	c.bus.impose = 1
+	if jeu.mode == "volant":
+		jeu.descendre()
+	jeu.voiture.placer(Vector3(-76, 0, 8), 0.0)      # elle occupait la voie
+	var vus := {}
+	for loin: bool in [false, true]:
+		c.bus.vider()
+		jeu.pieton.placer(Vector3(44.0, 0.15, 9.5) + (Vector3(30, 0, 0) if loin else Vector3.ZERO), 0.0)
+		await _images(3)
+		if c.bus._souffle:
+			c.bus._souffle.stop()
+		var b := c.bus.poser(1, c.bus.lignes[1].projeter(Vector2(10.0, 3.2), 3.0))
+		var joues: Array[String] = []
+		var change := false
+		var servi := false
+		for i in 20 * 60:
+			c.etape(0.05)
+			if b.ouvre != change:
+				change = b.ouvre
+				var s := c.bus._souffle
+				joues.append("ouvre" if s and s.playing and s.stream == Ambiance.son("porte_bus_ouvre") else ("ferme" if s and s.playing and s.stream == Ambiance.son("porte_bus_ferme") else "rien"))
+				if s:
+					s.stop()
+			servi = servi or b.a_l_arret
+			if servi and not b.a_l_arret:
+				break
+		vus["loin" if loin else "pres"] = joues
+		vus["flux " + str(loin)] = c.bus.find_children("*", "AudioStreamPlayer3D", true, false).size()
+	c.bus.impose = -1
+	c.bus.vider()
+	return [vus.pres == ["ouvre", "ferme"] and vus.loin == ["rien", "rien"] and vus["flux true"] <= 1, str(vus)]
+
+
+func _attendre_lieux() -> void:
+	await _attendre_sons()
+	for i in 6000:
+		if Ambiance._complet_lieux and jeu.get_node_or_null("PasJoueur"):
+			break
+		OS.delay_msec(3)
+		await get_tree().process_frame
+
+
+func _test_lieux() -> Array:
+	await _attendre_lieux()
+	var a := _amb()
+	var r := {}
+	var lus: Array[String] = []
+	for cas: Array in [["Valcombe", Vector2(-1400, 250), "campagne"], ["Corniche", Vector2(700, -1250), "campagne"], ["Les Pins", Vector2(60, 1560), "pavillons"], ["Port-Neuf", Vector2(1900, 420), "industrie"],
+			["bord de l'A2", Vector2(300, 455), "autoroute"], ["commissariat", Commissariat.CENTRE + Vector2(0, -12), "commissariat"], ["centre", Vector2(-30, 2), "ville"]]:
+		var e := a.analyser(cas[1].x, cas[1].y, {"heure": 11.0, "nuit": 0.0})
+		r[cas[0]] = e.dominant == cas[2]
+		lus.append("%s : %s %.2f" % [cas[0], e.dominant, e.poids[e.dominant]])
+	r.montagne = a.analyser(700, -1250).montagne > 0.9 and a.analyser(-1400, 250).montagne == 0.0
+	r.mer = a.analyser(1900, 420, {"nuit": 0.0}).moments.mer > 0.9 and a.analyser(-1400, 250).moments.mer == 0.0
+	r.logement = a.analyser(0, 0, {"salle": "logement"}).poids.logement == 1.0
+	# de la ville à l'autoroute puis à la campagne, par pas d'un mètre : aucun poids ne saute
+	var avant := {}
+	var saut := 0.0
+	for i in 900:
+		var e := a.analyser(-250.0 - i, 20.0 + i * 0.2, {"heure": 11.0, "nuit": 0.0})
+		for l: String in Ambiance.LIEUX:
+			saut = maxf(saut, absf(float(e.poids[l]) - float(avant.get(l, e.poids[l]))))
+		avant = e.poids
+	r.fondu = saut < 0.04
+	r.fontaine = a.analyser(PlacesValcombe.FONTAINE.x + 5.0, PlacesValcombe.FONTAINE.y).continues.has("eau") and not a.analyser(-30, 2).continues.has("eau") and a._fontaines.size() == 3
+	r.terrasse = a._terrasses().size() > 0 and a.analyser(a._terrasses()[0].x, a._terrasses()[0].y, {"nuit": 0.0}).continues.has("terrasse") and not a.analyser(a._terrasses()[0].x, a._terrasses()[0].y, {"nuit": 1.0}).continues.has("terrasse")
+	var jour := a.analyser(-1400, 250, {"heure": 11.0, "nuit": 0.0})
+	var nuit := a.analyser(-1400, 250, {"heure": 23.5, "nuit": 1.0})
+	r.oiseaux = Ambiance._facteur(Ambiance.EVENEMENTS.merle, jour) > 0.5 and Ambiance._facteur(Ambiance.EVENEMENTS.merle, nuit) <= 0.0
+	a._appliquer(nuit)
+	r.grillons = a._couches.grillons.cible > 0.15 and a._couches.feuillage.cible > 0.1 and a._couches.rumeur_ville.cible < 0.02
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; plus grand saut d'un poids en un mètre : %.3f ; %s" % [" ; ".join(lus), saut, r]]
+
+
+func _test_repetition() -> Array:
+	await _attendre_lieux()
+	var a := _amb()
+	a.set_process(false)
+	var pire := 0
+	var suite := 0
+	var bilan: Array[String] = []
+	var manque: Array[String] = []
+	for nom: String in Ambiance.EVENEMENTS:
+		for k in Ambiance.VARIANTES:
+			if not a._sons.has("%s_%d" % [nom, k]):
+				manque.append(nom)
+	for cas: Array in [["ville", Vector2(-30, 2)], ["campagne", Vector2(-1400, 250)], ["bord de l'A2", Vector2(300, 455)], ["atelier", Vector2(-72, 24)], ["port", Vector2(1900, 420)]]:
+		var e := a.analyser(cas[1].x, cas[1].y, {"heure": 11.0, "nuit": 0.0})
+		for l in a._lecteurs:
+			l.stop()
+		var fins := {}              # lecteur → instant où il finit
+		var derniers := {}
+		var n := 0
+		for i in 4 * 600:
+			var t := i * 0.25
+			for l in a._lecteurs:
+				if l.playing and t >= float(fins.get(l, 0.0)):
+					l.stop()
+			var avant := a._lecteurs.map(func(l: AudioStreamPlayer) -> bool: return l.playing)
+			a._tirer_evenements(e)
+			for k in a._lecteurs.size():
+				var l := a._lecteurs[k]
+				if l.playing and not avant[k]:
+					n += 1
+					fins[l] = t + l.stream.get_length()
+					var cle: String = a._sons.find_key(l.stream)
+					var nom := cle.left(cle.rfind("_"))
+					suite += 1 if derniers.get(nom, "") == cle else 0
+					derniers[nom] = cle
+			pire = maxi(pire, a._lecteurs.filter(func(l: AudioStreamPlayer) -> bool: return l.playing).size())
+		bilan.append("%s %d" % [cas[0], n])
+	for l in a._lecteurs:
+		l.stop()
+	a.set_process(true)
+	return [suite == 0 and manque.is_empty() and pire <= Ambiance.MAX_EVENEMENTS, "bruits en dix minutes : %s ; répétés à l'identique : %d ; à la fois : %d au plus ; sons manquants : %s" % [", ".join(bilan), suite, pire, manque]]
+
+
+func _test_circulation() -> Array:
+	await _attendre_lieux()
+	if jeu.mode == "volant":
+		jeu.descendre()
+	jeu.voiture.placer(Vector3(-76, 0, 8), 0.0)
+	var c := jeu.get_node("Circulation") as Circulation
+	c.auto = false
+	c.bus.impose = 0
+	c.vider()
+	var s := jeu.get_node("SonsTrafic") as SonsTrafic
+	jeu.pieton.placer(Vector3(75, 0.15, 7.5), 0.0)
+	var l: Array[Dictionary] = []
+	for k in 6:
+		var v := c.poser_voiture(0, 1, 1, 0.0, 10.0)
+		v.x = 75.0 + 7.0 * (k + 1)
+		v.v = 10.0
+		l.append(v)
+	await _images(30)
+	var r := {}
+	var suivis := func() -> Array: return s._voix.filter(func(q: Dictionary) -> bool: return q.v != null and q.lecteur.playing).map(func(q: Dictionary) -> int: return l.find_custom(func(v: Dictionary) -> bool: return is_same(v, q.v)))
+	var ordre: Array = suivis.call()
+	ordre.sort()
+	r.trois = ordre == [0, 1, 2] and s.find_children("*", "AudioStreamPlayer3D", true, false).size() == SonsTrafic.VOIX
+	# l'une s'en va : elle s'éteint en fondu, la suivante prend sa place
+	var q0: Dictionary = s._voix.filter(func(q: Dictionary) -> bool: return is_same(q.v, l[0]))[0]
+	l[0].x = 300.0
+	var vus: Array[float] = []
+	for i in 30:
+		await _images(1)
+		if is_same(q0.v, l[0]):
+			vus.append(q0.dosage)
+	r.fondu = vus.any(func(x: float) -> bool: return x > 0.1 and x < 0.9)
+	ordre = suivis.call()
+	ordre.sort()
+	r.releve = ordre == [1, 2, 3]
+	# effet de passage : plus aigu en approchant qu'en s'éloignant
+	var q1: Dictionary = s._voix.filter(func(q: Dictionary) -> bool: return is_same(q.v, l[1]))[0]
+	var tons: Array[float] = []
+	for sens: float in [-1.0, 1.0]:
+		l[1].x = 75.0 + (25.0 if sens < 0.0 else 5.0)
+		await _images(10)
+		for i in 40:
+			l[1].x += sens * 12.0 / 60.0
+			await _images(1)
+		tons.append((q1.lecteur as AudioStreamPlayer3D).pitch_scale)
+	r.passage = tons[0] > tons[1] * 1.03
+	r.genres = SonsTrafic.genre({"lourd": true, "modele": {"id": "bus"}}) == "lourd"
+	c.vider()
+	await _images(40)
+	r.silence = suivis.call() == []
+	c.auto = true
+	c.bus.impose = -1
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; hauteur en approchant puis en s'éloignant : %s" % [r, tons]]
+
+
+func _test_pas() -> Array:
+	await _attendre_lieux()
+	if jeu.mode == "volant":
+		jeu.descendre()
+	var p := jeu.get_node("PasJoueur") as PasJoueur
+	var r := {}
+	var lus: Array[String] = []
+	for cas: Array in [["trottoir", Vector3(30, 0.15, 8.5), PI * 0.5, "dur"], ["pré", Vector3(-1400, 0, 250), 0.0, "herbe"], ["atelier", Vector3(-72, 0.05, 20), 0.0, "atelier"]]:
+		jeu.pieton.placer(cas[1], cas[2])
+		await _images(60)
+		var n := p.nombre
+		var avant: AudioStream = null
+		var meme := 0
+		jeu.pieton.commande_externe = {"avant": 1.0}
+		for i in 120:
+			var k := p.nombre
+			await _images(1)
+			if p.nombre != k:
+				meme += 1 if p.stream == avant else 0
+				avant = p.stream
+		jeu.pieton.commande_externe = {}
+		r[cas[0]] = p.dernier == cas[3] and p.nombre - n in range(3, 7) and meme == 0
+		lus.append("%s : %d pas en 2 s (%s)" % [cas[0], p.nombre - n, p.dernier])
+	await _images(30)
+	var arret := p.nombre
+	await _images(60)
+	r.arret = p.nombre == arret
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s" % [" ; ".join(lus), r]]
+
+
+func _test_budget_circulation() -> Array:
+	await _attendre_lieux()
+	if jeu.mode == "volant":
+		jeu.descendre()
+	var c := jeu.get_node("Circulation") as Circulation
+	c.imposer_densite(Circulation.DENSITES[3][0], Circulation.DENSITES[3][1])
+	c.bus.impose = 3
+	jeu.pieton.placer(Vector3(20, 0.15, 8.5), 0.0)
+	for i in 300:
+		c.etape(0.05)
+	var s := jeu.get_node("SonsTrafic") as SonsTrafic
+	s.set_process(false)
+	var total := 0.0
+	var mieux := 1e9
+	for serie in 5:
+		total = 0.0
+		for i in 120:
+			var t := Time.get_ticks_usec()
+			s._process(1.0 / 60.0)
+			total += (Time.get_ticks_usec() - t) / 1000.0
+		mieux = minf(mieux, total / 120.0)
+		await _images(1)
+	s.set_process(true)
+	c.bus.impose = -1
+	return [mieux < 0.1, "%.3f ms par image en moyenne, choix des plus proches compris (budget 0,1 ms) ; %d suivis" % [mieux, s._voix.filter(func(q: Dictionary) -> bool: return q.v != null).size()]]
 
 
 ## GardeAudio (défaut de Godot : le fil du son lisait des réglages déjà libérés). Coût mesuré au rythme réel, ambiance en marche.
@@ -171,6 +484,9 @@ func _test_fermeture_pendant_calcul() -> Array:
 	var sons := Ambiance._cache
 	Ambiance._cache = {}
 	Ambiance._complet = false
+	var lieux := Ambiance._cache_lieux
+	Ambiance._cache_lieux = {}
+	Ambiance._complet_lieux = false
 	Ambiance._synthe = null
 	var a := Ambiance.new()
 	add_child(a)

@@ -367,10 +367,20 @@ Clients, salariés, candidats, conducteurs, contrôleur, voisine, ingénieur, au
 
 ### Ambiance sonore (`jeu.ambiance`, classe `Ambiance`, `scripts/son/`) — lot 8
 
-- `analyser(x, z, o)` → {poids (ville, pavillons, industrie, atelier, concession), int, nuit, trafic, travail, dominant,
-  radio, sources} ; `etat()` ; `niveau` (0..1, réglage « Ambiance ») ; `jouer(nom, db, bus)` (événement ponctuel) ;
+- `analyser(x, z, o)` → {poids (`LIEUX` : ville, pavillons, campagne, autoroute, industrie, commissariat, atelier, concession, logement), int, nuit,
+  trafic, travail, dominant, radio, montagne, moments (facteurs selon l'heure), sources (bruits ponctuels), continues (fontaine, terrasse)} ; `etat()` ; `niveau` (0..1, réglage « Ambiance ») ; `jouer(nom, db, bus)` (événement ponctuel) ;
   `enregistrer(lieu, secondes, chemin)` (WAV hors ligne). Bus créés au lancement : « Ambiance » → Master,
   « AmbianceExterieur » (passe-bas) et « AmbianceInterieur » (réverbération) → Ambiance. Sons : `SyntheAmbiance`.
+- En pause, la ville continue à 0,4 (`_niveau_pause`) et se tait sous un écran du Bureau d'études. Limiteur à la sortie (Master) : plusieurs sons forts
+  ensemble ne saturent pas. `Ambiance.son(nom)` : son déjà calculé pour un lecteur placé ailleurs (souffle des portes du bus, `BusVille._souffler`).
+- `SonMoteur` : `a_bord` (réglé par `CameraJeu` : même force que dehors, étouffé), `choquer(vitesse)` (choc de tôle, appelé par `Voiture`).
+  Un bruit continu s'établit et retombe en quelques millisecondes, jamais d'un coup.
+- Sons des lieux hors du centre : `SyntheLieux`, second lot calculé après ceux de la ville (`_complet_lieux`). Un événement nouveau : une ligne dans
+  `EVENEMENTS` (cadence par lieu, moment, volume) et une fonction du même nom. Jamais deux fois de suite la même variante ; une boucle dérive lentement.
+- `SonsTrafic` : moteurs de la circulation, trois lecteurs sur les plus proches (ville, bus, police, régions), boucles calculées d'avance, Doppler.
+- `PasJoueur` : un pas à chaque creux du balancement de la tête, selon `sol(p)` (« dur », « herbe », « atelier »).
+- **Mesurer le son** : `outils/ecoute.sh <dossier>` enregistre la sortie en temps réel dans une soixantaine de situations (`tests/ecoute/ecoute.gd`) et donne
+  niveaux, spectre et ruptures, avec un .wav par situation. À relancer après tout changement de son.
 
 ### Conduite (`Voiture`, `scripts/vehicule/voiture.gd`) — lot 3
 
@@ -393,6 +403,7 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `modules/conduite.gd` | traces de pneus (`TracesPneus`, js/40s) et lignes de vitesse / vignettage (`LignesVitesse`, js/40v) |
 | `CameraJeu.VUES`, `vue_suivante()` | poursuite vivante (champ 64→84°, recul, glisse, tremblement, secousse de choc), capot, intérieur (C) |
 | `Habitacle` (`vehicule/habitacle.gd`) | habitacle détaillé, compteurs gradués selon la fiche, `regler_eclairage` (allumé par la caméra en vue intérieure) |
+| `MiroirDessine` (`vehicule/miroir_dessine.gd`, `.gdshader`) | rétroviseur intérieur dessiné dans la glace, sans deuxième vue de la scène, à toutes les qualités : ajouté par `Habitacle.regler_eclairage(true)`, retiré sinon. `decor(jeu, p, cap)` (ville, route, autoroute, garage, terrain), `immeubles` (volumes de `Cachant`), `vehicules` (six au plus : ville, bus, police, régions ; gabarit, feux, gyrophares). Coût : deux appels. La vue de la police (`RetroPolice`) n'en dépend pas |
 | `GarnituresHabitacle` (`vehicule/garnitures_habitacle.gd`) | sièges, portes, volant, console, bloc central et autoradio en trois niveaux (`niveau(fiche)` : ancienne, courante, haut de gamme) ; une pièce nouvelle prend un matériau de l'habitacle, sinon elle coûte un appel de rendu. Écran : `ecran_habitacle.gdshader`, mis à jour par `Habitacle._afficher` |
 | `carrosserie.oeil_conducteur`, `carrosserie.rayon_roue` | interface avec le lot Voitures : vue intérieure et rotation des roues ; `construire_modele(id, couleur)` est appelé par `changer_modele` s'il existe |
 | `son.carburant` / `son.panne` | son synthétisé : essence, diesel (claquement, filtre fermé), électrique (onduleur) ; ratés, vapeur, pneu qui bat |
@@ -428,7 +439,9 @@ Autobus : `BusVille` (nœud `Bus` de `Circulation`, avancé par `etape`), corps 
 éclairés la nuit), arrêts et lignes dans `ArretsBus` (Monde). Chaque `Ligne` est une boucle de droites et de virages à gauche, l'abscisse `s` est
 celle de l'essieu avant. Les autres les voient par `obstacles()` ; au carrefour `tourne_au` et `tourne_vers` leur réservent le passage. Un bus
 ne s'arrête que là où il ne bouche rien (`_sans_boucher`, `_bout_de_file`, `_sortie_libre`, `_passage_pris`) ; `contourner` passe la voiture laissée
-dans la voie ; bloqué 45 s hors de vue, il est remplacé. `impose` fixe leur nombre dans un essai. Toute règle nouvelle se vérifie par les dix
+dans la voie ; bloqué 45 s hors de vue, il est remplacé. `impose` fixe leur nombre dans un essai.
+`ouverture` (0 à 1) : portes avant et du milieu, ouvertes à l'arrêt, fermées avant le départ ; `LotsVrais.etat` la passe à `voiture_ville.gdshader`, qui fait
+pivoter les vantaux (rôles .80 et .86) : ni objet ni appel de plus. Toute règle nouvelle se vérifie par les dix
 minutes simulées de `tests/domaines/bus.gd`.
 
 Pneus : sculptures, nervures et dimension du flanc viennent de `pneu.gdshader` ; `RouesVoiture.pneu` lui passe largeur, flanc et jante dans la couleur

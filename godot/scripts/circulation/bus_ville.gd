@@ -4,7 +4,7 @@ extends Node3D
 ## le trottoir). Nœud de Circulation, avancé par Circulation.etape. Chaque bus suit sa voie par l'essieu avant, l'essieu arrière suit ; il obéit aux
 ## feux, cède en tournant à gauche, freine devant tout obstacle, se range à l'arrêt (les voitures passent à sa gauche) et ne s'immobilise ni dans un
 ## carrefour ni devant l'entrée d'un garage. Les voitures et la police le voient comme un obstacle (`obstacles()`).
-## Un bus : {s (essieu avant, m sur la boucle), v, x, z, ry, L, W, modele, couleur, frein, roule, arret (rang du prochain), t (s restantes à l'arrêt)…}.
+## Un bus : {s (essieu avant, m sur la boucle), v, x, z, ry, L, W, modele, couleur, frein, roule, arret (rang du prochain), t (s restantes à l'arrêt), ouverture (portes, 0 à 1)…}.
 
 const VOIE := Circulation.VOIE
 const GARE := Ville.STATIONNEMENT          ## axe du bus à l'arrêt
@@ -17,6 +17,9 @@ const V_VIRAGE := 5.0
 const ACCEL := 1.1
 const FREIN := 1.7                         ## freinage ordinaire (m/s²) ; l'urgence reste possible
 const DUREE := Vector2(8.0, 12.0)          ## à l'arrêt (s)
+const PORTES_S := 1.0                      ## s : ouvrir ou fermer les portes ; il ne part que portes fermées
+const PORTEE_SOUFFLE := 20.0               ## m : au-delà, on n'entend pas les portes
+const FERMER := 0.4                        ## s restantes où elles se ferment (Habitues retient `t` à 0,6 tant que quelqu'un passe)
 ## Bus voulus selon la qualité ; aucun la nuit, de 23 h 30 à 5 h 30, ni quand la circulation est coupée.
 const PAR_QUALITE := [1, 2, 2, 3]
 const SERVICE := Vector2(5.5, 23.5)
@@ -126,6 +129,7 @@ var lots: LotsVrais
 var _corps: Array[CorpsBusVille] = []
 var _panneaux: Array[Node3D] = []
 var _clignotants: MultiMeshInstance3D
+var _souffle: AudioStreamPlayer3D           ## un seul pour tous les bus : celui dont les portes bougent près de l'oreille
 var _rng := RandomNumberGenerator.new()
 var _pret := false
 var _premier := true
@@ -219,7 +223,7 @@ func poser(rang: int, s: float) -> Dictionary:
 		_corps.append(libre)
 	var g := lignes[rang]
 	var b := {"ligne": g, "s": fposmod(s, g.longueur), "v": 0.0, "L": CorpsBus.L, "W": CorpsBus.W, "roule": 0.0, "frein": false, "depasse": false, "etat": "bus", "lo": VOIE,
-		"modele": {"id": "bus", "masse": 14000.0, "H": CorpsBus.H}, "couleur": (ArretsBus.LIGNES[rang].couleur as Color).srgb_to_linear(), "lourd": true, "a_l_arret": false, "decale": 0.0, "decale_reste": 0.0, "decale_voulu": 0.0,
+		"modele": {"id": "bus", "masse": 14000.0, "H": CorpsBus.H}, "couleur": (ArretsBus.LIGNES[rang].couleur as Color).srgb_to_linear(), "lourd": true, "a_l_arret": false, "ouverture": 0.0, "ouvre": false, "decale": 0.0, "decale_reste": 0.0, "decale_voulu": 0.0,
 		"t": 0.0, "attente": 0.0, "servi": -1, "i": 1000 + bus.size(), "corps": 0, "attend": false, "immobile": 0.0, "pourquoi": "", "cligne": 0, "patience": 0.0, "tourne": {}, "tourne_d": 1.0, "contourne": false, "pente": 0.14, "klaxon_t": 0.0, "engage": false}
 	var q := g.au(b.s - EMPATTEMENT)
 	b.ar = q[0] + Vector2(-q[1].y, q[1].x) * g.rangement(b.s - EMPATTEMENT)
@@ -314,6 +318,11 @@ func _sans_boucher(g: Ligne, nez: float, d: float) -> float:
 	return d
 
 
+## Le pare-chocs à cette abscisse, le bus couvrirait-il une entrée de garage ?
+func _bouche(g: Ligne, nez: float) -> bool:
+	return g.entrees.any(func(e: Vector2) -> bool: return g.jusqua(nez, e.x, true) < 0.0 and g.jusqua(nez, e.y, true) > -CorpsBus.L)
+
+
 func _avancer(b: Dictionary, dt: float) -> void:
 	var g: Ligne = b.ligne
 	var nez: float = b.s + PORTE_A_FAUX
@@ -341,7 +350,12 @@ func _avancer(b: Dictionary, dt: float) -> void:
 		lim = 0.0
 		b.t -= dt
 		b.cligne = -1 if b.t > 1.5 else 1
-		if b.t <= 0.0:
+		var ouvre: bool = b.t > FERMER
+		if ouvre != b.ouvre:
+			b.ouvre = ouvre
+			_souffler(b, "porte_bus_ouvre" if ouvre else "porte_bus_ferme")
+		b.ouverture = move_toward(b.ouverture, 1.0 if ouvre else 0.0, dt / PORTES_S)
+		if b.t <= 0.0 and b.ouverture <= 0.0:
 			b.patience += dt
 			if _voie_libre_derriere(b, 30.0) or b.patience > 6.0 and _voie_libre_derriere(b, 11.0):      # on finit toujours par le laisser sortir
 				b.a_l_arret = false
@@ -397,9 +411,10 @@ func _avancer(b: Dictionary, dt: float) -> void:
 				porte = true
 				break
 	if porte:
-		var bout := _bout_de_file(b, h)
-		var avant_porte := _sans_boucher(g, nez, bout) if bout > 0.0 else INF
-		if avant_porte < bout and b.v * b.v / 7.0 <= avant_porte + 0.5 and _pour(avant_porte) < lim:      # engagé trop vite pour s'arrêter avant : il passe
+		var bout := maxf(3.0, _bout_de_file(b, h))      # dans une file qui avance au pas, il suit de plus près : on regarde quand même trois mètres devant
+		var avant_porte := _sans_boucher(g, nez, bout)
+		# engagé trop vite pour s'arrêter avant, ou déjà sur une porte qu'il boucherait encore : il passe
+		if avant_porte < bout and b.v * b.v / 7.0 <= avant_porte + 0.5 and _pour(avant_porte) < lim and not _bouche(g, nez + avant_porte):
 			lim = _pour(avant_porte)
 			pourquoi = "voiture"
 	# une voiture garée déborde un peu sur sa voie : il se décale à gauche, sans s'arrêter, jusqu'à ce que l'arrière l'ait passée
@@ -437,6 +452,27 @@ func _avancer(b: Dictionary, dt: float) -> void:
 		_placer(b)
 	if b.servi >= 0 and g.jusqua(nez, g.arrets[b.servi].s, true) < -20.0:
 		b.servi = -1
+
+
+## Air comprimé des portes, au milieu du flanc droit.
+func _souffler(b: Dictionary, nom: String) -> void:
+	var p := Vector3(b.x - 1.3 * cos(b.ry), 1.6, b.z + 1.3 * sin(b.ry))
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var wav := Ambiance.son(nom)
+	if cam == null or wav == null or cam.global_position.distance_to(p) > PORTEE_SOUFFLE:
+		return
+	if _souffle == null:
+		_souffle = AudioStreamPlayer3D.new()
+		_souffle.name = "Souffle"
+		_souffle.unit_size = 4.0
+		_souffle.max_distance = PORTEE_SOUFFLE
+		_souffle.volume_db = -6.0
+		_souffle.max_db = -4.0
+		_souffle.bus = &"AmbianceExterieur" if AudioServer.get_bus_index("AmbianceExterieur") >= 0 else &"Master"
+		add_child(_souffle)
+	_souffle.global_position = p
+	_souffle.stream = wav
+	_souffle.play()
 
 
 ## Seize mètres libres dans sa voie à la sortie du carrefour (Circulation._sortie_libre regarde un cercle : pour douze mètres, il déborderait sur la voie d'en face).

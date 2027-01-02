@@ -101,6 +101,7 @@ var taille_interface := 0     ## indice dans TAILLES_INTERFACE
 var retroviseur := 0          ## indice dans RETROVISEURS
 var volume := 0.7
 var sensibilite := 1.0
+var stick_precis := true      ## manette : une petite poussée du stick droit tourne le regard lentement (courbe_stick) ; la souris n'en dépend pas
 var aides := true
 var ambiance := 0.8           ## volume de l'ambiance de la ville (js/40x : bea.meca.ambiance), lu par jeu.ambiance
 var boite_manuelle := false   ## passages au choix du joueur (rapport_plus / rapport_moins) ; sinon boîte automatique comme le web
@@ -153,6 +154,7 @@ func charger() -> void:
 	volume = clampf(float(cfg.get_value("son", "volume", volume)), 0.0, 1.0)
 	ambiance = clampf(float(cfg.get_value("son", "ambiance", ambiance)), 0.0, 1.0)
 	sensibilite = clampf(float(cfg.get_value("commandes", "sensibilite", sensibilite)), 0.2, 3.0)
+	stick_precis = bool(cfg.get_value("commandes", "stick_precis", stick_precis))
 	aides = bool(cfg.get_value("commandes", "aides", aides))
 	boite_manuelle = bool(cfg.get_value("commandes", "boite_manuelle", boite_manuelle))
 	disposition = clampi(int(cfg.get_value("commandes", "disposition", disposition)), 0, 2)
@@ -194,6 +196,7 @@ func enregistrer() -> void:
 	cfg.set_value("son", "volume", volume)
 	cfg.set_value("son", "ambiance", ambiance)
 	cfg.set_value("commandes", "sensibilite", sensibilite)
+	cfg.set_value("commandes", "stick_precis", stick_precis)
 	cfg.set_value("commandes", "aides", aides)
 	cfg.set_value("commandes", "boite_manuelle", boite_manuelle)
 	cfg.set_value("commandes", "disposition", disposition)
@@ -289,6 +292,27 @@ static func axe(a: JoyAxis) -> float:
 		if absf(x) > absf(v):
 			v = x
 	return v
+
+
+const COURBE_STICK := 1.7
+
+## Poussée d'un stick qui tourne le regard : rien dans la zone morte, puis une vitesse qui part de zéro à son bord et monte doucement jusqu'à
+## la même vitesse qu'avant à fond. Sur la longueur de la poussée, pas axe par axe : la direction ne change jamais.
+static func courbe_stick(s: Vector2, morte: float) -> Vector2:
+	var l := s.length()
+	if l <= morte:
+		return Vector2.ZERO
+	if l >= 1.0:
+		return s
+	return s / l * pow((l - morte) / (1.0 - morte), COURBE_STICK)
+
+
+## Stick droit pour le regard, à pied et au volant (jamais la direction, les pédales ni les menus). Réglage « Stick précis » éteint : tel quel.
+func stick_regard(morte: float) -> Vector2:
+	var s := Vector2(axe(JOY_AXIS_RIGHT_X), axe(JOY_AXIS_RIGHT_Y))
+	if stick_precis:
+		return courbe_stick(s, morte)
+	return s if s.length() > morte else Vector2.ZERO
 
 
 ## Nom lisible de la commande d'une action pour les aides à l'écran : bouton de la manette si le joueur s'en sert, sinon touche.

@@ -11,6 +11,8 @@ var prefixe := ""               ## passage joué (suite_carriere)
 var _n := 0
 var _t0 := 0
 var _image := 0
+var _blocages := {}            ## ce que le script a dû faire de force à la place du joueur ou d'un pilote : chaque fois est un blocage
+var _poses_vues := 0
 
 
 func _ready() -> void:
@@ -54,6 +56,7 @@ func _derouler() -> void:
 	if manette:
 		await _bouton_manette(JOY_BUTTON_DPAD_UP)
 	var fini := await _partie()
+	_dire_blocages()
 	dire("FIN %s, %.0f s de jeu" % ["complète" if fini else "INTERROMPUE", _image / 60.0])
 	RenderingServer.render_loop_enabled = true
 	Fermeture.quitter(get_tree(), 0 if fini else 1)
@@ -71,6 +74,24 @@ func _process(_d: float) -> void:
 func _images(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
+	if ConducteurAuto.poses_de_force != _poses_vues:
+		var k := ConducteurAuto.poses_de_force - _poses_vues
+		_poses_vues = ConducteurAuto.poses_de_force
+		_blocage("voiture posée de force par son pilote", k)
+		dire("   %s ; autour : %s" % [ConducteurAuto.derniere_pose, jeu.voitures.filter(func(x: Voiture) -> bool: return is_instance_valid(x)).map(func(x: Voiture) -> String: return "%s (%.1f, %.1f)" % [x.name, x.global_position.x, x.global_position.z])])
+
+
+## À dire dans le bilan : une voiture posée par le script est une voiture bloquée, jamais une réussite.
+func _blocage(quoi: String, fois := 1) -> void:
+	_blocages[quoi] = int(_blocages.get(quoi, 0)) + fois
+	dire("BLOCAGE · %s" % quoi)
+
+
+func _dire_blocages() -> void:
+	var n := 0
+	for k: String in _blocages:
+		n += int(_blocages[k])
+	dire("BLOCAGES %d%s" % [n, "" if n == 0 else " : " + ", ".join(_blocages.keys().map(func(k: String) -> String: return "%s × %d" % [k, _blocages[k]]))])
 
 
 func _photo(nom: String) -> void:
@@ -269,6 +290,7 @@ func _conduire(v: Voiture, points: Array[Vector3]) -> void:
 			break
 		await get_tree().physics_frame
 	if not v.commande_externe.is_empty():      # coincé contre une autre voiture : il lâche tout, sinon plus personne ne peut monter dedans
+		_blocage("le joueur simulé reste coincé au volant")
 		dire("   LE PILOTE DU SCRIPT EST RESTÉ COINCÉ à %s" % v.global_position)
 		v.commande_externe = {}
 	c.queue_free()

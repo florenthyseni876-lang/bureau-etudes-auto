@@ -17,6 +17,12 @@ const LINTEAU := 2.38
 const COIN := 0.24
 ## Portes sur le flanc droit : [z du milieu, largeur].
 const PORTES := [[4.75, 1.1], [0.15, 1.3], [-4.35, 1.2]]
+## Celles qui s'ouvrent aux arrêts : l'avant et le milieu. Leurs vantaux pivotent vers l'intérieur, chacun sur son montant ; le mouvement est fait par
+## voiture_ville.gdshader (`VANTAIL`, `VANTAIL_VITRE` : mêmes places et largeurs qu'ici), sans objet ni appel de rendu de plus.
+const OUVRANTES := 2
+const VANTAIL := 0.8
+const VANTAIL_VITRE := 0.86
+const JEU := 0.01                ## entre les deux vantaux
 const PEINTURE := Color(1, 1, 1, 1)
 const CREME := Color(0.72, 0.7, 0.62, 0.0)
 const NOIR := Color(0.012, 0.013, 0.015, 0.0)
@@ -103,14 +109,22 @@ static func _flanc(g: GeoVoiture, sg: float, fin: bool, leger: bool) -> void:
 	z = zb
 	for b: Array in baies:
 		_plan(g, sg, b[0], z, APPUI, LINTEAU, 0.0, NOIR, fin)
-		if not fin:
+		if not fin and b[2] and _ouvrante(b):
+			_vestibule(g, sg, b)
+			for v: Array in _vantaux(b):
+				_plan(g, sg, v[0], v[1], 0.34, LINTEAU, -0.008, Color(0.03, 0.05, 0.07, VANTAIL_VITRE), true)
+		elif not fin:
 			_plan(g, sg, b[1] - 0.03, b[0] + 0.03, 0.34 if b[2] else APPUI - 0.03, LINTEAU + 0.03, -0.008, Color(0.03, 0.05, 0.07, VITRE_ALLUMEE))
 		z = b[1]
 	_plan(g, sg, -zb, z, APPUI, LINTEAU, 0.0, NOIR, fin)
 	if leger:
 		return
 	# filet de couleur sous les fenêtres, joint de caisse, trappes
-	_plan(g, sg, -zb, zb, APPUI - 0.07, APPUI - 0.02, 0.006, PEINTURE)
+	z = zb
+	for b: Array in baies + [[-zb, -zb, true]]:
+		if b[2]:      # le filet s'arrête aux portes
+			_plan(g, sg, b[0], z, APPUI - 0.07, APPUI - 0.02, 0.006, PEINTURE)
+			z = b[1]
 	for b: Array in baies:
 		if b[2]:
 			_porte(g, sg, b, fin)
@@ -155,8 +169,40 @@ static func _passage(g: GeoVoiture, sg: float, z: float, fin: bool, leger: bool)
 			return Vector3(sg * (W * 0.5 + 0.012), q.y, z + q.x), Vector3(sg, 0, 0)).colorer(GRIS))
 
 
-## Porte à deux vantaux : cadre noir, grandes vitres.
+static func _ouvrante(b: Array) -> bool:
+	return PORTES.find_custom(func(p: Array) -> bool: return absf(p[0] - (b[0] + b[1]) * 0.5) < 0.1) < OUVRANTES
+
+
+## Étendue (z bas, z haut) des deux vantaux d'une porte.
+static func _vantaux(b: Array) -> Array:
+	var m: float = (b[0] + b[1]) * 0.5
+	return [[m + JEU, b[0]], [b[1], m - JEU]]
+
+
+## De loin, l'intérieur n'existe pas : derrière une porte qui s'ouvre, un renfoncement éclairé la nuit (plus haut que la porte : d'en bas, on n'en voit pas le bord).
+static func _vestibule(g: GeoVoiture, sg: float, b: Array) -> void:
+	var xo := sg * (W * 0.5 - 0.02)
+	var xi := sg * (W * 0.5 - 0.72)
+	var c := _inte(Color(0.16, 0.165, 0.17))
+	g.ajouter(GeoVoiture.nappe(1, 1, func(u: float, v: float) -> Vector3: return Vector3(xi, lerpf(0.36, LINTEAU + 0.35, v), lerpf(b[1], b[0], u)), Vector3(sg, 0, 0)).colorer(c))
+	for q: Array in [[b[0], -1.0], [b[1], 1.0]]:
+		g.ajouter(GeoVoiture.nappe(1, 1, func(u: float, v: float) -> Vector3: return Vector3(lerpf(xi, xo, u), lerpf(0.36, LINTEAU + 0.35, v), q[0]), Vector3(0, 0, q[1])).colorer(c))
+	g.ajouter(GeoVoiture.nappe(1, 1, func(u: float, v: float) -> Vector3: return Vector3(lerpf(xi, xo, u), 0.36, lerpf(b[1], b[0], v)), Vector3.UP).colorer(c))
+
+
+## Porte à deux vantaux : cadre noir, grandes vitres, bas plein.
 static func _porte(g: GeoVoiture, sg: float, b: Array, fin: bool) -> void:
+	if _ouvrante(b):
+		var noir := Color(NOIR, VANTAIL)
+		for v: Array in _vantaux(b):
+			for z: float in [v[0], v[1] - 0.05]:
+				_plan(g, sg, z, z + 0.05, 0.4, LINTEAU, 0.0, noir, fin)
+			for y: Vector2 in [Vector2(0.4, 0.72), Vector2(LINTEAU - 0.08, LINTEAU)]:
+				_plan(g, sg, v[0] + 0.05, v[1] - 0.05, y.x, y.y, 0.0, noir, fin)
+			if fin:      # barre d'appui, du côté du passage
+				var z: float = v[0] + 0.09 if v[0] > (b[0] + b[1]) * 0.5 else v[1] - 0.09
+				g.ajouter(GeoVoiture.cyg(0.014, 0.014, 0.9, 5, Vector3(sg * (W * 0.5 - 0.09), 1.25, z)).colorer(Color(0.65, 0.42, 0.03, VANTAIL)))
+		return
 	var m: float = (b[0] + b[1]) * 0.5
 	for z: float in [b[0] - 0.03, m, b[1] + 0.03]:
 		_plan(g, sg, z - 0.03, z + 0.03, 0.34, LINTEAU, -0.004, NOIR, fin)

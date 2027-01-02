@@ -34,7 +34,7 @@ const TYPES := {
 	"associe": {"de": "invite", "champs": {"n": ["i", 1, 1 << 40], "zone": ["t", 24], "k": ["t", 4], "x": ["n", 0.0, 1e8], "pour": ["t", 1], "prop": ["i", 0, 1 << 40]}},
 	"dodo": {"de": "deux", "champs": {"oui": ["b"]}},          # veut dormir, ou n'attend plus
 	"nuit": {"de": "hote", "champs": {}},                      # les deux dorment : la nuit passe
-	"siege": {"de": "hote", "champs": {"nom": ["t", 40]}, "facultatif": {"lieu": ["t", 24]}},     # marque de l'hôte ("" : aucune) et usine achetée où elle siège (absent ou "" : le terrain) : l'invité les voit
+	"siege": {"de": "hote", "champs": {"nom": ["t", 40]}, "facultatif": {"lieu": ["t", 24], "prevu": ["t", 40], "etape": ["i", 0, 3]}},     # prevu, etape : terrain réservé par l'hôte (TerrainReserve) ; marque de l'hôte ("" : aucune) et usine achetée où elle siège (absent ou "" : le terrain) : l'invité les voit
 	"mot": {"de": "deux", "champs": {"txt": ["t", 80]}},
 	# atelier (AtelierADeux) : l'invité demande (n = numéro de la demande), l'hôte décide et montre le résultat
 	"capacites": {"de": "invite", "champs": {"xp": ["d", 1000], "outils": ["d", 500], "faits": ["l", 200]}},      # faits : les pièces qu'il a déjà changées une fois

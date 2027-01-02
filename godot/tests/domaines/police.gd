@@ -25,6 +25,7 @@ func tests() -> Array:
 		["Refus de s'arrêter, choc, fuite pendant le contrôle", _test_refus],
 		["Gyrophares en rentrant au pas dans son garage : le compte à rebours attend 20 s en tout ; ni ailleurs, ni plus vite, ni en repartant", _test_rentrer_au_pas],
 		["Police semée : zone de recherche, avis dû par courrier", _test_semee],
+		["Arrêté hors des rues, hors d'atteinte : la police abandonne au bout de 45 s, amende par courrier ; sur la route, le contrôle arrive", _test_abandon],
 		["Un renfort libéré avant d'avoir bougé, le nez contre une voiture arrêtée : il recule et repart", _test_renfort_libere],
 		["Réponses au policier : payer, contester, s'excuser", _test_reponses],
 		["Poursuite : niveaux 1 à 5, renforts, rôles, barrages", _test_niveaux],
@@ -490,6 +491,55 @@ func _test_refus() -> Array:
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; refus après %.1f s ; suivi à %.1f m" % [r, t, ecart]]
 
 
+## Arrêté au point `o`, la police à 60 m : {fin, t}. `mur` : sa voiture reste où elle est, comme derrière un mur.
+func _attendre_police(p: Police, o: Vector2, niveau: int, mur: bool) -> Dictionary:
+	_derriere(p, 0.0, -130.0)
+	p.auto = false
+	jeu.voiture.placer(Vector3(o.x, 0, o.y), 0.0)
+	var u: UnitePolice = p.unites[0]
+	if mur:
+		u.x = o.x + 30.0
+		u.z = o.y
+	p.lancer_affaire(u, {"type": "feu"}, "temoin", {"niveau": niveau})
+	var t := 0.0
+	while p.affaire and p.affaire.phase in ["sommation", "poursuite"] and t < 80.0:
+		if int(t * 30.0) % 10 == 0:
+			await _images(1)
+		p.etape(1.0 / 30.0)
+		t += 1.0 / 30.0
+		if mur and p.affaire:
+			for v: UnitePolice in p.affaire.engagees:
+				v.x = o.x + 30.0
+				v.z = o.y
+	var r := {"fin": "contrôle" if p.affaire and not p.affaire.phase in ["sommation", "poursuite"] else ("toujours là" if p.affaire else "abandon"), "t": t, "dettes": p.dossier.dettes.size()}
+	r.lu = " ".join(Interface.notifications_visibles() + Interface._en_attente.map(func(m: Dictionary) -> String: return m.texte))
+	Interface.fermer_tout()
+	p.finir_affaire()
+	return r
+
+
+func _test_abandon() -> Array:
+	var p := _police()
+	var r := {}
+	var argent := Partie.argent
+	for niveau: int in [1, 2]:
+		Interface.effacer_notifications()
+		var x: Dictionary = await _attendre_police(p, Vector2(30, 49.5), niveau, true)
+		r["abandon_%d" % niveau] = x.fin == "abandon" and absf(x.t - 45.0) < 1.0 and x.dettes == 1 and Partie.argent == argent
+		r["dit_%d" % niveau] = "n'arrive jusqu'à vous" in x.lu and "50 % plus chère" in x.lu and not "semé" in x.lu
+	# sur la route, la même voiture bloquée n'abandonne pas
+	var rue: Dictionary = await _attendre_police(p, Vector2(40, 3.2), 1, true)
+	r.pas_sur_la_route = rue.fin == "toujours là"
+	# en vrai : ou la police arrive, ou elle abandonne ; jamais d'attente sans fin
+	var vus := []
+	for o: Vector2 in [Vector2(40, 3.2), Vector2(86, 47), Vector2(30, 49.5), Vector2(-93, 38), Vector2(-72, 60), Vector2(62, -72)]:
+		var x: Dictionary = await _attendre_police(p, o, 1, false)
+		vus.append("%s %s %.0f s" % [o, x.fin, x.t])
+		r["fini_%s" % o] = x.fin != "toujours là" and x.t < 80.0
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s" % [r.keys().filter(func(k: String) -> bool: return not r[k]), ", ".join(vus)]]
+
+
 func _test_semee() -> Array:
 	var p := _police()
 	var r := {}
@@ -801,6 +851,34 @@ func _test_fin_poursuite() -> Array:
 	r.frais = a.resultat.montant == 135.0 + 1500.0 + 150.0 and a.resultat.points == 10
 	Interface.fermer_tout()
 	p.finir_affaire()
+	# à deux, chez l'hôte : les deux fenêtres disent que rien n'est pris dans sa partie à lui, et c'est vrai ; seul, elles n'en parlent pas
+	for invite: bool in [true, false]:
+		Partie.invite = invite
+		jeu.atelier.nom_ami = "Léa" if invite else ""
+		p.lancer_affaire(_derriere(p, 0.0, -60.0), {"type": "feu"}, "temoin")
+		a = p.affaire
+		a.phase = "dialogue"
+		a._ouvrir_dialogue()
+		var argent := Partie.argent
+		var dit := [MotsBE.lu(a.panneau)]
+		a.repondre("cooperer")
+		dit.append(MotsBE.lu(a.panneau))
+		r["chez_ami_%s" % invite] = dit.all(func(t: String) -> bool: return ("dans la partie de Léa" in t and "rien n'est pris dans la vôtre" in t) == invite) and (Partie.argent == argent) == invite
+		Interface.fermer_tout()
+		p.finir_affaire()
+		# flashé, puis semé : mêmes mots
+		for quoi: String in ["flashe", "seme"]:
+			var derriere := _derriere(p, 0.0, -60.0)
+			Interface.effacer_notifications()
+			var dettes := p.dossier.dettes.size()
+			if quoi == "flashe":
+				p.flasher({"type": "vitesse", "exces": 12.0, "limite": 50, "vitesse": 62.0})
+			else:
+				p.lancer_affaire(derriere, {"type": "feu"}, "temoin")
+				p.affaire._echapper()
+			var lu := " ".join(Interface.notifications_visibles() + Interface._en_attente.map(func(m: Dictionary) -> String: return m.texte))
+			r["%s_%s" % [quoi, invite]] = ("dans la partie de Léa" in lu) == invite and ("par courrier" in lu) != invite and p.dossier.dettes.size() == dettes + 1
+		p.dossier.dettes.clear()
 	# le joueur garde sa voiture, qui roule, et n'est ni déplacé ni immobilisé
 	var avant := jeu.voiture.global_position
 	r.voiture = jeu.voiture_conduite == jeu.voiture and jeu.voitures.has(jeu.voiture) and jeu.voiture.reglages.is_empty()

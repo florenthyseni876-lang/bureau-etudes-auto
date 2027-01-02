@@ -2,21 +2,24 @@ class_name SonMoteur
 extends AudioStreamPlayer3D
 ## Son de la voiture synthétisé en direct (aucun fichier son), comme js/40w-meca-son-moteur.js :
 ##  · moteur thermique : fréquence d'allumage = régime / 60 × cylindres / 2 (un 4 cylindres à 3 000 tr/min → 100 Hz) ;
-##    fondamentale, sous-harmonique (grondement) et harmoniques, saturées puis filtrées ; le filtre s'ouvre avec le régime
-##    et la charge ; grain de combustion (bruit rythmé par les allumages), limiteur de régime haché ;
+##    dent de scie, triangle à l'octave en dessous (grondement) et carré à l'octave au-dessus, saturés puis filtrés : ce sont leurs
+##    harmoniques qui font entendre un ralenti de 20 à 40 Hz ; le filtre s'ouvre avec le régime et la charge ; grain de combustion (bruit rythmé par les allumages), limiteur de régime haché ;
 ##  · diesel : claquement plus fort, filtre plus fermé ; échappement sport : plus grave, plus fort ;
 ##  · électrique : sifflement de l'onduleur proportionnel à la vitesse (180 Hz + 38 Hz par m/s), pas de moteur thermique ;
 ##  · claquement d'échappement au passage d'une boîte rapide ;
 ##  · crissement des pneus au-delà de la limite d'adhérence (js/40s) ;
 ##  · panne en mode dégradé (js/63b) : ratés du moteur (huile, surchauffe, batterie), vapeur qui siffle (surchauffe),
 ##    pneu crevé qui bat ;
-##  · vent (monte avec le carré de la vitesse) et roulement des pneus ; klaxon à deux tons.
+##  · vent (monte avec le carré de la vitesse) et roulement des pneus ; klaxon à deux tons ; choc de tôle (`choquer`) ;
+##  · vue intérieure (`a_bord`) : même force que dehors, étouffé par l'habitacle.
 
 const FREQ := 22050.0
 const PORTEE := 200.0     ## m : au-delà, le moteur est 28 dB plus bas qu'à côté, couvert par la ville ; on ne le fabrique pas
 const VOIX := 4           ## moteurs fabriqués à la fois, les plus proches de l'oreille : les autres sont couverts par eux (2 à 3 ms chacun par bloc de son)
 
 const VOLUME := -4.0       ## dB
+const A_BORD := -6.0       ## dB : de si près, le son 3D est à son maximum ; sans cela la vue intérieure serait deux fois plus forte que la poursuite
+const COUPURE_A_BORD := 1100.0   ## Hz : ce que l'habitacle laisse passer
 const FONDU := 0.04        ## s : un moteur évincé s'éteint, un élu s'allume, sans claquement
 # élus de l'image (identifiants seulement, aucun nœud retenu) : chacun se présente, les VOIX plus proches jouent à l'image suivante
 static var _image := -1
@@ -24,6 +27,7 @@ static var _presents: Array = []
 static var _elus := {}
 
 var du_joueur := false    ## voiture conduite par le joueur : toujours entendue, où que soit la caméra
+var a_bord := false       ## l'oreille est dans l'habitacle (réglé par la caméra)
 var actif := false        ## moteur tournant (joueur au volant)
 var rpm := 850.0
 var charge := 0.0         ## 0..1 : pied sur l'accélérateur
@@ -42,8 +46,20 @@ var _phase := 0.0
 var _phase_k1 := 0.0
 var _phase_k2 := 0.0
 var _filtre := 0.0
+var _sous_grave := 0.0
+var _bande := 0.0         ## second étage du filtre du moteur
+var _habitacle := 0.0     ## filtres de l'habitacle, et leur dosage (0 dehors, 1 dedans)
+var _habitacle2 := 0.0
+var _dedans := 0.0
+var _choc := 0.0          ## force du choc en cours, qui s'éteint
+var _choc_t := 0.0
+var _choc_f := 0.0
+var _klaxon := 0.0        ## 0..1 : le klaxon s'établit et retombe en quelques millisecondes
 var _vent := 0.0
 var _roul := 0.0
+var _pneu1 := 0.0
+var _pneu2 := 0.0
+var _trouble := 0.0
 var _graine := 12345
 var _fondu := 0.0         ## 0..1 : entrée et sortie parmi les moteurs entendus
 var _niveau := 0.0        ## volume moteur lissé (démarrage / arrêt)
@@ -87,10 +103,10 @@ func _process(delta: float) -> void:
 	var cible := clampf((glissement - 0.72) / 0.5, 0.0, 1.0) if vitesse > 2.5 else 0.0
 	crissement += (cible - crissement) * (1.0 - exp(-10.0 * delta))
 	# voiture silencieuse (moteur coupé, à l'arrêt) : on n'occupe pas le processeur à fabriquer du silence
-	var silencieux := not actif and vitesse < 0.1 and _niveau < 0.001 and not klaxon
+	var silencieux := not actif and vitesse < 0.1 and _niveau < 0.001 and not klaxon and _klaxon < 0.001 and _choc < 0.001
 	var entendu := not silencieux and _entendu()
 	_fondu = move_toward(_fondu, 1.0 if entendu else 0.0, delta / FONDU)
-	volume_db = VOLUME + linear_to_db(maxf(_fondu, 0.001))
+	volume_db = VOLUME + (A_BORD if a_bord else 0.0) + linear_to_db(maxf(_fondu, 0.001))
 	if not entendu:                # le temps du fondu, on écoute la fin du tampon déjà fabriqué
 		if playing and (silencieux or _fondu <= 0.0):
 			stop()
@@ -105,6 +121,21 @@ func _process(delta: float) -> void:
 	if n <= 0:
 		return
 	_lecture.push_buffer(generer(n))
+
+
+## Fin de pause : le tampon reprend au milieu d'une onde ; il revient en fondu, sans claquer.
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_UNPAUSED and playing:
+		_fondu = 0.0
+		volume_db = -60.0
+
+
+## Choc de tôle, à la vitesse `v` (m/s) où les deux corps se sont heurtés. Un choc plus fort remplace celui qui s'éteint.
+func choquer(v: float) -> void:
+	var force := clampf(v / 12.0, 0.15, 1.0)
+	if force > _choc:
+		_choc = force
+		_choc_t = 0.0
 
 
 ## Ce moteur s'entend : à portée de la caméra, et parmi les VOIX plus proches. Une petite avance va à ceux qui jouent déjà, pour ne pas
@@ -147,6 +178,9 @@ func generer(n: int) -> PackedVector2Array:
 	var amort := exp(-w0 / (2.0 * 3.2))           # résonateur à deux pôles, Q ≈ 3,2
 	var a1 := 2.0 * amort * cos(w0)
 	var a2 := -amort * amort
+	var pneus := 0.34 * minf(1.3, pow(vitesse / 30.0, 1.5))
+	var k_grave := 1.0 - exp(-TAU * 70.0 * dt)
+	var k_habitacle := 1.0 - exp(-TAU * COUPURE_A_BORD * dt)
 	for i in n:
 		_niveau += (cible_niveau - _niveau) * 0.0004
 		_charge_lisse += (charge - _charge_lisse) * 0.002
@@ -161,8 +195,10 @@ func generer(n: int) -> PackedVector2Array:
 			_phase_ev += (180.0 + vitesse * 38.0) * dt
 			if _phase_ev > 1000.0:
 				_phase_ev -= 1000.0
-			var fort := 0.07 + 0.24 * _charge_lisse * minf(1.0, vitesse / 6.0)
-			x = (sin(TAU * _phase_ev) + 0.25 * sin(2.0 * TAU * _phase_ev)) * fort * _niveau
+			# plus il monte, plus il s'efface derrière les pneus : un son presque pur à 1 500 Hz fatigue vite
+			var fort := (0.05 + 0.15 * _charge_lisse * minf(1.0, vitesse / 6.0)) / (1.0 + vitesse / 28.0)
+			_trouble += 0.0008 * (b - _trouble)
+			x = (sin(TAU * _phase_ev + 9.0 * _trouble) + 0.3 * sin(0.5 * TAU * _phase_ev) + 0.15 * sin(2.0 * TAU * _phase_ev)) * fort * _niveau
 			x += _aigu * 0.02 * _charge_lisse * _niveau
 		elif _niveau > 0.001:
 			var f := _rpm_lisse / 60.0 * float(cylindres) * 0.5 * (1.0 - 0.18 * sport)
@@ -170,7 +206,8 @@ func generer(n: int) -> PackedVector2Array:
 			if _phase > 1000.0:
 				_phase -= 1000.0
 			var ph := _phase - floorf(_phase)
-			x = 0.5 * sin(TAU * _phase) + (0.38 + 0.3 * sport) * sin(PI * _phase) + 0.2 * sin(2.0 * TAU * _phase) + 0.12 * sin(3.0 * TAU * _phase)
+			var ph_grave := _phase * 0.5 - floorf(_phase * 0.5)
+			x = 0.5 * (2.0 * ph - 1.0) + (0.55 + 0.4 * sport) * (4.0 * absf(ph_grave - 0.5) - 1.0) + (0.12 if ph < 0.25 or ph >= 0.5 and ph < 0.75 else -0.12)
 			# impulsion d'allumage : un petit claquement à chaque explosion, plus fort en charge
 			var env := (1.0 - ph)
 			env = env * env * env
@@ -183,9 +220,13 @@ func generer(n: int) -> PackedVector2Array:
 			# filtre passe-bas : s'ouvre avec le régime et la charge (plus fermé en diesel)
 			var fc := (220.0 + _rpm_lisse * 0.12 + 500.0 * _charge_lisse) if diesel else (320.0 + _rpm_lisse * 0.2 + 1300.0 * _charge_lisse)
 			fc -= 160.0 * sport
-			var k := 1.0 - exp(-TAU * fc * dt)
-			_filtre += k * (x - _filtre)
-			x = _filtre * (0.55 + 0.45 * _charge_lisse) * (1.0 + 0.7 * sport)
+			# deux pôles, peu résonants : 12 dB par octave, un moteur qui monte haut ne devient pas strident
+			var k := 2.0 * sin(PI * minf(fc, 2600.0) * dt)
+			_filtre += k * _bande
+			_bande += k * (x - _filtre - 1.1 * _bande)
+			# sous 70 Hz, aucun petit haut-parleur ne rend rien : ce grave-là prendrait toute la place et le ralenti ne s'entendrait pas
+			_sous_grave += k_grave * (_filtre - _sous_grave)
+			x = (_filtre - _sous_grave) * (0.95 - 0.05 * _charge_lisse) * (1.0 + 0.7 * sport)
 			# claquement du diesel : bruit aigu rythmé par les injections
 			if diesel:
 				x += _aigu * env * env * (0.12 + 0.18 * _charge_lisse)
@@ -217,10 +258,28 @@ func generer(n: int) -> PackedVector2Array:
 			_tour_roue += dt * v / 1.95
 			battement = 1.0 + 2.5 * pow(maxf(0.0, sin(_tour_roue * TAU)), 6.0)
 		x += _vent * minf(1.0, (v / 45.0) * (v / 45.0)) * 0.35 + _roul * minf(1.0, v / 25.0) * 0.9 * battement
-		if klaxon:
+		# les pneus sur la chaussée, entre 200 et 700 Hz : ce qu'on entend d'abord à 90 km/h
+		_pneu1 += 0.18 * (b - _pneu1)
+		_pneu2 += 0.055 * (_pneu1 - _pneu2)
+		x += (_pneu1 - _pneu2) * pneus * battement
+		# l'habitacle étouffe moteur, vent et pneus ; pas le klaxon ni les chocs
+		if a_bord or _dedans > 0.001:
+			_dedans += ((1.0 if a_bord else 0.0) - _dedans) * 0.001
+			_habitacle += k_habitacle * (x - _habitacle)
+			_habitacle2 += k_habitacle * (_habitacle - _habitacle2)
+			x = lerpf(x, _habitacle2 * 1.1, _dedans)
+		if klaxon or _klaxon > 0.001:
+			_klaxon += ((1.0 if klaxon else 0.0) - _klaxon) * 0.006
 			_phase_k1 += 415.0 * dt
 			_phase_k2 += 523.0 * dt
-			x += 0.18 * (signf(sin(TAU * _phase_k1)) + signf(sin(TAU * _phase_k2)))
+			x += 0.18 * _klaxon * (signf(sin(TAU * _phase_k1)) + signf(sin(TAU * _phase_k2)))
+		# choc : coup sourd, tôle qui se froisse, éclats
+		if _choc > 0.001:
+			_choc_t += dt
+			_choc_f += 0.22 * (b - _choc_f)
+			x += _choc * minf(1.0, _choc_t * 900.0) * (1.1 * sin(TAU * (62.0 + 50.0 * exp(-_choc_t * 30.0)) * _choc_t) * exp(-_choc_t * 14.0) + 3.2 * _choc_f * exp(-_choc_t * 10.0) + 0.5 * _aigu * exp(-_choc_t * 16.0))
+			if _choc_t > 0.6:
+				_choc = 0.0
 		x = clampf(x * 0.6, -1.0, 1.0)
 		tampon[i] = Vector2(x, x)
 	return tampon

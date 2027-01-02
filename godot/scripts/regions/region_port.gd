@@ -19,7 +19,7 @@ const ENTREPOTS: Array = [[1600, 150, 60, 40, 10, 0xc9c4b8], [1600, 215, 60, 40,
 
 ## js/45r1 : ZONES (mêmes valeurs).
 const ZONES: Array[Dictionary] = [
-	{"id": "garage9", "nom": "Garage Poids Lourds du Port", "court": "Garage du Port", "type": "garage", "x": 1650.0, "z": 470.0, "w": 30.0, "d": 22.0, "cote": "N", "H": 6.0, "mur": 0xb8b8b0, "toit": 0x4a5a6a, "enseigne": 0x1a6a9a, "texte": 0xffffff, "interieur": true, "np": 2, "sol": 0x70746e, "immo": true, "region": "port"},
+	{"id": "garage9", "derriere": 8.0, "nom": "Garage Poids Lourds du Port", "court": "Garage du Port", "type": "garage", "x": 1650.0, "z": 470.0, "w": 30.0, "d": 22.0, "cote": "N", "H": 6.0, "mur": 0xb8b8b0, "toit": 0x4a5a6a, "enseigne": 0x1a6a9a, "texte": 0xffffff, "interieur": true, "np": 2, "sol": 0x70746e, "immo": true, "region": "port"},
 	{"id": "pieces2", "nom": "Pièces Utilitaires du Port", "court": "Pièces Port", "type": "magasin", "x": 1650.0, "z": 395.0, "w": 22.0, "d": 16.0, "cote": "S", "H": 6.0, "mur": 0xe3d9b0, "toit": 0x8a3030, "enseigne": 0xd88a20, "texte": 0xffffff, "region": "port"},
 	{"id": "station_port", "nom": "Station du Port", "court": "Station du Port", "type": "station", "x": 1880.0, "z": 395.0, "w": 16.0, "d": 10.0, "cote": "S", "H": 4.2, "mur": 0xe6e6e0, "toit": 0x3a3f46, "enseigne": 0xc01818, "texte": 0xffffff, "region": "port"},
 	{"id": "loge7", "nom": "Logement de docker", "court": "Logement docker", "type": "logement", "x": 1725.0, "z": 520.0, "w": 12.0, "d": 10.0, "cote": "E", "H": 6.0, "mur": 0xc9b8a0, "toit": 0x7a4a3a, "enseigne": 0x3a5a7a, "texte": 0xffffff, "immo": true, "region": "port"},

@@ -45,12 +45,13 @@ func _barre() -> void:
 	_progres = ProgressBar.new()
 	_progres.max_value = 1.0
 	_progres.show_percentage = false
-	_progres.custom_minimum_size = Vector2(120, 10)
+	_progres.custom_minimum_size = Vector2(60, 10)
 	_progres.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_progres.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_pied.add_child(_progres)
 	bouton_pied("Trimestre suivant", func() -> void: avancer(1), true)
 	bouton_pied("Un an", func() -> void: avancer(4))
+	bouton_pied("Prochain événement", prochain_evenement).tooltip_text = "Passe les trimestres (cinq ans au plus) et s'arrête dès qu'il y a une décision, une baisse des ventes, un concurrent devant, une usine pleine, un modèle qui sort ou s'en va, ou un manque d'argent."
 	bouton_pied("Menu principal" if e.a_part() else "Retour en ville", fermer)
 	zone_aide(1)
 
@@ -75,6 +76,7 @@ func _a_l_ouverture() -> void:
 	super()
 	if is_inside_tree() and e:
 		actualiser()
+		_reselectionner.call_deferred()
 		_suite.call_deferred()
 
 
@@ -92,6 +94,8 @@ func _process(delta: float) -> void:
 ## Avance de `k` trimestres ; s'arrête à une course à voir, une décision à prendre ou une nouvelle grave (js/22 advance).
 func avancer(k: int) -> void:
 	var G := e.G
+	_arret = {}
+	_reprendre_ici = null
 	G.qt = 0.0
 	for i in k:
 		if G.over:
@@ -110,6 +114,39 @@ func avancer(k: int) -> void:
 	e.enregistrer()
 	actualiser()
 	_suite()
+
+
+var _arret := {}                  ## pourquoi le temps s'est arrêté (ProchainEvenementBE), montré en haut du quartier général jusqu'au trimestre suivant
+
+var _reprendre_ici: Control
+
+func prochain_evenement() -> void:
+	if e.G.over:
+		return
+	if int(e.G.negQ) > 0:             # déjà à découvert : un trimestre de plus peut être le dernier
+		confirmer("Votre trésorerie est négative : si elle l'est encore au prochain trimestre, c'est la faillite. Continuer quand même ?", "Continuer", _passer)
+		return
+	_passer()
+
+
+func _passer() -> void:
+	e.G.qt = 0.0
+	_arret = ProchainEvenementBE.avancer(e)
+	e.enregistrer()
+	_maj_barre()
+	var choisi := get_viewport().gui_get_focus_owner()
+	_reprendre_ici = choisi if choisi and _pied.is_ancestor_of(choisi) else null      # clavier, manette : on peut appuyer encore
+	choisir_onglet(0)
+	remplir(0)
+	(_onglets.get_tab_control(0) as ScrollContainer).scroll_vertical = 0
+	_reselectionner()
+	_suite()
+
+
+## La sélection revient au bouton du pied, même après la fenêtre qu'un évènement a ouverte.
+func _reselectionner() -> void:
+	if _reprendre_ici and is_instance_valid(_reprendre_ici) and _reprendre_ici.is_visible_in_tree():
+		_reprendre_ici.grab_focus()
 
 
 ## Fenêtres en attente, l'une après l'autre : journal d'un lancement, course, décision.
@@ -167,7 +204,13 @@ func a_faire() -> Array:
 	if not dev.is_empty() and prod.is_empty():
 		t.append({"t": "%s est en développement" % dev[0].name, "d": "Encore %d trimestre%s avant la sortie. « Trimestre suivant », en bas, fait avancer le temps." % [int(dev[0].devLeft), "s" if int(dev[0].devLeft) > 1 else ""]})
 	if prod.any(func(m: Dictionary) -> bool: return m.last != null and m.last.lim):
-		t.append({"t": "Votre usine tourne à plein", "d": "Des clients repartent sans voiture : agrandissez l'usine ou augmentez vos prix.", "b": ["Voir l'usine", _vers(3)]})
+		if G.build != null:
+			var reste := int(G.build.left)
+			t.append({"t": "Votre usine s'agrandit", "d": "Elle tourne à plein : la nouvelle sera prête dans %d trimestre%s. En attendant, vous pouvez augmenter vos prix." % [reste, "s" if reste > 1 else ""], "b": ["Voir ma gamme", _vers(1)]})
+		elif int(G.fac) + 1 >= (OutilsBE.table("FAC") as Array).size():
+			t.append({"t": "Votre usine tourne à plein", "d": "C'est déjà la plus grande : augmentez vos prix, des clients repartent sans voiture.", "b": ["Voir ma gamme", _vers(1)]})
+		else:
+			t.append({"t": "Votre usine tourne à plein", "d": "Des clients repartent sans voiture : agrandissez l'usine ou augmentez vos prix.", "b": ["Voir l'usine", _vers(3)]})
 	if not prod.is_empty() and prod.all(func(m: Dictionary) -> bool: return m.last != null and float(m.last.u) == 0.0):
 		t.append({"t": "Aucune vente ce trimestre", "d": "Votre prix est peut-être trop élevé, ou la voiture n'attire aucune clientèle. Comparez-la aux attentes dans la page Marché.", "b": ["Voir le marché", _vers(4)]})
 	if (G.resL as Array).size() < e.places_recherche() and not (G.models as Array).is_empty():
@@ -200,7 +243,7 @@ func a_faire() -> Array:
 func nouvelle_voiture() -> void:
 	var f := func() -> void:
 		if dessin().is_empty():
-			e.concevoir()
+			e.proposer()
 			reprendre()
 		else:
 			_choisir_depart()
@@ -227,7 +270,7 @@ func _choisir_depart() -> void:
 			montrer_remplacements(l)]], VERT)
 	p.carte(p.corps(), "Partir d'une page blanche", "Votre dessin reste au centre technique : il pourra servir pour une autre voiture.", [], [["Page blanche", func() -> void:
 		p.fermer()
-		e.concevoir()
+		e.proposer()
 		reprendre()]])
 	p.bouton_pied("Annuler", p.fermer, true)
 	Interface.ouvrir(p)
@@ -263,6 +306,9 @@ func _dernier_trimestre(o: Container) -> void:
 
 func _qg(o: Container) -> void:
 	var G := e.G
+	if not _arret.is_empty() and not G.over:
+		var n_ := int(_arret.n)
+		carte(o, "Arrêt : %s" % _arret.t, "%s%s\n%d trimestre%s passé%s." % [_arret.d, "\nAussi : %s." % " ; ".join(_arret.aussi) if not (_arret.aussi as Array).is_empty() else "", n_, "s" if n_ > 1 else "", "s" if n_ > 1 else ""], [], [], ORANGE)
 	if G.over and e.a_part():
 		carte_boutons(o, "Faillite %s" % OutilsBE.de(str(G.co)), "La trésorerie est restée négative deux trimestres de suite : la société est liquidée.", [], [["Fonder une nouvelle entreprise", func() -> void:
 			fermer()
@@ -284,6 +330,8 @@ func _qg(o: Container) -> void:
 				note(o, "Votre rang : %s constructeur sur %d." % [RivauxBE.rang(int(r.rank)), (cl.rows as Array).size()], Color.WHITE)
 	if not G.over and G.get("wiz") == null and not (G.models as Array).is_empty():
 		carte_boutons(o, "Bureau d'études", "Concevoir un modèle, étape par étape.", [], [["Nouvelle voiture", nouvelle_voiture]])
+	if e == car.marque and PaieFondateur.versee(car):
+		carte(o, "Ce que la marque vous verse", "", PaieFondateur.lignes(car), [], GRIS)
 	titre_section(o, "Actualités")
 	for x: Dictionary in (G.news as Array).slice(0, 8):
 		_nouvelle(o, x)
@@ -381,24 +429,27 @@ func _recherche(o: Container) -> void:
 		if l.is_empty():
 			continue
 		OutilsBE.trier(l, func(a: Dictionary, b: Dictionary) -> float: return float(a.y) - float(b.y))
-		titre_section(o, dom[1])
+		var sens_ := bloc(o, dom[1])
 		for t: Dictionary in l:
 			var id := str(t.id)
 			var deblo := ", ".join((t.u as Array).map(func(u: Array) -> String: return ConceptionBE.nom_choix(u[0], u[1])).filter(func(s: String) -> bool: return s != ""))
-			var d := str(t.d) + (" Débloque : %s." % deblo if deblo != "" else "")
+			var d := "Débloque : %s." % deblo if deblo != "" else str(t.d)
 			var sens := MotsReglagesBE.debloque(t.u)      # un débutant ne sait pas ce qu'il achète : le mot du métier, expliqué
-			if sens != "":
-				d += "\n" + sens
+			var plus := (str(t.d) if deblo != "" else "") + ("\n" + sens if sens != "" else "")
+			var ca: Control
 			if e.a_tech(id):
-				carte(o, "%s · %d" % [t.n, int(t.y)], d, [["Acquise", ""]], [], VERT)
+				ca = carte_boutons(o, "%s · %d" % [t.n, int(t.y)], d, [["Acquise", ""]], [], VERT)
 			elif (G.resL as Array).any(func(r: Dictionary) -> bool: return r.id == id):
-				carte(o, "%s · %d" % [t.n, int(t.y)], d, [["En cours", ""]], [], BLEU)
+				ca = carte_boutons(o, "%s · %d" % [t.n, int(t.y)], d, [["En cours", ""]], [], BLEU)
 			elif float(t.y) > float(G.y):
-				carte(o, "%s" % t.n, d, [["Inventée en %d" % int(t.y), ""]], [], GRIS)
+				ca = carte_boutons(o, "%s" % t.n, d, [["Inventée en %d" % int(t.y), ""]], [], GRIS)
+				sens_.call(ca.get_parent())           # pas encore possible : à lire, pas à choisir
 			else:
-				carte_boutons(o, "%s · %d" % [t.n, int(t.y)], d, [], [["Rechercher · %s · %d trim." % [e.argent(EntrepriseBE.cout_recherche(t, y)), EntrepriseBE.duree_recherche(t, y)], func() -> void:
+				ca = carte_boutons(o, "%s · %d" % [t.n, int(t.y)], d, [], [["Rechercher · %s · %d trim." % [e.argent(EntrepriseBE.cout_recherche(t, y)), EntrepriseBE.duree_recherche(t, y)], func() -> void:
 					_message = e.rechercher(id)
 					actualiser(), (G.resL as Array).size() < pl and not G.over]])
+			if plus.strip_edges() != "":
+				sens_.call(note(ca, plus.strip_edges()))
 
 
 # ═══════════ Usine et banque ═══════════
@@ -462,31 +513,52 @@ func _marche(o: Container) -> void:
 	titre_section(o, "Le marché en %d" % int(G.y))
 	tuiles(o, [["Voitures neuves par an", n(vol, -2), "marché perturbé cette année" if (OutilsBE.table("SHOCK") as Dictionary).has(str(int(G.y))) else ""], ["Concurrents", n(EntrepriseBE.val("NCOMP", y)), "marques en activité, dont %d constructeurs connus" % RivauxBE.vivants(e).size()],
 		["Voiture populaire", e.argent(EntrepriseBE.prix_repere(y)), "prix moyen, en %s" % EntrepriseBE.nom_monnaie(y)], ["Votre part", n(float(G.lastQ.units) * 4.0 / vol * 100.0, 2) + " %" if G.has("lastQ") else "—", "au dernier trimestre"]])
-	titre_section(o, "Ce que les clients attendent")
-	note(o, "Voiture moyenne de chaque clientèle en %d. Faire mieux attire les acheteurs ; les attentes montent chaque année." % int(G.y))
+	var clients := bloc(o, "Ce que les clients attendent")
+	note(o, "Voiture moyenne de chaque clientèle en %d : faites mieux pour l'attirer." % int(G.y))
 	var li := []
 	var segs: Array = OutilsBE.table("SEGS")
 	for i in segs.size():
 		var s: Dictionary = segs[i]
 		li.append(["%s : %s" % [s.n, _attentes(s, y)], n(float(parts[i]) * 100.0) + " %", n(EntrepriseBE.repere("P", y) * float(s.sp)) + " ch", n(EntrepriseBE.repere("V", y) * float(s.sv), -1) + " km/h", e.argent(EntrepriseBE.prix_repere(y, s))])
 	tableau(o, ["Clientèle et ce qui compte", "Part du marché", "Puissance", "Vitesse maxi", "Prix moyen"], li)
+	clients.call(note(o, "Les trois qualités citées sont celles qui pèsent le plus dans le choix de chaque clientèle. Puissance, vitesse et prix sont ceux de sa voiture moyenne ; ces attentes montent chaque année."))
 	_concurrents(o)
-	titre_section(o, "Réglementation")
+	var regles := bloc(o, "Réglementation")
 	var regs: Array = (OutilsBE.table("REGS") as Array).filter(func(r: Dictionary) -> bool: return float(r.ya) >= float(G.y))
 	if regs.is_empty():
 		note(o, "Toutes les normes connues sont en vigueur.")
 	for r: Dictionary in regs:
-		carte(o, r.n, "Exigé : %s. %s" % [r.need, "Pour toutes les voitures vendues à partir de %d." % int(r.y) if int(r.y) == int(r.ya) else "Nouveaux modèles à partir de %d, toutes les voitures vendues à partir de %d." % [int(r.y), int(r.ya)]], [], [], ORANGE)
+		var ca := carte(o, r.n, "Exigé : %s. %s" % [r.need, "Pour toutes les voitures vendues à partir de %d." % int(r.y) if int(r.y) == int(r.ya) else "Nouveaux modèles à partir de %d, toutes les voitures vendues à partir de %d." % [int(r.y), int(r.ya)]], [], [], ORANGE)
+		if float(r.y) > float(G.y) + 3.0:            # bientôt : il faut y penser pour la prochaine voiture ; plus tard : dans les détails
+			regles.call(ca)
+	if not regs.is_empty() and regs.all(func(r: Dictionary) -> bool: return float(r.y) > float(G.y) + 3.0):
+		note(o, "Rien de nouveau dans les trois ans ; la prochaine en %d." % int((regs[0] as Dictionary).y))
 	var nt: Array = (OutilsBE.table("TECHS") as Array).filter(func(t: Array) -> bool: return float(t[3]) > float(G.y) and float(t[3]) <= float(G.y) + 10.0).slice(0, 12)
-	titre_section(o, "Inventions à venir")
-	note(o, "Rien de prévu dans les dix ans." if nt.is_empty() else " · ".join(nt.map(func(t: Array) -> String: return "%s (%d)" % [t[2], int(t[3])])))
+	var inventions := bloc(o, "Inventions à venir")
+	if nt.is_empty():
+		note(o, "Rien de prévu dans les dix ans.")
+	else:
+		note(o, "%d dans les dix ans ; la prochaine : %s (%d)." % [nt.size(), nt[0][2], int(nt[0][3])])
+		inventions.call(note(o, " · ".join(nt.map(func(t: Array) -> String: return "%s (%d)" % [t[2], int(t[3])]))))
 
 
 func _concurrents(o: Container) -> void:
 	var G := e.G
 	var cl := RivauxBE.classement(e)
-	titre_section(o, "Concurrents")
-	note(o, "Classement par voitures vendues %s (part des %s voitures neuves du marché). Les petits constructeurs anonymes se partagent le reste : %s %%." % ["en %d" % (int(G.y) - 1) if cl.last else "depuis janvier %d" % int(G.y), n(cl.vol, -2), n(float(cl.others) * 100.0)])
+	var fiches := bloc(o, "Concurrents")
+	note(o, "Voitures vendues %s et part du marché." % ("en %d" % (int(G.y) - 1) if cl.last else "depuis janvier %d" % int(G.y)))
+	# à l'écran : les premiers, et nous avec nos voisins ; chaque constructeur et ses modèles dans les détails
+	var rangs := []
+	var mon_rang := 0
+	for r: Dictionary in cl.rows:
+		if r.has("me"):
+			mon_rang = int(r.rank)
+	for r: Dictionary in cl.rows:
+		if int(r.rank) <= 3 or absi(int(r.rank) - mon_rang) <= 1:
+			var c := VERT if r.has("me") else Color(0.93, 0.94, 0.96)
+			rangs.append([["%s   %s" % [RivauxBE.rang(int(r.rank)), r.name], c], [n(r.u), c], [n(float(r.share) * 100.0, 0 if float(r.share) >= 0.1 else 1) + " %", c]])
+	tableau(o, ["Constructeur", "Voitures", "Part"], rangs)
+	fiches.call(note(o, "Part des %s voitures neuves du marché. Les petits constructeurs anonymes se partagent le reste : %s %%." % [n(cl.vol, -2), n(float(cl.others) * 100.0)]))
 	for r: Dictionary in cl.rows:
 		var moi: bool = r.has("me")
 		var sous := "Votre entreprise" if moi else "%s · fondé en %d · %s · réputation %s" % [r.r.cn, int(r.r.y0), OutilsBE.t("RIV_POS", r.r.pos).n, n(r.r.rep)]
@@ -495,10 +567,10 @@ func _concurrents(o: Container) -> void:
 			var sg := EntrepriseBE.meilleure_clientele(m, e.date()) if moi else RivauxBE.clientele(m.seg)
 			li.append(["%s (%s)" % [m.name, str(sg.n).to_lower()], "%s ch · %s" % [n(m.met.P), e.argent(m.price)]])
 		var part := float(r.share)
-		carte(o, "%s   %s · %s %%" % [RivauxBE.rang(int(r.rank)), r.name, n(part * 100.0, 0 if part >= 0.1 else 1)], "%s · %s voitures" % [sous, n(r.u)], li, [], VERT if moi else Color(0, 0, 0, 0))
+		fiches.call(carte(o, "%s   %s · %s %%" % [RivauxBE.rang(int(r.rank)), r.name, n(part * 100.0, 0 if part >= 0.1 else 1)], "%s · %s voitures" % [sous, n(r.u)], li, [], VERT if moi else Color(0, 0, 0, 0)))
 	var morts: Array = (e.G.riv.dead as Array).slice(-8)
 	if not morts.is_empty():
-		note(o, "Constructeurs disparus : %s." % ", ".join(morts.map(func(d: Dictionary) -> String: return "%s (%d)" % [d.n, int(d.end)])))
+		fiches.call(note(o, "Constructeurs disparus : %s." % ", ".join(morts.map(func(d: Dictionary) -> String: return "%s (%d)" % [d.n, int(d.end)]))))
 
 
 # ═══════════ Marketing ═══════════
@@ -509,14 +581,14 @@ func _marketing(o: Container) -> void:
 	var y := e.date()
 	var prod := e.en_vente()
 	var b := MarketingBE.budget(e)
-	titre_section(o, "Notoriété de la marque")
+	var notoriete := bloc(o, "Notoriété de la marque")
 	jauge(o, float(m.N) / 100.0)
 	tuiles(o, [["Notoriété", n(m.N) + " / 100", "Marque très connue" if float(m.N) >= 60.0 else ("Marque connue" if float(m.N) >= 35.0 else "Marque peu connue")], ["Effet sur la demande", "× " + n(0.75 + 0.5 * float(m.N) / 100.0, 2), "de × 0,75 (inconnue) à × 1,25 (célèbre)"], ["Réputation", n(G.rep) + " / 100", "qualité perçue de vos voitures"]])
-	note(o, "La notoriété mesure à quel point on connaît votre marque ; la réputation, la qualité qu'on lui prête. Vos ventes, les salons et la publicité la font monter ; elle baisse lentement sans publicité. La publicité est utile mais jamais obligatoire.")
+	notoriete.call(note(o, "La notoriété mesure à quel point on connaît votre marque ; la réputation, la qualité qu'on lui prête. Vos ventes, les salons et la publicité la font monter ; elle baisse lentement sans publicité. La publicité est utile mais jamais obligatoire."))
 	if _message != "":
 		note(o, _message, ORANGE)
 		_message = ""
-	titre_section(o, "Publicité")
+	var pub := bloc(o, "Publicité")
 	var segs: Array = OutilsBE.table("SEGS")
 	var total := 0.0
 	for c: Dictionary in OutilsBE.table("MK_CH"):
@@ -531,11 +603,13 @@ func _marketing(o: Container) -> void:
 				touche.append(str(segs[i].n).to_lower())
 		if on:
 			total += float(c.c) * b
-		carte_boutons(o, c.n, "%s Efficacité %s · touche surtout : %s · %s par trimestre." % [c.d, "très forte" if pu >= 3.0 else ("forte" if pu >= 2.0 else ("moyenne" if pu >= 1.2 else "faible")), ", ".join(touche) if not touche.is_empty() else "peu de monde", e.argent(float(c.c) * b)], [],
+		var v := carte_boutons(o, c.n, "Efficacité %s · %s par trimestre" % ["très forte" if pu >= 3.0 else ("forte" if pu >= 2.0 else ("moyenne" if pu >= 1.2 else "faible")), e.argent(float(c.c) * b)], [],
 			[["%s : %s" % ["Arrêter" if on else "Lancer", str(c.n).to_lower()], func() -> void:
 				m.ch[k] = not on
 				rafraichir(), not G.over]], VERT if on else Color(0, 0, 0, 0))
-	note(o, "Budget actuel : %s par trimestre. Les coûts dépendent de l'époque et de la taille de votre chiffre d'affaires." % e.argent(total))
+		pub.call(note(v, "%s Touche surtout : %s." % [c.d, ", ".join(touche) if not touche.is_empty() else "peu de monde"]))
+	note(o, "Budget actuel : %s par trimestre." % e.argent(total))
+	pub.call(note(o, "Les coûts dépendent de l'époque et de la taille de votre chiffre d'affaires."))
 	if not prod.is_empty():
 		var cibles := [["Toute la marque", func() -> void:
 			m.target = 0
@@ -544,7 +618,8 @@ func _marketing(o: Container) -> void:
 			cibles.append([x.name, func() -> void:
 				m.target = int(x.id)
 				rafraichir(), true, int(m.target) == int(x.id)])
-		carte_boutons(o, "Cibler un modèle", "Un modèle ciblé gagne jusqu'à 15 % de demande auprès des clientèles touchées, mais la notoriété de la marque progresse 20 % moins vite.", [], cibles)
+		var vc := carte_boutons(o, "Cibler un modèle", "", [], cibles)
+		pub.call(note(vc, "Un modèle ciblé gagne jusqu'à 15 % de demande auprès des clientèles touchées, mais la notoriété de la marque progresse 20 % moins vite."))
 	titre_section(o, "Réseau de concessionnaires")
 	var perte := float(m.get("loss", 0.0)) if not prod.is_empty() else 0.0
 	tuiles(o, [["Points de vente", n(MarketingBE.points_de_vente(e)), ""], ["Capacité de vente", n(MarketingBE.capacite_reseau(e, y), -1) + " / an", "ventes au-delà : en partie perdues"], ["Entretien", e.argent(MarketingBE.charges_reseau(e, y)) + " / trim.", "charges du réseau"],
@@ -554,7 +629,8 @@ func _marketing(o: Container) -> void:
 		boutons_ligne(o, [["Passer à %s points de vente · %s" % [n(OutilsBE.table("MK_NET")[int(m.net) + 1]), e.argent(cr)], func() -> void:
 			_message = MarketingBE.agrandir_reseau(e)
 			actualiser(), not G.over]])
-	titre_section(o, "Salons automobiles")
+	var salons := bloc(o, "Salons automobiles")
+	var ouverts := 0
 	for s: Dictionary in OutilsBE.table("MK_SALONS"):
 		if int(G.y) < int(s.from):
 			continue
@@ -566,11 +642,17 @@ func _marketing(o: Container) -> void:
 				bt.append(["Présenter %s" % x.name, func() -> void:
 					_message = MarketingBE.exposer(e, s.id, x.id)
 					actualiser()])
-		carte_boutons(o, s.n, "%s Chaque année en %s. Stand : %s. %s" % [s.d, s.when, e.argent(MarketingBE.cout_salon(e, s)), "Présenté cette année." if fait else (("Ouvert ce trimestre." if not prod.is_empty() else "Ouvert ce trimestre : il faut un modèle en vente pour exposer.") if ouvert else "")], [], bt, VERT if fait else (ORANGE if ouvert else Color(0, 0, 0, 0)))
+		var vs := carte_boutons(o, s.n, "Stand : %s. %s" % [e.argent(MarketingBE.cout_salon(e, s)), "Présenté cette année." if fait else (("Ouvert ce trimestre." if not prod.is_empty() else "Ouvert ce trimestre : il faut un modèle en vente pour exposer.") if ouvert else "Chaque année en %s." % s.when)], [], bt, VERT if fait else (ORANGE if ouvert else Color(0, 0, 0, 0)))
+		salons.call(note(vs, "%s Chaque année en %s." % [s.d, s.when]))
+		ouverts += 1 if ouvert else 0
+		if not ouvert:                                # fermé : rien à décider ce trimestre
+			salons.call(vs.get_parent())
+	if ouverts == 0:
+		note(o, "Aucun salon ce trimestre.")
 	if not (m.log as Array).is_empty():
-		titre_section(o, "Décisions récentes")
+		var passees := bloc(o, "Décisions récentes")
 		for x: Dictionary in m.log:
-			carte(o, x.t, "%s %d · votre choix : %s." % [EntrepriseBE.TRIMESTRES[int(x.q)], int(x.y), x.c])
+			passees.call(carte(o, x.t, "%s %d · votre choix : %s." % [EntrepriseBE.TRIMESTRES[int(x.q)], int(x.y), x.c]))
 
 
 # ═══════════ Compétition ═══════════

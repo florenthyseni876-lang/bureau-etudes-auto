@@ -16,6 +16,7 @@ var moteur: MoteurBE              ## derniers calculs de `S` (voir calculer)
 var vehicule: VehiculeBE
 var usure := {"dmg": {}, "casse": {}, "pannes": {}}   ## fatigue, casse et pannes provoquées du prototype, communes au banc et à la piste (js/02 ui)
 var libre := false                ## bureau d'études libre (LibreBE) : ni époque, ni marque
+var cloture := Callable()        ## (année, bénéfice), à la fin de chaque année : la part du fondateur (PaieFondateur) ; vide hors de la carrière
 var graine := -1                  ## tests : ≥ 0 = suite de hasard reproductible
 var _reglage := false             ## fin de trimestre en cours (js/31 MK_HOOK) : les effets comptent à partir du trimestre suivant
 
@@ -620,6 +621,15 @@ func concevoir(modele: Dictionary = {}) -> void:
 	G.wiz = {"max": 0}
 
 
+## La voiture proposée au joueur : celle de `concevoir`, qui passe ses sept étapes sans rien y changer. De 1954 à 1959, l'époque impose des
+## flancs hauts et la roue dépassait de 2 mm : l'étape des trains roulants restait fermée. (À part : `concevoir` reste celui du web, comparé au chiffre près.)
+func proposer() -> void:
+	concevoir()
+	while float(S.rim) * 25.4 + 2.0 * float(S.tireW) * float(S.profile) / 100.0 > float(table("BODY")[S.body].tireMax) and float(S.tireW) > 125.0:
+		S.tireW = float(S.tireW) - 5.0
+	calculer()
+
+
 ## Part d'une voiture dessinée avant la fondation, au bureau d'études libre : ce qui n'est pas encore permis (année, recherche) est remplacé par
 ## ce que l'époque connaît de plus proche. Renvoie ce qui a changé : [« Carrosserie, « Châssis » : Monocoque carbone → Monocoque acier », …].
 ## Ni le budget ni les prix n'en dépendent.
@@ -848,10 +858,13 @@ func _ventes(y: float) -> void:
 
 func _nouvel_an() -> void:
 	(G.hist as Array).append({"y": G.y, "rev": G.acc.rev, "profit": G.acc.profit, "units": G.acc.units, "cash": G.cash, "rep": G.rep})
+	var benefice := float(G.acc.profit)
 	G.acc = {"rev": 0.0, "cost": 0.0, "units": 0.0, "profit": 0.0}
 	G.q = 0
 	G.y = int(G.y) + 1
 	var an := int(G.y)
+	if cloture.is_valid():
+		cloture.call(an - 1, benefice)
 	for h: Array in table("HIST"):
 		if int(h[0]) == an:
 			nouvelle_presse(h[1], h[2], "hist")

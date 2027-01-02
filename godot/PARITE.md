@@ -80,6 +80,9 @@ Plus rien.
 | Établi : jeter une pièce neuve d'un clic (`41`) | Une question avant : « Jeter » ou « Garder » ; rien pour les pièces usagées |
 | Garages des régions : 40 places de réserve, pleines dès l'achat (`59`) ; la file d'attente suit le joueur qui change de garage (`41`) | Même réserve que l'Atelier de la Rue Basse (70 places) ; ceux qui patientaient à l'ancien accueil ne suivent pas |
 | Fonder sa marque sans saisir de nom (`42`) ; voiture proposée au départ sans filtre à particules, donc invendable en 2026, et dit à la dernière étape seulement (`22`) ; actualité « Les pionniers » de 1900 lue en 2026 (`21`) ; le terrain reste « à vendre » une fois la marque installée | Un nom est demandé ; la voiture de départ respecte les normes de l'année, une norme oubliée se lit à l'étape où elle se corrige ; époque la plus proche ; panneau, porte et carte au nom de la marque |
+| Le fondateur ne touche rien : 0 € en ville, même avec une marque riche (`42`) | Accepté par le joueur : sa marque lui verse 4 000 € par semaine de ville, et à la clôture de chaque année 1 % du bénéfice (150 000 € au plus) moins 30 % ; rien pour une année de perte. Il garde ses garages ou un autre emploi en plus. Rien n'est versé si la marque n'avait plus de quoi payer un trimestre d'usine : la paie ne cause jamais de faillite. Partie de constructeur à part : rien |
+| Le terrain industriel reste nu jusqu'à la fondation (`42`, `45b`) | Accepté par le joueur : on peut le réserver pour 5 000 €, comptés dans les 48 000 € et rendus en entier si l'on renonce. Panneau au nom de la marque, fondations à 50 % de l'apport, charpente à 75 % ; une étape atteinte reste acquise. L'invité voit le chantier de l'hôte |
+| Le temps de la marque avance d'un trimestre ou d'un an (`22`) | Accepté par le joueur : en plus, « Prochain événement » passe les trimestres un par un (20 au plus) et s'arrête en disant pourquoi : décision ou course, ventes 15 % sous leur meilleur niveau depuis l'arrêt précédent, concurrent qui passe devant, usine pleine, modèle qui sort ou se retire, argent pour moins de deux trimestres de pertes |
 | Clients posés directement sur les ponts, une seule porte (`41`, `45c`) | Les clients arrivent par la rue, on conduit leur voiture sur le pont, chaque pont a sa porte ; mal placée deux fois de suite, la commande du pont propose « Faire placer la voiture », gratuitement (`PlacementPont`) |
 | Commandes tactiles, téléphone (`40`, `11`, `54-meca-gestion-telephone`, `52-meca-virage-tactile`) | Jeu Steam : clavier, souris et manette ; interface adaptée au Steam Deck |
 | Jeu à deux par PeerJS avec un code de 6 lettres (`56`) | Adresse et code, ou invitation Steam (préparée, jamais essayée avec le vrai Steam) |
@@ -88,6 +91,7 @@ Plus rien.
 | Le compte à rebours du refus d'obtempérer court toujours (`62`) | Accepté par le joueur : il attend pendant qu'on rentre au pas (10 km/h au plus) dans le garage où l'on travaille ou qui est à soi, ou à moins de 4,5 m de ses murs ; 20 s en tout par affaire, jamais pendant une poursuite ; s'arrêter lance le contrôle normal |
 | Toucher une patrouille vaut un refus d'obtempérer : 2 250 € et 10 points (`62`) | Sous 5,6 m/s de choc (20 km/h) : accrochage à 135 € et 2 points, sans refus d'obtempérer ; au-delà, comme le web |
 | Hors des rues, une voiture de police qui bute contre un mur y reste (`62i`) | Elle recule puis se dégage au ralenti (25 km/h) par où le joueur est passé, sans suivre un joueur qu'elle ne voit plus ; on la sème au moins aussi souvent (37 fuites simulées sur 108, 27 avant, `tests/fuite_police.gd`) |
+| Arrêté hors des rues, là où aucune voiture de police n'arrive, le contrôle ne finit jamais (`62`, `62i`) | Accepté par le joueur : au bout de 45 s sans qu'aucune n'approche à moins de 18 m, la police abandonne, comme si elle était semée : amende par courrier, 50 % plus chère. Sur la route (à moins de 9 m d'une voie), rien ne change |
 | Dormir ne change rien à une affaire en cours (`62`) | Une nuit ferme une affaire à une étoile, sans courrier ; à deux, chez l'hôte et chez l'invité. À partir de deux étoiles, comme le web |
 | Le joueur est fautif même si l'autre voiture lui fonce dessus (`62`) | Non, si l'essentiel du choc vient de l'autre ; et le choc d'une voiture de client n'est jamais le sien |
 | Diamètre de braquage calculé (`40p`) | Valeur de la fiche de chaque modèle |
@@ -104,8 +108,13 @@ Plus rien.
 
 - **Pleins phares** (ajout accepté par le joueur le 1er janvier) : L au clavier, croix ↑ à la manette, la nuit et au volant seulement ; témoin bleu ;
   ni amende ni règle nouvelle. Le web n'a que le croisement automatique.
+- **Stick précis** (manette ; décidé par le coordinateur le 2 janvier, à sentir par le joueur) : le regard au stick droit, à pied et au volant, part
+  de zéro au bord de la zone morte et atteint la même vitesse qu'avant à fond ; avant, il partait d'un coup à 22 degrés par seconde. Allumé par
+  défaut, réglable ; ni la direction, ni les pédales, ni les menus, ni la souris.
 - **Autobus en ville** (ajout accepté par le joueur le 1er janvier) : deux lignes de cinq arrêts, un à trois bus selon la qualité, de 5 h 30 à 23 h 30 ;
   aucun si la circulation est coupée. On ne monte pas à bord. Le web n'a pas de bus.
+- **Bruit de choc**, **souffle des portes du bus**, **moteurs de la circulation** (trois au plus, les plus proches) et **pas du joueur** : muets sur le web.
+- **Rétroviseur intérieur dessiné** : il montre le lieu et les véhicules qui suivent ; sur le web, la glace est grise hors poursuite.
 
 ## À deux : ce que l'invité ne peut pas faire dans l'atelier de l'hôte
 
@@ -137,7 +146,7 @@ Plus rien.
 | Compteurs, vues, sensation de vitesse | `40v`, `40s` | fait | `ui/compteur.gd`, `joueur/camera_jeu.gd` | conduite : ressenti, vitesse |
 | Cockpit et rétroviseur | `40c` | fait | `vehicule/habitacle.gd` | voitures : habitacle |
 | Son du moteur | `40w` | fait | `son/` | son |
-| Ambiance selon le lieu et l'heure, volumes | `40x` | fait | `son/` | son : couches, analyse du lieu |
+| Ambiance selon le lieu et l'heure, volumes | `40x` | fait : ville, pavillons, campagne, montagne, autoroute, port, commissariat, garage, concession, logement ; fontaines, terrasses, chantier | `son/` | son : lieux des régions, répétition |
 | Clavier, manette, réattribution des touches | `40e` | fait | `noyau/reglages.gd` | noyau, plateforme |
 | Tactile | `40` | écart voulu | — | — |
 
@@ -178,6 +187,8 @@ Plus rien.
 |---|---|---|---|---|
 | 66 modèles, carrosseries, châssis, habitacle, dessous | `44`, `44b`, `44c`, `44h`, `44u`, `44v` | fait | `scripts/voitures/` | voitures |
 | Garages de la ville, équipements | `45c`, `45g` | fait | `monde/garage.gd`, `garage_amenagement.gd` | monde : garages |
+| Places de la cour des garages à trois places : on remplit d'abord devant la porte, puis après elle ; la place de derrière ne sert qu'en dernier et recule de 3 m (2 m au Garage du Port) : aucune voiture ne se touche en arrivant ou en repartant. Même nombre de places qu'avant | `45c`, `45r` | écart voulu | `monde/garage.gd`, `garage_atelier.gd` | cour |
+| Départ du client quand sa voiture a le nez vers le garage (sur un pont, ou ressortie en marche arrière) : elle recule en tournant, puis prend la rue ; derrière la circulation arrêtée, un client attend au lieu d'être posé à sa place | `41` | écart voulu | `manoeuvre_auto.gd`, `conducteur_auto.gd`, `atelier.gd` | cour |
 | Concessions : bâtiments, halls, parkings | `45k` | fait | `monde/concession.gd` | carriere : concessions |
 | Vendeur, voitures neuves exposées, voitures à viser | `45k` | fait | `carriere/vitrines.gd` | concessions |
 | Qualité graphique | `45p` | fait | `noyau/reglages.gd` | noyau : réglages |

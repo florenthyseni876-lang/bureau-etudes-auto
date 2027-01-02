@@ -21,6 +21,7 @@ func _test_tue() -> Array:
 	var r := {}
 	var bilan := []
 	r.trente_secondes = _module().get("intervalle") == 30.0
+	var coupes := 0                    # tué pendant l'échange des fichiers, quelques microsecondes : un seul des deux existe, et c'est lui qu'on lit
 	for essai in 3:
 		var b := Partenaire.new()
 		add_child(b)
@@ -43,18 +44,21 @@ func _test_tue() -> Array:
 		while b.vivant():
 			await get_tree().process_frame
 		var d := Sauvegarde.lire_fichier("user://tests_second_joueur.json")
-		var secours: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://tests_second_joueur.json.bak"))
+		var coupe := not FileAccess.file_exists("user://tests_second_joueur.json") or not FileAccess.file_exists("user://tests_second_joueur.json.bak")
+		coupes += 1 if coupe else 0
+		var secours: Variant = null if coupe else JSON.parse_string(FileAccess.get_file_as_string("user://tests_second_joueur.json.bak"))
 		var argent := int(d.get("partie", {}).get("argent", 0))
 		var retard := (tue - int(dits.get(argent, 0))) / 1000.0
 		bilan.append(retard)
 		r["retard%d" % essai] = dits.has(argent) and retard < 2.0 + 0.8
-		r["secours%d" % essai] = secours is Dictionary and dits.has(int(secours.partie.argent)) and int(secours.partie.argent) < argent
+		r["secours%d" % essai] = coupe or secours is Dictionary and dits.has(int(secours.partie.argent)) and int(secours.partie.argent) < argent
 		b.queue_free()
 		# et cette partie se recharge
 		var garde := Sauvegarde.fichier
 		Sauvegarde.fichier = "user://tests_second_joueur.json"
 		r["relue%d" % essai] = Sauvegarde.charger() and int(Partie.argent) == argent
 		Sauvegarde.fichier = garde
+	r.copies = coupes < 2
 	return [r.values().all(func(x: bool) -> bool: return x), "%s · retards : %s s (intervalle 2 s dans ce test)" % [r, bilan.map(func(x: float) -> String: return "%.1f" % x)]]
 
 

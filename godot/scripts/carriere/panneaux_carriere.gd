@@ -46,13 +46,17 @@ static func carriere(car: Carriere) -> Panneau:
 	var paie := ""
 	if e.paie == "mois":
 		paie = "%s de paie à la semaine%s (prochaine paie : jour %d)" % [_e(float(e.sem)), ", plus %d %% de la main-d'œuvre" % int(float(e.part) * 100.0) if float(e.part) > 0.0 else "", ReglesCarriere.prochaine_paie(Partie.jour)]
+	elif e.id == "fondateur":
+		paie = "Votre marque vous paie chaque semaine, et vous verse une part de ses bénéfices chaque année."
 	elif e.id == "aucun":
 		paie = "Pas de salaire : présentez-vous au comptoir du Garage du Coin."
 	elif e.net:
 		paie = "Vous encaissez les factures moins les pièces ; " + ("charges %s par semaine" % _e(car.immo.semaine(str(e.zone))) if e.id == "proprio" else "loyer %s par jour" % _e(float(e.loyer) if float(e.loyer) > 0.0 else 120.0))
 	else:
 		paie = "%d %% de la main-d'œuvre de chaque voiture rendue" % int(float(e.part) * 100.0)
-	p.carte(o, str(e.nom), paie + ("\n" + _remuneration(str(e.id)) if _remuneration(str(e.id)) != "" else ""), [], [], ORANGE)
+	p.carte(o, str(e.nom), paie + ("\n" + _remuneration(str(e.id)) if _remuneration(str(e.id)) != "" else ""), PaieFondateur.lignes(car) if e.id == "fondateur" else [], [], ORANGE)
+	if e.id != "fondateur" and PaieFondateur.versee(car):
+		p.carte(o, "Fondateur %s" % OutilsBE.de(str(car.marque.G.co)), "Votre marque continue de vous payer.", PaieFondateur.lignes(car), [], ORANGE)
 	for z: String in car.garages_possedes():
 		var ici: bool = e.zone == z and (e.id == "patron" or e.id == "proprio")
 		var zz := z

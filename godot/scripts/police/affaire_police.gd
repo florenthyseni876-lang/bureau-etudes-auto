@@ -7,6 +7,7 @@ extends RefCounted
 ## de police, elle se range derrière) → marche (le policier va à la portière) → dialogue (coopérer, contester, s'excuser,
 ## puis l'avis) → retour (le policier regagne sa voiture) → fin. S'il ne s'arrête pas : poursuite (niveau 2). Hors de vue
 ## assez longtemps et hors de la zone de recherche : la police est semée, l'avis arrive par courrier, majoré de 50 %.
+## Arrêté hors des routes, là où aucune voiture n'arrive : elle abandonne au bout de 45 s, comme si elle était semée.
 ## La sanction est toujours une amende et des points : jamais de fourrière, d'immobilisation ni de réparation imposée.
 
 const SOMMATION := 12.0
@@ -133,7 +134,7 @@ func _poursuivre(dt: float, j: Dictionary) -> void:
 			else:
 				sommation = 3.0
 	if proche and vu:
-		if vitesse < 1.2 and d < 18.0:
+		if vitesse < 1.2 and d < PORTEE_CONTROLE:
 			_arreter(proche)
 			return
 		_lent = _lent + dt if vitesse < 2.5 and d < 9.0 else maxf(0.0, _lent - dt)
@@ -141,10 +142,30 @@ func _poursuivre(dt: float, j: Dictionary) -> void:
 			Interface.notifier("Vous êtes bloqué par la police.", "attention")
 			_arreter(proche)
 			return
+	if _inaccessible(dt, j, d):
+		_echapper(true)
+		return
 	if not vu:
 		var dehors: bool = zone.is_empty() or (j.p as Vector2).distance_to(zone.p) > zone.r
 		if (perdu > delai_fuite() and dehors) or perdu > 75.0:
 			_echapper()
+
+
+const PATIENCE := 45.0                  ## s : arrêté hors des routes sans qu'aucune voiture ne vienne à moins de PORTEE_CONTROLE
+const PORTEE_CONTROLE := 18.0           ## m
+const RUE := 9.0                        ## m d'une voie : sur la route, rien ne change, le contrôle y arrive toujours
+var _attente := 0.0                     ## depuis quand il attend là (s)
+var _ici := Vector2.INF                 ## où il s'est arrêté
+
+## Le joueur ne bouge plus, hors des routes, et personne n'arrive jusqu'à lui : vrai quand la police abandonne. (Règle voulue par le joueur : PARITE.md)
+func _inaccessible(dt: float, j: Dictionary, d: float) -> bool:
+	var p: Vector2 = j.p
+	if absf(j.v) > 1.2 or d < PORTEE_CONTROLE or _ici.distance_to(p) > 3.0 or not police.routes.proche(p, NAN, RUE, true).is_empty():
+		_attente = 0.0
+		_ici = p
+		return false
+	_attente += dt
+	return _attente >= PATIENCE
 
 
 const PAS_CHEZ_SOI := 10.0              ## km/h : on manœuvre, on ne s'enfuit pas
@@ -414,7 +435,7 @@ func repondre(choix: String) -> void:
 		Partie.prelever(montant, "Amende : " + str(motifs[0]))
 	Partie.emettre("police:avis", resultat.merged({"coopere": choix == "cooperer" and niveau == 1}))
 	panneau.fermer()
-	panneau = PanneauxPolice.avis(resultat, phrase, _conseils(), police.dossier.points)
+	panneau = PanneauxPolice.avis(resultat, phrase, _conseils(), police.dossier.points, PanneauxPolice.chez_ami(police.jeu) if montant > 0.0 else "")
 	Interface.ouvrir(panneau)
 
 
@@ -425,19 +446,21 @@ func _conseils() -> Array:
 	return []
 
 
-## La police a perdu le joueur : la plaque a été relevée, avis par courrier majoré de 50 %.
-func _echapper() -> void:
+## La police a perdu le joueur (ou ne peut pas l'atteindre) : la plaque a été relevée, avis par courrier majoré de 50 %.
+func _echapper(abandon := false) -> void:
 	# une voiture non conforme n'est sanctionnée que si la police arrête le joueur (demande du joueur) : rien par courrier
 	infractions = infractions.filter(func(i: Dictionary) -> bool: return i.type != "modifie")
 	if infractions.is_empty():
-		Interface.notifier("La police vous a perdu de vue.", "info")
+		Interface.notifier("Aucune voiture de police n'arrive jusqu'à vous : elle abandonne." if abandon else "La police vous a perdu de vue.", "info")
 		police.finir_affaire()
 		return
 	var tot := total()
 	police.dossier.dettes.append({"montant": roundf(tot.montant * 1.5), "points": tot.points, "jour": Partie.jour,
 		"motifs": tot.lignes.map(func(l: Dictionary) -> String: return l.texte)})
-	Interface.notifier("Vous avez semé la police… mais votre plaque a été relevée : l'amende arrivera par courrier, 50 % plus chère.", "attention")
-	police.alerter("SEMÉE", "Plaque relevée : l'amende arrivera par courrier")
+	var ami := PanneauxPolice.phrase_ami(police.jeu)
+	Interface.notifier("%s%s" % ["Aucune voiture de police n'arrive jusqu'à vous : elle abandonne, mais votre plaque a été relevée" if abandon else "Vous avez semé la police… mais votre plaque a été relevée",
+		" : l'amende arrivera par courrier, 50 % plus chère." if ami == "" else ". " + ami], "attention")
+	police.alerter("ABANDON" if abandon else "SEMÉE", "Plaque relevée" + (" : l'amende arrivera par courrier" if ami == "" else ""))
 	police.finir_affaire()
 
 
@@ -454,6 +477,8 @@ func clore() -> void:
 
 ## Une ligne pour l'écran : ce que fait la police, ce que le joueur doit faire.
 func texte_etat() -> String:
+	if _attente > 8.0 and (phase == "sommation" or phase == "poursuite"):
+		return "la police cherche un passage jusqu'à vous"
 	if phase == "sommation" and vu:
 		return "%srangez-vous et arrêtez-vous (%d s)" % ["contrôle (%s) : " % motif if motif != "" else "", maxi(0, ceili(sommation))]
 	if phase == "sommation" or phase == "poursuite":

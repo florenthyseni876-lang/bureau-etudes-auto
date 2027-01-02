@@ -71,6 +71,9 @@ clavier du joueur, ou les boutons de la manette dès qu'on s'en sert. Presque to
 | Menu | Échap | Start |
 | Afficher les performances | F3 | — |
 
+Regard à la manette : « Stick précis » (Échap → Réglages, allumé par défaut) tourne lentement pour une petite poussée, pour viser un écrou. Mesuré
+avec un joueur simulé seulement : il reste à le sentir sur une vraie manette.
+
 ## Essayer à deux, sur deux ordinateurs Windows
 
 Il faut la **même version du jeu** sur les deux ordinateurs (sinon le jeu dit lequel des deux est à mettre à jour), branchés à la **même box** (câble ou Wi-Fi, pas le Wi-Fi « invité »).
@@ -111,6 +114,9 @@ sont dans `tests/domaines/` ; un domaine seul : `… res://tests/lancer.tscn -- 
 | `outils/premier_quart.sh clavier\|manette [promotion\|voiture\|patron\|panne]` | joue un passage de la carrière comme un joueur, avec les vraies touches |
 | `outils/longue_seance.sh [--jours=30] [--trimestres=40]` | longue partie : le jeu ralentit-il, la mémoire monte-t-elle ? |
 | `outils/longue_a_deux.sh [--jours=5] [--metier=meca\|patron] [--theme=travail\|garage\|tuning\|police] [--reseau=degrade]` | deux vrais jeux, cinq jours ensemble, départs, fermetures et coupures : disent-ils la même chose, chaque paie arrive-t-elle une seule fois ? « degrade » : 150 ms, 3 % de pertes, paquets en désordre (11 min) |
+| `outils/fin_de_jeu.sh terrain\|usine1\|usine2\|garages\|1900\|…\|2000 [graine] [trimestres]` | la fin du jeu d'un bout à l'autre : fonder sa marque, la diriger par les vrais écrans, enregistrer et reprendre, puis trente jours en ville (1 à 3 min) |
+| `outils/reglages_marque.sh [ans] [courbes] [poche]` | essais de règles qui ne sont pas dans le jeu : marque moins riche (concurrents, vieillissement, coûts) et argent de poche du fondateur, quatre façons de jouer, deux usines, trois graines (1 à 2 min) |
+| `godot … res://tests/lancer.tscn -- --en-attente` | essais écrits d'avance des règles proposées au joueur (`tests/en_attente/`) : chacun échoue tant que la règle n'est pas dans le jeu ; jamais dans la suite |
 | `outils/longue_a_deux.sh --theme=reprise --parties=DOSSIER` | deux parties d'une version précédente (`hote/`, `invite/`) : relues sans rien perdre, puis reprises à deux |
 | `outils/bilan_patron.sh` | comptes d'un patron sur une semaine (jours 5 à 12) |
 | `outils/balayer_fermeture.sh` | ferme le jeu dans beaucoup de situations : il doit toujours se fermer |

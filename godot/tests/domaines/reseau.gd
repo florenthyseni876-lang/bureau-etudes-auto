@@ -566,10 +566,23 @@ func _test_siege() -> Array:
 	r.unis = await _a_deux(b)
 	var d: Dictionary = await chez_lui.call("")
 	r.nu = d.vue == "" and d.chantier and "à vendre" in d.nom and car.immo.usine == null
+	# l'hôte réserve le terrain : l'invité voit son chantier, puis l'étape suivante
+	car.c.emp = "ing"
+	Partie.argent = 20000.0
+	r.reserve = TerrainReserve.reserver(car, "Automobiles Vallon")
+	var chantier_vu := func(etape: int) -> bool:
+		var patience := Partenaire.patience(8.0)
+		while patience.call():
+			var vu: Dictionary = await b.dire("siege")
+			if vu.etape == etape and vu.nom == "Terrain réservé : Automobiles Vallon":
+				return true
+		return false
+	r.chantier_vu = await chantier_vu.call(1)
+	Partie.gagner(10000.0)
+	r.fondations_vues = await chantier_vu.call(2)
 	# l'hôte fonde la sienne pendant la visite
 	Partie.argent = 90000.0
 	jeu.atelier.reputation = 85.0
-	car.c.emp = "ing"
 	car.c.grade = 1
 	r.fondee = car.fonder_marque("Automobiles Vallon")
 	d = await chez_lui.call("Automobiles Vallon")

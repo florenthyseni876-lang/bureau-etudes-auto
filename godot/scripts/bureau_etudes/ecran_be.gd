@@ -109,9 +109,11 @@ func remplir(i: int) -> void:
 	var actif := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	var rang := -1
 	var texte_actif := ""
+	var bloc_actif := ""                   ## bouton « Détails » choisi : ils portent tous le même texte
 	if actif and o.is_ancestor_of(actif):
 		rang = _focalisables(o).find(actif)
 		texte_actif = (actif as Button).text if actif is Button else ""
+		bloc_actif = str(actif.get_meta("details", ""))
 	_boutons = _boutons.filter(func(b: Variant) -> bool: return is_instance_valid(b) and not o.is_ancestor_of(b))
 	for n in o.get_children():
 		o.remove_child(n)
@@ -122,7 +124,7 @@ func remplir(i: int) -> void:
 		var l := _focalisables(o)
 		var cible: Control = null
 		for c: Control in l:
-			if c is Button and (c as Button).text == texte_actif and texte_actif != "":
+			if str(c.get_meta("details", "")) == bloc_actif and c is Button and (c as Button).text == texte_actif and texte_actif != "":
 				cible = c
 				break
 		if cible == null and not l.is_empty():
@@ -155,6 +157,52 @@ func titre_section(o: Container, t: String, couleur := Color.WHITE) -> void:
 	o.add_child(l)
 
 
+var _ouverts := {}                ## blocs dont les détails sont ouverts : ils le restent quand la page se refait
+
+## Élément rangé dans les détails : visible s'ils sont ouverts, ou s'il sert en ce moment (`utile` : un réglage possible) ; jamais s'il est vide.
+func montrer_range(x: Control, utile := false, vide := false) -> void:
+	if utile or x.has_meta("utile"):
+		x.set_meta("utile", utile)
+	x.visible = not vide and (utile or bool(_ouverts.get(x.get_meta("bloc", ""), false))) and not (x is Label and (x as Label).text == "")
+
+
+## Titre d'un bloc avec, à droite, le bouton « Détails » : à l'écran ce qui sert à choisir, le reste un clic plus loin. `cacher(x)` y range un
+## élément, à sa place dans la page. Le bouton se retire si rien n'y est rangé. Rend cette fonction.
+func bloc(o: Container, t: String, cle := "", couleur := Color.WHITE) -> Callable:
+	var c := "%d·%s" % [onglet_courant(), cle if cle != "" else t]
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	o.add_child(h)
+	titre_section(h, t, couleur)
+	(h.get_child(0) as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ranges: Array[Control] = []
+	var b := Button.new()
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_ALL
+	b.set_meta("details", c)
+	b.add_theme_font_size_override("font_size", 14)
+	b.tooltip_text = "Explications et chiffres de « %s »." % t
+	b.visible = false
+	b.custom_minimum_size = Vector2(104, 32)
+	h.add_child(b)
+	_boutons.append(b)
+	var montrer := func(oui: bool) -> void:
+		_ouverts[c] = oui
+		b.text = "Détails ▾" if oui else "Détails ▸"
+		for x in ranges:
+			if is_instance_valid(x):
+				montrer_range(x, x.get_meta("utile", false))
+	b.set_pressed_no_signal(_ouverts.get(c, false))
+	b.toggled.connect(montrer)
+	montrer.call(b.button_pressed)
+	return func(x: Control) -> Control:
+		ranges.append(x)
+		x.set_meta("bloc", c)
+		montrer_range(x)
+		b.visible = true
+		return x
+
+
 func note(o: Container, t: String, c := Color(0.78, 0.8, 0.84)) -> Label:
 	var l := Label.new()
 	l.text = t
@@ -171,9 +219,9 @@ func mots_expliques(o: Container) -> void:
 	var lu := MotsBE.lu(o)
 	var l := Array(MotsBE.presents(lu)).filter(func(m: String) -> bool: return not lu.contains(m))
 	if not l.is_empty():
-		titre_section(o, "Les mots de cette page")
+		var cacher := bloc(o, "Les mots de cette page")
 		for t: String in l:
-			note(o, t)
+			cacher.call(note(o, t))
 
 
 ## Tuiles de chiffres : [[libellé, valeur, précision?, couleur?]…].

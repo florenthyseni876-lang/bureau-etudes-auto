@@ -156,7 +156,7 @@ func siege(nom := "") -> Dictionary:
 		car.c.emp = "ing"
 		car.c.grade = 1
 		car.fonder_marque(nom)
-	return {"vue": car.immo.usine.marque if car.immo.usine else "", "nom": Monde.zone("terrain").nom, "facade": car.immo.enseigne != null, "chantier": (jeu.ville.get_node("ChantierTerrain") as Node3D).visible}
+	return {"vue": car.immo.usine.marque if car.immo.usine else "", "nom": Monde.zone("terrain").nom, "etape": car.immo.chantier.etape if is_instance_valid(car.immo.chantier) else 0, "facade": car.immo.enseigne != null, "chantier": (jeu.ville.get_node("ChantierTerrain") as Node3D).visible}
 
 
 # ── atelier ──

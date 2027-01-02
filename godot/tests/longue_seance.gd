@@ -110,6 +110,7 @@ func _derouler() -> void:
 	for c in _oreilles:                       # une fonction anonyme branchée sur un nœud permanent retient ce script, et ceux qu'il nomme, à la fermeture
 		Partie.evenement.disconnect(c)
 	_oreilles.clear()
+	print("BLOCAGES : %d voiture(s) posée(s) de force par leur pilote" % ConducteurAuto.poses_de_force)
 	Fermeture.quitter(get_tree(), 0 if fautes.is_empty() else 1)
 
 
