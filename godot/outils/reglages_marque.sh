@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Essais de règles qui ne sont PAS dans le jeu : la marque moins riche (concurrents, vieillissement, coûts), et l'argent de poche du fondateur.
+# Combien gagne la marque selon le joueur : les vraies règles, celles du web, et chaque réglage seul ; la part versée au fondateur.
 #   outils/reglages_marque.sh [ans] [courbes] [poche]     (15 ans ; une à deux minutes)
 # Un réglage par ligne ci-dessous ; les valeurs sont expliquées en tête de tests/reglages_marque.gd. Trois graines par nombre.
 set -u
@@ -9,6 +9,7 @@ ANS=15; [[ "${1:-}" =~ ^[0-9]+$ ]] && { ANS=$1; shift; }
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
 REGLAGES=(
   "{\"aujourd'hui\":{}}"
+  '{"avant, comme le web":{"avant":true}}'
   '{"concurrents seuls":{"dominer":0.5}}'
   '{"vieillir seul":{"vieillir":2.0}}'
   '{"coûts seuls":{"fixes":2.5,"de":1,"a":3,"structure":0.05,"sursis":12}}'
