@@ -341,7 +341,9 @@ func _animer(entree: Dictionary, delta: float) -> void:
 	son.du_joueur = pilote
 	son.actif = pilote or not commande_externe.is_empty()
 	son.rpm = p.gmp.rpm if son.actif else 0.0
-	son.charge = clampf(float(entree.get("gaz", 0.0)), 0.0, 1.0)
+	# pied levé le temps d'un passage de rapport (js/40w) : c'est ce creux qu'on entend entre deux rapports
+	son.charge = clampf(float(entree.get("gaz", 0.0)), 0.0, 1.0) * (0.15 if p.gmp.en_passage > 0.0 else 1.0)
+	son.frein = clampf(-float(entree.get("gaz", 0.0)), 0.0, 1.0) if p.u > 0.4 else 0.0
 	son.vitesse = absf(p.u)
 	son.limiteur = not p.gmp.ev and p.gmp.rpm > p.gmp.rouge * 0.985 and float(entree.get("gaz", 0.0)) > 0.5
 	son.passage = p.gmp.en_passage > 0.0
