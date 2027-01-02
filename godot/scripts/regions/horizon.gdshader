@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 
 uniform vec3 teinte : source_color = vec3(0.6, 0.7, 0.8);
+uniform vec3 relief = vec3(0.0);    // vraies montagnes de la Corniche : cap, demi-largeur, force ; plus proches, elles cachent les collines de ce côté
 uniform float ampleur = 1.0;        // 0 au cœur de la ville, 1 dehors
 
 varying float v_haut;
@@ -45,6 +46,8 @@ void vertex() {
 	float poids = nord + ouest + sud + 0.25;
 	float h = (mont * nord + dome * (ouest + 0.25) + plat * sud) / poids;
 	h *= 1.4 * mix(1.0, 0.56, rang) * (1.0 - est * 0.97) * ampleur;
+	float ecart = abs(mod(a - relief.x + 3.14159, 6.28318) - 3.14159);
+	h *= 1.0 - relief.z * smoothstep(relief.y + 0.22, relief.y, ecart);
 	v_haut = UV.y;
 	v_angle = a;
 	v_rang = rang;

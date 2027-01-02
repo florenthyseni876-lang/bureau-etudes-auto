@@ -123,6 +123,10 @@ func _poursuite(delta: float) -> void:
 	# à petite vitesse, elle ne se range pas non plus dans une haie qu'on traverse
 	var q := PhysicsRayQueryParameters3D.create(cible, voulu, Outils3D.COUCHE_MURS | (Bocage.COUCHE_HAIES if absf(p.u) < 8.0 else 0))
 	var res := get_world_3d().direct_space_state.intersect_ray(q)
+	if res.is_empty():          # ni dans la caisse d'un camion arrêté derrière
+		q.collision_mask = Outils3D.COUCHE_VOITURES
+		q.exclude = [voiture.get_rid()]
+		res = get_world_3d().direct_space_state.intersect_ray(q)
 	if not res.is_empty():
 		voulu = (res.position as Vector3) + (cible - voulu).normalized() * 0.3
 	global_position = voulu if not _place else global_position.lerp(voulu, minf(1.0, delta * 12.0))

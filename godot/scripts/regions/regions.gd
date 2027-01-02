@@ -266,6 +266,8 @@ func _process(delta: float) -> void:
 	if _minuterie <= 0.0:
 		_minuterie = 0.25
 		_mettre_a_jour(p)
+		if RouteMaillage.materiau_route:
+			RouteMaillage.materiau_route.set_shader_parameter("retro", Partie.nuit if (get_parent() as Jeu).mode == "volant" else 0.0)
 	# hors de la ville, on voit plus loin (montagnes, mer) : le brouillard cache la coupure
 	if cam is CameraJeu:
 		var bord := maxf(absf(p.x), absf(p.y))
@@ -418,6 +420,11 @@ func _suivre_horizon(cam: Camera3D) -> void:
 	_horizon.scale = Vector3(r, r, r)
 	var env := (get_parent() as Jeu).ciel.environnement
 	(_horizon.material_override as ShaderMaterial).set_shader_parameter("ampleur", dehors)
+	# vers les vraies montagnes, pas de collines peintes : plus sombres que le relief dans la brume, elles flottaient devant le ciel
+	var ici := Vector2(cam.global_position.x, cam.global_position.z)
+	var vers := RegionMontagne.RELIEF.get_center() - ici
+	var large := PI if vers.length() < 420.0 else asin(420.0 / vers.length())
+	(_horizon.material_override as ShaderMaterial).set_shader_parameter("relief", Vector3(vers.angle(), large, smoothstep(cam.far + 100.0, cam.far - 300.0, vers.length())))
 	(_horizon.material_override as ShaderMaterial).set_shader_parameter("teinte", env.fog_light_color.lerp(Color(0.435, 0.5, 0.565), 0.25 * (1.0 - Partie.nuit)) * lerpf(1.0, 0.35, Partie.nuit))
 
 

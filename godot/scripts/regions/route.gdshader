@@ -1,12 +1,14 @@
 // Chaussées et trottoirs des régions (rubans fabriqués par RouteMaillage) : COLOR.rgb = teinte ; COLOR.a = matière :
 // 1 enrobé d'une route (UV = abscisse, écart à l'axe) ; 0,75 enrobé sans voies (cours, carrefours : UV = position) ;
-// 0,45 sentier usé dans l'herbe de la ville (UV = abscisse, écart à l'axe ; ruban de 2 m) ; 0,25 trottoir en dalles et sa bordure ; 0 matière unie (marquages, herbe du terre-plein, béton).
+// 0,45 sentier usé dans l'herbe de la ville (UV = abscisse, écart à l'axe ; ruban de 2 m) ; 0,25 trottoir en dalles et sa bordure ; 0,05 catadioptre ; 0 matière unie (marquages, herbe du terre-plein, béton).
 // Grain et nuances en projection monde : les morceaux voisins se raccordent sans couture.
 shader_type spatial;
 
 #include "res://scripts/monde/enrobe.gdshaderinc"
 
 uniform bool usure = true;        // qualité Basse : sans
+
+uniform float retro = 0.0;        // nuit, joueur au volant : marquages et catadioptres renvoient la lumière de ses phares
 
 varying vec3 pos_monde;
 
@@ -69,6 +71,13 @@ void fragment() {
 	} else {
 		c *= 0.92 + 0.08 * grain;
 		r = 0.7;
+	}
+	if (retro > 0.0 && COLOR.a < 0.1) {
+		// devant soi seulement, jusqu'à 200 m
+		float loin = -VERTEX.z;
+		float cone = smoothstep(0.75, 0.3, abs(VERTEX.x) / max(loin, 1.0)) * smoothstep(200.0, 110.0, loin) * smoothstep(5.0, 16.0, loin);
+		float blanc = smoothstep(0.55, 0.75, min(COLOR.r, min(COLOR.g, COLOR.b)));
+		EMISSION = retro * cone * (COLOR.a > 0.02 ? COLOR.rgb * 2.2 : c * blanc * 0.3);
 	}
 	ALBEDO = c;
 	ROUGHNESS = r;

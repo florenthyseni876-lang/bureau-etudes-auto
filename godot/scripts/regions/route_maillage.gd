@@ -257,6 +257,21 @@ func glissiere(ch: Chemin, o: float, s0: float, s1: float, debut: bool = false, 
 		var p := ch.pos(s, o + (0.1 if o > 0.0 else -0.1))
 		_poutre(st_metal, p - Vector2(0.06, 0), p + Vector2(0.06, 0), 0.0, 0.8, 0.1, Color(0.5, 0.52, 0.55))
 		s += 4.0
+	s = a0 + 8.0
+	while s < a1:
+		_catadioptre(ch.pos(s, o - signf(o) * 0.02), ch.tangente(s), 0.96)
+		s += 16.0
+
+
+const CATADIOPTRE := 0.05          ## matière (alpha) de route.gdshader
+
+## Petit réflecteur debout en travers de la route, vu des deux côtés.
+func _catadioptre(p: Vector2, sens: Vector2, y: float) -> void:
+	var t := sens.orthogonal() * 0.06
+	var q: Array[Vector3] = [Vector3(p.x - t.x, y - 0.08, p.y - t.y), Vector3(p.x + t.x, y - 0.08, p.y + t.y), Vector3(p.x + t.x, y + 0.08, p.y + t.y), Vector3(p.x - t.x, y + 0.08, p.y - t.y)]
+	var c := Color(0.95, 0.9, 0.75, CATADIOPTRE)
+	_quad(q[0], q[1], q[2], q[3], c)
+	_quad(q[3], q[2], q[1], q[0], c)
 
 
 ## Bout de muret en biseau, de a (pleine hauteur) à b (au sol).

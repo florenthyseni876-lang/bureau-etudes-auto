@@ -28,6 +28,8 @@ func tests() -> Array:
 		["Plan moyen : d'un point au hasard, l'horizon est coupé aux trois quarts avant 250 m ; aucune haie sur une route ni dans un bâtiment", _test_plan_moyen],
 		["Caméra de poursuite : jamais dans une haie, pleine ou traversable", _test_camera_haies],
 		["Haies, clôtures et bois : une voiture passe ou contourne partout, jamais enfermée", _test_enclos],
+		["Massif de la Corniche fermé sur ses bords : du dehors, on ne voit jamais le ciel au travers", _test_massif_ferme],
+		["Nuit au volant : marquages et catadioptres renvoient les phares ; éteints de jour et à pied", _test_retroreflexion],
 		["Semer une case de campagne (herbes, feuilles des haies) ne fait pas d'image longue", _test_cases_campagne, MESURE],
 		["Commerces, terrasses, bancs et abribus de chaque lieu, occupés à son approche", _test_commerces],
 		["Abords des routes : herbes, talus et panneaux jamais sur une chaussée", _test_abords],
@@ -1314,8 +1316,60 @@ func _test_camera_haies() -> Array:
 			var c := Vector2(cam.global_position.x, cam.global_position.z)
 			if c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b)) < larg * 0.4:
 				faux.append("caméra en %s" % c)
+	# un camion arrêté juste derrière : la caméra reste devant sa caisse
+	var camion := StaticBody3D.new()
+	camion.collision_layer = Outils3D.COUCHE_VOITURES
+	var caisse := CollisionShape3D.new()
+	caisse.shape = BoxShape3D.new()
+	(caisse.shape as BoxShape3D).size = Vector3(2.5, 4.0, 12.0)
+	camion.add_child(caisse)
+	jeu.add_child(camion)
+	camion.global_position = Vector3(900.0, 2.0, 700.0 - 2.5 - 1.5 - 6.0)
+	v.placer(Vector3(900.0, 0, 700.0), 0.0)
+	cam._initialise = false
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for k in 3:
+		cam._poursuite(1.0 / 60.0)
+	if cam.global_position.z < 700.0 - 4.0:
+		faux.append("caméra dans le camion (%.1f m derrière)" % (700.0 - cam.global_position.z))
+	camion.queue_free()
 	v.placer(Vector3(0, 0, Ville.VOIE), 0.0)
 	return [faux.is_empty() and essais[0] >= 20 and essais[1] >= 20, "%d haies de campagne, %d en bord de ville ; %d fautes %s" % [essais[0], essais[1], faux.size(), faux.slice(0, 4)]]
+
+
+func _test_massif_ferme() -> Array:
+	await _regions().preparer_autour(700.0, -1300.0, true)
+	var r := RegionMontagne.RELIEF
+	var pire := 0.0
+	var sommet := 0.0
+	for t in 101:
+		var u := t / 100.0
+		for p: Vector2 in [Vector2(r.position.x + 0.1, lerpf(r.position.y, r.end.y, u)), Vector2(lerpf(r.position.x, r.end.x, u), r.position.y + 0.1), Vector2(lerpf(r.position.x, r.end.x, u), r.end.y - 0.1)]:
+			if r.has_point(p):
+				pire = maxf(pire, RegionMontagne.hauteur(p.x, p.y))
+		for v in 21:
+			sommet = maxf(sommet, RegionMontagne.hauteur(lerpf(r.position.x + 1.0, r.end.x - 1.0, u), lerpf(r.position.y + 1.0, r.end.y - 1.0, v / 20.0)))
+	return [pire < 0.6 and sommet > 90.0, "%.1f m au plus sur les bords, %.0f m au sommet" % [pire, sommet]]
+
+
+func _test_retroreflexion() -> Array:
+	var v := jeu.voiture
+	var releves: Array[float] = []
+	var avant := Partie.minute
+	for cas: Array in [[1380.0, true], [1380.0, false], [720.0, true]]:
+		Partie.minute = cas[0]
+		jeu.ciel.regler_heure(cas[0])
+		if cas[1] and jeu.mode != "volant":
+			jeu.monter(v)
+		elif not cas[1] and jeu.mode == "volant":
+			v.placer(Vector3(0, 0, Ville.VOIE), 0.0)
+			jeu.descendre()
+		await _images(40)
+		releves.append(float(RouteMaillage.materiau_route.get_shader_parameter("retro")))
+	Partie.minute = avant
+	jeu.ciel.regler_heure(avant)
+	return [releves[0] > 0.9 and releves[1] == 0.0 and releves[2] < 0.05, "nuit au volant, nuit à pied, jour : %s" % [releves]]
 
 
 ## Le minimum de sept essais par case (une machine occupée ne l'est pas à chaque fois), routes cherchées à neuf comme à la première visite.

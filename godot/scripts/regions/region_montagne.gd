@@ -17,8 +17,8 @@ const NZ := 71
 const CHALETS: Array[Vector2] = [Vector2(585, -1395), Vector2(620, -1430), Vector2(548, -1470)]
 const BELVEDERE := Vector2(470, -1566)
 ## [x, z, rayon, hauteur]
-const SOMMETS: Array = [[470.0, -1450.0, 150.0, 125.0], [520.0, -1250.0, 120.0, 95.0], [440.0, -1640.0, 130.0, 150.0], [630.0, -1110.0, 90.0, 55.0],
-	[690.0, -1600.0, 100.0, 80.0], [430.0, -1080.0, 110.0, 110.0], [600.0, -1660.0, 90.0, 90.0]]
+const SOMMETS: Array = [[470.0, -1450.0, 150.0, 125.0], [520.0, -1250.0, 120.0, 95.0], [490.0, -1610.0, 130.0, 145.0], [630.0, -1110.0, 90.0, 55.0],
+	[690.0, -1600.0, 100.0, 80.0], [500.0, -1095.0, 120.0, 80.0], [600.0, -1660.0, 90.0, 90.0]]
 
 ## js/45r4 : ZONES (mêmes valeurs).
 const ZONES: Array[Dictionary] = [
@@ -118,6 +118,8 @@ static func _plat(p: Vector2, segments: Array) -> float:
 		k = minf(k, smoothstep(14.0, 40.0, p.distance_to(c)))
 	k = minf(k, smoothstep(30.0, 60.0, p.distance_to(BELVEDERE)))
 	k = minf(k, smoothstep(0.0, 30.0, maxf(860.0 - p.x, maxf(-1665.0 - p.y, p.y + 1535.0))))   # Port-Mistral
+	# au bord de la zone, la pente redescend au sol : coupée net, on voyait le ciel à travers la montagne depuis la RN et l'autoroute
+	k = minf(k, smoothstep(0.0, 75.0, minf(p.x - RELIEF.position.x, minf(p.y - RELIEF.position.y, RELIEF.end.y - p.y))))
 	return minf(k, smoothstep(0.0, 40.0, 975.0 - p.x))                                        # plage
 
 
