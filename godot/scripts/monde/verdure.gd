@@ -16,11 +16,13 @@ const ALLURE := 0.35            ## part du pied des murs plantée
 const CARREFOUR := 20.0         ## m autour d'un axe croisé : on doit voir venir
 const TROTTOIR_REGION := 2.8      ## m du bord de la chaussée au bord extérieur du trottoir d'une rue de région
 const DEVANT := 40.0            ## m laissés libres entre l'entrée d'un lieu et la rue
+const MARGE_MAX := 4.0          ## m : la plus grande marge demandée à `pelouse`
 
 var ville: Ville
 var _semis: Array[MultiMeshInstance3D] = []
 var _cases := {}                 ## Vector2i → un tampon par genre (PackedFloat32Array)
 var _batis := {}                 ## Vector2i → Array[Rect2]
+var _sols_ville := {}            ## de même : aménagements, dalles, entrées et seuils de la ville
 var _cultures := {}              ## de même : champs cultivés
 var _paves := {}                 ## de même : cours, allées et parvis des régions
 var _devants := {}               ## de même : devant les façades d'entrée, rien de plus haut que l'herbe
@@ -40,6 +42,9 @@ func _ready() -> void:
 		_ranger(_batis, r)
 	for r in ville.batiments.devants:
 		_ranger(_devants, r)
+	for l: Array[Rect2] in [ville.amenages, ville.dalles, ville.bateaux, ville.seuils]:
+		for r in l:
+			_ranger(_sols_ville, r, MARGE_MAX)
 	for q in Monde.zones():
 		var r := Monde.emprise(q)
 		_reserves.append(r.merge(Rect2(r.position - (q.n as Vector2) * DEVANT, r.size)))
@@ -141,9 +146,9 @@ func _lire_les_regions() -> void:
 	_lus = nb
 
 
-func _ranger(ou: Dictionary, r: Rect2) -> void:
-	var a := _case_de(r.position - Vector2.ONE * 2.0)
-	var b := _case_de(r.end + Vector2.ONE * 2.0)
+func _ranger(ou: Dictionary, r: Rect2, autour := 2.0) -> void:
+	var a := _case_de(r.position - Vector2.ONE * autour)
+	var b := _case_de(r.end + Vector2.ONE * autour)
 	for i in range(a.x, b.x + 1):
 		for j in range(a.y, b.y + 1):
 			var k := Vector2i(i, j)
@@ -171,10 +176,9 @@ func pelouse(p: Vector2, marge: float) -> bool:
 		for o: Vector2 in [Vector2.ZERO, Vector2(marge, 0), Vector2(-marge, 0), Vector2(0, marge), Vector2(0, -marge)]:
 			if ville.hauteur_sol(p.x + o.x, p.y + o.y) > 0.01:
 				return false
-		for l: Array[Rect2] in [ville.amenages, ville.dalles, ville.bateaux, ville.seuils]:
-			for r in l:
-				if r.grow(marge).has_point(p):
-					return false
+		for r: Rect2 in _sols_ville.get(_case_de(p), []):
+			if r.grow(marge).has_point(p):
+				return false
 		return true
 	for r: Rect2 in _paves.get(_case_de(p), []):
 		if r.grow(marge).has_point(p):
@@ -297,7 +301,7 @@ func _friche(case: Rect2, rng: RandomNumberGenerator, t: Array[PackedFloat32Arra
 	for essai in 90:
 		var p := case.position + Vector2(rng.randf(), rng.randf()) * CASE
 		var v := sin(p.x * 0.11 + 1.3 * sin(p.y * 0.063)) * sin(p.y * 0.127 + 1.1 * sin(p.x * 0.057))          # nappes d'une vingtaine de mètres
-		if v < 0.1 or champs.any(func(r: Rect2) -> bool: return r.grow(1.0).has_point(p)) or not pelouse(p, 4.0):
+		if v < 0.1 or champs.any(func(r: Rect2) -> bool: return r.grow(1.0).has_point(p)) or not pelouse(p, MARGE_MAX):
 			continue
 		if v > 0.45 and fourres < 2 and rng.randf() < 0.12 and not gene(p):
 			fourres += 1
