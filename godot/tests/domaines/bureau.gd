@@ -575,11 +575,15 @@ func _test_vingt_ans() -> Array:
 		MarketingBE.decider(e, 0)
 	ecran.actualiser()
 	await _images(30)
+	for h: Dictionary in e.G.hist:            # seule chose qui change en ville : sa part des bénéfices, chaque année (PaieFondateur)
+		ville[2] += float(PaieFondateur.part(float(h.profit))[1])
+	if absf(Partie.argent - float(ville[2])) < 1.0:
+		ville[2] = Partie.argent
 	if [Partie.jour, Partie.minute, Partie.argent, jeu.mode] != ville or not place.is_equal_approx(jeu.voiture.global_position):
 		err.append("la ville a bougé pendant ce temps : %s → %s" % [ville, [Partie.jour, Partie.minute, Partie.argent, jeu.mode]])
 	ecran.appuyer("Retour en ville")
 	await _images(3)
-	if Interface.bloque_le_jeu() or jeu.get_tree().paused or not jeu.hud.visible or Partie.argent != 4321.0:
+	if Interface.bloque_le_jeu() or jeu.get_tree().paused or not jeu.hud.visible or Partie.argent != ville[2]:
 		err.append("retour en ville : panneau %s, pause %s" % [Interface.bloque_le_jeu(), jeu.get_tree().paused])
 	# vrai fichier de partie, puis une partie neuve, puis chargement
 	var fichier := "user://test_marque.json"

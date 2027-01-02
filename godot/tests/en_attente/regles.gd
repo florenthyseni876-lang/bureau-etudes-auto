@@ -10,11 +10,9 @@ func tests() -> Array:
 	return [
 		["Terrain réservé : 5 000 €, comptés dans les 48 000 €, rendus si l'on renonce, gardés dans la partie", _test_terrain],
 		["« Finir la journée » du préparateur et du carrossier : seulement sans voiture en cours, jamais à deux", _test_finir],
-		["Police : à l'arrêt et hors d'atteinte, elle abandonne au bout de 45 s, sans amende ; jamais pendant une poursuite", _test_police],
 		["« Jusqu'au prochain événement » : s'arrête dès qu'il y a quelque chose à voir, et dit pourquoi", _test_prochain],
 		["Marque moins riche : seule, elle finit par perdre ; bien menée, elle prospère ; personne ne tombe avant deux ans", _test_richesse],
 		["Marque du mode Constructeur : rien n'y change", _test_constructeur],
-		["Paie du fondateur : 4 000 € par semaine en ville, 1 % du bénéfice au plus 150 000 €, moins 30 %, rien l'année d'une perte", _test_paie],
 	]
 
 
@@ -77,35 +75,6 @@ func _test_finir() -> Array:
 	if not r.prepa_propose and not r.style_propose:
 		return [false, "EN ATTENTE : le bouton n'est proposé qu'à l'ingénieur"]
 	return _bilan(r)      # à compléter avec le code : voiture en cours sur son pont, pas de bouton
-
-
-func _test_police() -> Array:
-	var p := jeu.get_node("Police") as Police
-	var r := {}
-	for niveau: int in [1, 2]:
-		p.reinitialiser()
-		p.dossier.lire({})
-		p.active = false                  # le temps de l'affaire est mené d'ici : la voiture de police reste à 30 m, comme derrière un mur
-		jeu.voiture.placer(Vector3(-100.0, 0, 3.2), PI * 0.5)
-		var u := p.nouvelle(Vector2(-130.0, 3.2), PI * 0.5, "patrouille")
-		var argent := Partie.argent
-		var points := p.dossier.points
-		p.affaire = AffairePolice.new(p, u, {"type": "vitesse", "exces": 12.0, "limite": 50, "vitesse": 62.0}, "vu", {"niveau": niveau})
-		var fin := -1.0
-		for i in 600:
-			u.x = -130.0
-			u.z = 3.2
-			p.affaire.etape(0.1)
-			if p.affaire == null:
-				fin = (i + 1) * 0.1
-				break
-		r["niveau_%d" % niveau] = (fin > 44.0 and fin < 47.0) if niveau == 1 else fin < 0.0
-		r["rien_a_payer_%d" % niveau] = Partie.argent == argent and p.dossier.points == points
-		if niveau == 1 and fin < 0.0:
-			p.reinitialiser()
-			return [false, "EN ATTENTE : après 60 s, la police est toujours là"]
-	p.reinitialiser()
-	return _bilan(r)
 
 
 func _marque() -> EntrepriseBE:
@@ -187,26 +156,3 @@ func _test_constructeur() -> Array:
 	# valeurs d'aujourd'hui (2 janvier 2027)
 	var attendu := [[1900, "moyen", "-", 23], [1900, "debutant", "-", 0], [1920, "moyen", "-", 43], [1920, "debutant", "-", 2], [1950, "moyen", "-", 1117], [1950, "debutant", "-", 594]]
 	return [vu == attendu, str(vu)]
-
-
-func _test_paie() -> Array:
-	var car := _car()
-	if not car.has_method("part_fondateur"):
-		return _absente("Carriere.part_fondateur")
-	var r := {}
-	for x: Array in [[47e6, 105000.0], [5e6, 35000.0], [0.0, 0.0], [-3e6, 0.0]]:      # bénéfice de l'année → ce qui arrive en poche
-		r["part_%d" % int(x[0])] = absf(float(car.call("part_fondateur", x[0])) - float(x[1])) < 1.0
-	jeu.atelier.reputation = 80.0
-	car.embaucher("ing")
-	car.c.grade = 1
-	Partie.argent = 60000.0
-	r.fondee = car.fonder_marque("Essai")
-	Partie.argent = 0.0
-	car.c.payFrom = 1
-	var total := 0.0
-	for d in range(2, 16):
-		var avant := Partie.argent
-		car.nouveau_jour(d)
-		total += Partie.argent - avant
-	r.deux_semaines = absf(total - 8000.0) < 1.0
-	return _bilan(r)

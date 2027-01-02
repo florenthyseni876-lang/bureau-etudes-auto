@@ -44,6 +44,7 @@ func tests() -> Array:
 		["Un salarié répare et rend une voiture, à l'horloge du jeu, sans un geste du joueur", _test_salarie_seul],
 		["Partie enregistrée avant la correction des minutes, relue : ni rattrapage, ni argent, salaire ou dépôt changé ; l'équipe reprend", _test_partie_ancienne],
 		["Fondateur : l'objectif suit sa marque, au siège, jusqu'à la faillite", _test_but_du_fondateur],
+		["Paie du fondateur : 4 000 € par semaine, 1 % du bénéfice plafonné et prélevé ; jamais de quoi causer une faillite ; partie relue", _test_paie_fondateur],
 		["Recruter : le jeu prévient quand il n'y a plus de pont pour un salarié de plus, sans l'interdire", _test_manque_de_ponts],
 		["Ma carrière : le joueur choisit son but, ou aucun ; enregistré ; un but atteint rend la main", _test_choisir_but],
 		["Entretien d'embauche : quatre échanges, puis décider ou continuer ; toutes les questions du web restent, la règle d'embauche aussi", _test_entretien_court],
@@ -1005,6 +1006,90 @@ func _test_dix_nuits() -> Array:
 
 
 ## La marque fondée : l'objectif suit ce qu'elle attend, au siège ; il n'y en avait plus aucun.
+func _test_paie_fondateur() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var r := {}
+	for x: Array in [[47e6, 105000.0], [15e6, 105000.0], [5e6, 35000.0], [0.0, 0.0], [-3e6, 0.0]]:
+		r["part_%d" % int(x[0])] = absf(float(PaieFondateur.part(x[0])[1]) - float(x[1])) < 1.0
+	car.nouveau_jour(8)
+	r.rien_sans_marque = PaieFondateur.lignes(car).is_empty()
+	jeu.atelier.reputation = 80.0
+	car.embaucher("ing")
+	car.c.grade = 1
+	Partie.argent = 60000.0
+	Partie.jour = 10
+	r.fondee = car.fonder_marque("Essai") and Partie.argent == 0.0
+	var e := car.marque
+	var tresor := float(e.G.cash)
+	for d in range(11, 23):                  # jours 15 (5 jours sur 7) et 22
+		car.nouveau_jour(d)
+	r.semaines = absf(Partie.argent - ReglesCarriere.paie_semaine(15, 4000.0, 10) - 4000.0) < 1.0 and Partie.argent < 7999.0 and Partie.argent > 5000.0
+	r.marque_paie = absf(tresor - float(e.G.cash) - Partie.argent) < 1.0
+	# une année bénéficiaire, par les vraies clôtures
+	e.graine = 7920
+	e.proposer()
+	e.lancer_modele("Modèle 1", ConceptionBE.prix_conseille(e))
+	e.G.wiz = null
+	var annees := []
+	for i in 12:
+		var avant := Partie.argent
+		e.trimestre()
+		if int(e.G.q) == 0:
+			var h: Dictionary = (e.G.hist as Array)[-1]
+			annees.append([int(float(h.profit) / 1e3), Partie.argent - avant])
+			r["an_%d" % annees.size()] = absf(Partie.argent - avant - float(PaieFondateur.part(h.profit)[1])) < 1.0
+		else:
+			r["trimestre_%d" % i] = Partie.argent == avant
+	r.une_part = annees.any(func(x: Array) -> bool: return x[1] > 30000.0)
+	r.dit = (e.G.news as Array).any(func(x: Dictionary) -> bool: return "Votre part des bénéfices" in x.t)
+	# là où il regarde son argent
+	var p := PanneauxCarriere.carriere(car)
+	var lu := MotsBE.lu(p)
+	r.carriere = "4\u202f000,00 € par semaine" in lu and "105\u202f000,00 €" in lu and "Votre argent" in lu and not "main-d'œuvre" in lu
+	Interface.fermer_tout()
+	# relue : la dernière part est connue, la clôture paie toujours ; garage gardé et autre emploi compris
+	car.lire(JSON.parse_string(JSON.stringify(car.ecrire())))
+	e = car.marque
+	r.relue = str(PaieFondateur.lignes(car)).contains("Reçu pour") and e.cloture.is_valid()
+	car.c.coin = true
+	car.embaucher("ventoux")
+	car.c.payFrom = 1
+	var argent := Partie.argent
+	car.nouveau_jour(29)
+	r.cumule = absf(Partie.argent - argent - 4000.0 - 800.0) < 1.0
+	# au bord du manque d'argent : rien de versé, et la faillite vient au même trimestre avec ou sans paie
+	e.G.cash = EntrepriseBE.charges_usine(int(e.G.fac), e.date()) / 4.0 + 3000.0
+	e.G.debt = 0.0
+	argent = Partie.argent
+	tresor = float(e.G.cash)
+	car.nouveau_jour(36)
+	r.refus = absf(Partie.argent - argent - 800.0) < 1.0 and float(e.G.cash) == tresor and "pas pu être versée" in str(PaieFondateur.lignes(car))
+	PaieFondateur.cloture(car, 2030, 9e6)
+	r.part_reduite = float(e.G.cash) >= tresor - 3001.0
+	var chutes := []
+	for paye: bool in [false, true]:
+		for depart: float in [1e7, 1.2e7, 2e7, 4e7]:
+			var x := EntrepriseBE.new()
+			x.graine = 7920
+			x.fonder({"co": "Essai", "y": 2026, "cash": depart, "debt": 0.0, "fac": 2, "rep": 42.0})
+			car.marque = x
+			if not paye:
+				x.cloture = Callable()
+			var t := 0
+			while not x.G.over and t < 60:
+				if paye:
+					for sem in 13:
+						PaieFondateur.semaine(car, 43)
+				x.trimestre()
+				t += 1
+			chutes.append(t)
+	r.pas_de_faillite_causee = chutes.slice(0, 4) == chutes.slice(4)
+	# partie de constructeur à part : personne à payer
+	r.a_part = not EntrepriseBE.new().cloture.is_valid()
+	var faux := r.keys().filter(func(k: String) -> bool: return not r[k])
+	return [faux.is_empty(), "faux : %s ; années (bénéfice k€, versé) %s ; faillites sans, puis avec paie : trimestres %s" % [faux, annees, chutes]]
+
+
 func _test_but_du_fondateur() -> Array:
 	var car := _devenir_patron()
 	var r := {}

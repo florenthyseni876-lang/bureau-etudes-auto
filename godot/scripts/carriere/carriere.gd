@@ -23,7 +23,10 @@ var immo: Immobilier   ## logements, garages, usines, voitures garées (js/52), 
 var logis: Logements   ## intérieurs des logements (js/52a)
 var usines: Usines     ## intérieurs des usines (js/52u)
 var gestion: Gestion   ## registre, rentabilité, tableau de bord (js/65), état dans c.pat.gest
-var marque: EntrepriseBE   ## sa marque de voitures (js/21, lot 13), état dans c.marque ; vide tant qu'elle n'est pas fondée
+var marque: EntrepriseBE:  ## sa marque de voitures (js/21, lot 13), état dans c.marque ; vide tant qu'elle n'est pas fondée
+	set(v):
+		marque = v
+		marque.cloture = _cloture_marque
 var noir: Noir         ## travail au noir dans la cour du studio (js/43), état dans c.noir
 
 
@@ -229,6 +232,8 @@ func fonder_marque(nom: String, usine := "") -> bool:
 	Partie.prelever(perso, "Apport au capital " + OutilsBE.de(nom))
 	c.loans = []
 	c.emp = "fondateur"
+	c.payFrom = jour()                     # premier salaire versé par sa marque au prorata (PaieFondateur)
+	c.paie_marque = {}
 	c.founded = nom
 	c.foundedIn = {"id": usine, "usine": str(i.nom) if usine != "" else "le terrain industriel", "fac": fac, "apport": perso, "investisseurs": investisseurs_annonces(perso, apport), "day": jour()}
 	marque.fonder({"co": nom, "y": annee_fondation(), "cash": perso + apport, "debt": dettes, "fac": fac, "rep": ReglesAtelier.rond(30.0 + clampf(reputation(), 0.0, 100.0) * 0.2)})
@@ -248,6 +253,10 @@ func installee() -> Array:
 	if marque.G.is_empty() or not c.get("foundedIn") is Dictionary:
 		return ["", ""]
 	return [str(marque.G.co), str(c.foundedIn.get("id", ""))]
+
+
+func _cloture_marque(an: int, benefice: float) -> void:
+	PaieFondateur.cloture(self, an, benefice)
 
 
 ## Oublie une marque en faillite.
@@ -546,6 +555,7 @@ func nouveau_jour(d: int) -> void:
 			c.stats.paid = int(c.stats.paid) + 1
 			Interface.notifier("Paie à la semaine : %s." % Partie.euros(montant), "bien")
 			Partie.emettre("carriere:paie", {"montant": montant})
+	PaieFondateur.semaine(self, d)
 	if (d - 1) % ReglesCarriere.PAYDAYS == 0:
 		c.payFrom = d
 	# formations

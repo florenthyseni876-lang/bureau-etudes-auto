@@ -290,6 +290,8 @@ func _qg(o: Container) -> void:
 				note(o, "Votre rang : %s constructeur sur %d." % [RivauxBE.rang(int(r.rank)), (cl.rows as Array).size()], Color.WHITE)
 	if not G.over and G.get("wiz") == null and not (G.models as Array).is_empty():
 		carte_boutons(o, "Bureau d'études", "Concevoir un modèle, étape par étape.", [], [["Nouvelle voiture", nouvelle_voiture]])
+	if e == car.marque and PaieFondateur.versee(car):
+		carte(o, "Ce que la marque vous verse", "", PaieFondateur.lignes(car), [], GRIS)
 	titre_section(o, "Actualités")
 	for x: Dictionary in (G.news as Array).slice(0, 8):
 		_nouvelle(o, x)
