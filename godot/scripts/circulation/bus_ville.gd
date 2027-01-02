@@ -32,6 +32,7 @@ class Ligne:
 	var numero := ""
 	var longueur := 0.0
 	var morceaux: Array[Dictionary] = []      ## {s, l, p, t} droite, ou {s, l, c, r, t} virage
+	var virages: Array[Dictionary] = []       ## ceux des carrefours où l'on tourne
 	var carrefours: Array[Dictionary] = []    ## {s (milieu du carrefour), ligne (s du pare-chocs à la ligne d'arrêt), plan, o, k, ax, dir, c}
 	var arrets: Array[Dictionary] = []        ## {nom, s (pare-chocs avant à l'arrêt)}
 	var entrees: Array[Vector2] = []          ## tronçons à laisser libres (portes de garage)
@@ -63,6 +64,7 @@ class Ligne:
 			s += RAYON * PI * 0.5
 		longueur = s
 		carrefours.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.ligne < y.ligne)
+		virages.assign(carrefours.filter(func(k: Dictionary) -> bool: return k.plan == "g"))
 
 
 	## Point et cap de la voie à l'abscisse s.
@@ -80,7 +82,12 @@ class Ligne:
 
 	func en_virage(s: float) -> bool:
 		s = fposmod(s, longueur)
-		return morceaux.any(func(m: Dictionary) -> bool: return m.has("c") and s >= m.s and s < m.s + m.l)
+		for k in range(1, 8, 2):                # une droite, un virage…
+			if s < morceaux[k].s:
+				return false
+			if s < morceaux[k].s + morceaux[k].l:
+				return true
+		return false
 
 
 	## Abscisse, sur les lignes droites, du point de la voie en face de p ; −1 s'il est à plus de `portee` ou à gauche de la voie.
@@ -191,6 +198,7 @@ func _retirer(b: Dictionary) -> void:
 	(b.corps_solide as CorpsBusVille).bus = {}
 	(b.corps_solide as CorpsBusVille).collision_layer = 0
 	b.clear()
+	circ.regrouper()
 
 
 ## Pose un bus, l'essieu avant à l'abscisse s.
@@ -212,18 +220,26 @@ func poser(rang: int, s: float) -> Dictionary:
 	var g := lignes[rang]
 	var b := {"ligne": g, "s": fposmod(s, g.longueur), "v": 0.0, "L": CorpsBus.L, "W": CorpsBus.W, "roule": 0.0, "frein": false, "depasse": false, "etat": "bus", "lo": VOIE,
 		"modele": {"id": "bus", "masse": 14000.0, "H": CorpsBus.H}, "couleur": (ArretsBus.LIGNES[rang].couleur as Color).srgb_to_linear(), "lourd": true, "a_l_arret": false, "decale": 0.0, "decale_reste": 0.0, "decale_voulu": 0.0,
-		"t": 0.0, "attente": 0.0, "servi": -1, "i": 1000 + bus.size(), "corps": 0, "attend": false, "immobile": 0.0, "pourquoi": "", "cligne": 0, "patience": 0.0, "contourne": false, "pente": 0.14, "klaxon_t": 0.0, "engage": false}
+		"t": 0.0, "attente": 0.0, "servi": -1, "i": 1000 + bus.size(), "corps": 0, "attend": false, "immobile": 0.0, "pourquoi": "", "cligne": 0, "patience": 0.0, "tourne": {}, "tourne_d": 1.0, "contourne": false, "pente": 0.14, "klaxon_t": 0.0, "engage": false}
 	var q := g.au(b.s - EMPATTEMENT)
 	b.ar = q[0] + Vector2(-q[1].y, q[1].x) * g.rangement(b.s - EMPATTEMENT)
 	b.corps_solide = libre
 	libre.bus = b
 	_placer(b)
 	bus.append(b)
+	circ.regrouper()
 	return b
 
 
 func _placer(b: Dictionary) -> void:
 	var g: Ligne = b.ligne
+	# le carrefour où il tourne, et où il en est de sa ligne d'arrêt : lu par chaque voiture et chaque piéton qui s'en approche
+	b.tourne_d = 1.0
+	for k in g.virages:
+		var d := g.jusqua(b.s + PORTE_A_FAUX, k.ligne, true)
+		if d < 0.0 and d > -36.0:
+			b.tourne = k
+			b.tourne_d = d
 	var q := g.au(b.s)
 	b.lo = VOIE + g.rangement(b.s) - b.decale
 	var av: Vector2 = q[0] + Vector2(-q[1].y, q[1].x) * (b.lo - VOIE)
@@ -374,7 +390,13 @@ func _avancer(b: Dictionary, dt: float) -> void:
 			lim = vs
 			pourquoi = ["voiture", "pieton", "joueur", "joueur-voiture"][q[5]]
 	# la file est arrêtée, ou s'arrêterait là : pas devant une porte
-	if not virage and g.entrees.any(func(e: Vector2) -> bool: return g.jusqua(nez, e.x) < 45.0):
+	var porte := false
+	if not virage:
+		for e in g.entrees:
+			if g.jusqua(nez, e.x) < 45.0:
+				porte = true
+				break
+	if porte:
 		var bout := _bout_de_file(b, h)
 		var avant_porte := _sans_boucher(g, nez, bout) if bout > 0.0 else INF
 		if avant_porte < bout and b.v * b.v / 7.0 <= avant_porte + 0.5 and _pour(avant_porte) < lim:      # engagé trop vite pour s'arrêter avant : il passe
@@ -447,23 +469,16 @@ func _passage_pris(k: Dictionary) -> bool:
 ## Un bus (autre que `sauf`) a-t-il passé sa ligne pour tourner au carrefour de centre C, sans en être sorti ?
 func tourne_au(C: Vector2, sauf: Dictionary) -> bool:
 	for b in bus:
-		if not is_same(b, sauf):
-			for k in (b.ligne as Ligne).carrefours:
-				if k.plan == "g" and k.coin == C:
-					var d: float = b.ligne.jusqua(b.s + PORTE_A_FAUX, k.ligne, true)
-					if d < -0.2 and d > -32.0:
-						return true
+		if b.tourne_d < -0.2 and b.tourne_d > -32.0 and b.tourne.coin == C and not is_same(b, sauf):
+			return true
 	return false
 
 
 ## Un bus a-t-il commencé à tourner vers ce passage piétons ? Les piétons au bord le laissent passer.
 func tourne_vers(arete: int) -> bool:
 	for b in bus:
-		for k in (b.ligne as Ligne).carrefours:
-			if k.passage == arete:
-				var d: float = b.ligne.jusqua(b.s + PORTE_A_FAUX, k.ligne, true)
-				if d < 0.0 and d > -36.0:
-					return true
+		if b.tourne_d < 0.0 and b.tourne_d > -36.0 and b.tourne.passage == arete:
+			return true
 	return false
 
 
@@ -471,13 +486,14 @@ func tourne_vers(arete: int) -> bool:
 ## suivant, et derrière la ligne si le feu n'est pas vert.
 func _bout_de_file(b: Dictionary, h: Vector2) -> float:
 	var file := []
-	for q: Dictionary in circ.voitures + circ.supplement + bus:
-		if not q.get("on", true) or is_same(q, b):
-			continue
-		var rel := Vector2(q.x - b.x, q.z - b.z)
-		var f := rel.dot(h)
-		if f > 0.0 and f < 150.0 and absf(rel.dot(h.orthogonal())) < 2.0:
-			file.append([f, q])
+	var c := h.orthogonal()
+	for liste: Array in [circ.voitures, circ._gros]:
+		for q: Dictionary in liste:
+			var dx: float = q.x - b.x
+			var dz: float = q.z - b.z
+			var f := dx * h.x + dz * h.y
+			if f > 0.0 and f < 150.0 and absf(dx * c.x + dz * c.y) < 2.0 and q.get("on", true) and not is_same(q, b):
+				file.append([f, q])
 	file.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
 	var g: Ligne = b.ligne
 	var limite := INF

@@ -764,6 +764,7 @@ func _hall(q: Dictionary) -> void:
 	(Regions.instance.get_parent() as Jeu).ville.guichets[q.id] = HallVitre.guichet_monde(h, g)
 	await Outils3D.fusionner_par_tranches(h)
 	if not Regions.ferme():
+		HallVitre.inscrire(h)
 		h.visible = true
 
 

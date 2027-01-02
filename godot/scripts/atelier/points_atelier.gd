@@ -97,6 +97,7 @@ static func points_de_voiture(a: Atelier, o: Dictionary, v: Voiture) -> void:
 			a.basculer_capot(o))
 	i_capot.visible = func() -> bool: return en_travail.call() and not a.leve(o)
 	i_capot.rayon = 0.45
+	i_capot.fenetre = func() -> bool: return int(o.st.capot) == 1 and not fini.call()
 	inter.ajouter(i_capot)
 	# habitacle : pièces de l'habitacle, valise, travail automatique, rendre la voiture
 	var p_cab: Node3D = mk.call("habitacle", c.suspendu, Vector3(c.W * 0.5 + 0.02, 0.95, 0.15))
@@ -105,6 +106,7 @@ static func points_de_voiture(a: Atelier, o: Dictionary, v: Voiture) -> void:
 		PanneauxAtelier.point(a, o, "cabine"))
 	i_cab.visible = en_travail
 	i_cab.rayon = 0.4
+	i_cab.fenetre = func() -> bool: return true
 	inter.ajouter(i_cab)
 	# dessous : seulement pont levé
 	# vers l'arrière : il ne prend pas la visée des gestes du carter et du filtre, à l'avant
@@ -114,6 +116,7 @@ static func points_de_voiture(a: Atelier, o: Dictionary, v: Voiture) -> void:
 		PanneauxAtelier.point(a, o, "dessous"))
 	i_dessous.visible = func() -> bool: return en_travail.call() and a.leve(o)
 	i_dessous.rayon = 0.35
+	i_dessous.fenetre = func() -> bool: return true
 	i_dessous.portee = 3.0
 	inter.ajouter(i_dessous)
 	# roues : déposer, reposer, freins et suspension
@@ -125,5 +128,6 @@ static func points_de_voiture(a: Atelier, o: Dictionary, v: Voiture) -> void:
 			PanneauxAtelier.point(a, o, ax))
 		i_roue.visible = en_travail
 		i_roue.rayon = 0.35
+		i_roue.fenetre = func() -> bool: return true
 		i_roue.portee = 3.0
 		inter.ajouter(i_roue)

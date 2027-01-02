@@ -14,6 +14,8 @@ uniform bool usure = true;        // qualité Basse : sans
 
 uniform float nuit : hint_range(0.0, 1.0) = 0.0;   // 0 = plein jour, 1 = nuit noire (fenêtres allumées)
 
+uniform float heure = 21.0;       // 0..24 : qui est encore levé, quels commerces sont ouverts
+
 uniform sampler2D noms : filter_linear_mipmap_anisotropic, repeat_disable;    // Devantures.planche
 
 varying vec3 pos_monde;
@@ -35,6 +37,27 @@ void vertex() {
 	pos_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	normale_monde = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	donnees = vec4(UV, UV2);
+}
+
+// Part des logements éclairés : la soirée, puis on se couche ; quelques lève-tôt.
+float logements_eclaires(float h) {
+	if (h < 5.0) {
+		return mix(0.12, 0.04, smoothstep(0.0, 2.0, h));
+	}
+	if (h < 12.0) {
+		return mix(0.04, 0.42, smoothstep(5.0, 7.5, h));
+	}
+	return mix(0.62, 0.12, smoothstep(21.0, 24.0, h));
+}
+
+// Bureaux : on part entre 18 h et 20 h 30, le ménage ensuite, presque rien la nuit.
+float bureaux_eclaires(float h) {
+	return h > 12.0 ? mix(mix(0.62, 0.16, smoothstep(18.0, 20.5, h)), 0.04, smoothstep(21.5, 23.0, h)) : mix(0.04, 0.5, smoothstep(6.0, 8.5, h));
+}
+
+// Un commerce ferme entre 19 h 20 et 20 h, un café entre 22 h 30 et 23 h ; ouverture vers 8 h (7 h pour un café).
+bool commerce_ouvert(float h, bool cafe, float tirage) {
+	return cafe ? h > 6.7 + 0.5 * tirage && h < 22.5 + 0.5 * tirage : h > 7.7 + 0.7 * tirage && h < 19.33 + 0.66 * tirage;
 }
 
 // Teinte d'un article : la couleur du magasin, du blanc cassé, du bois ou du sombre (jamais l'arc-en-ciel).
@@ -199,7 +222,7 @@ void fragment() {
 		vec3 fond = vec3(floor(f / 65536.0), mod(floor(f / 256.0), 256.0), mod(f, 256.0)) / 255.0;
 		albedo = mix(fond, teinte, encre) * (0.92 + 0.08 * bruit(pos_monde.xz * 3.0 + h * 5.0));
 		rugosite = 0.88;
-		emission = teinte * encre * 1.2 * nuit;
+		emission = teinte * encre * 1.2 * nuit * ((heure > 23.0 || heure < 6.5) ? 0.12 : 1.0);      // enseignes coupées à 23 h
 	} else if (style == 6) {
 		// commerce : menuiserie peinte, porte vitrée, vitrine et intérieur vu à travers
 		float graine = floor(code / 10000.0);
@@ -229,11 +252,22 @@ void fragment() {
 			vec3 droite = vec3(n.z, 0.0, -n.x);
 			vec3 vue = normalize(pos_monde - CAMERA_POSITION_WORLD);
 			vec3 dedans = boutique_interieure(v, vec3(dot(vue, droite), vue.y, -dot(vue, n)), l, genre, graine, boutique);
-			float ouvert = mix(1.0, step(0.3, hash(vec2(genre, graine))), nuit);
-			albedo = dedans * 0.12;
-			emission = dedans * mix(vec3(0.26), vec3(1.0, 0.84, 0.62) * 0.9, nuit) * mix(0.06, 1.0, ouvert);
-			rugosite = 0.05;
-			metal = 0.12;
+			float tirage = hash(vec2(genre, graine));
+			bool ouvert = commerce_ouvert(heure, boutique, tirage);
+			if (!ouvert && !boutique && hash(vec2(graine + 3.0, genre)) < 0.55) {
+				// rideau métallique baissé : lames de 11 cm, barre de seuil
+				float lame = fract(v.y / 0.11);
+				float net = 1.0 - smoothstep(0.15, 0.6, pixel / 0.11);
+				albedo = mix(vec3(0.34, 0.35, 0.36), teinte * 0.6 + 0.1, 0.25) * mix(0.87, 0.72 + 0.3 * smoothstep(0.0, 0.5, lame) - 0.3 * step(0.9, lame), net);
+				rugosite = 0.5;
+				metal = 0.3;
+			} else {
+				// fermé : la vitrine reste éclairée doucement jusqu'à 23 h, puis une veilleuse
+				albedo = dedans * 0.12;
+				emission = dedans * mix(vec3(0.26), vec3(1.0, 0.84, 0.62) * 0.9, nuit) * (ouvert ? 1.0 : mix(0.45, heure > 12.0 && heure < 23.0 ? 0.3 : 0.07, nuit));
+				rugosite = 0.05;
+				metal = 0.12;
+			}
 		}
 	} else if (h > hauteur - 0.5 || h < 0.55) {
 		// corniche et socle
@@ -250,7 +284,7 @@ void fragment() {
 			albedo = vec3(0.10, 0.16, 0.22);
 			rugosite = 0.05;
 			metal = 0.75;
-			emission = vec3(0.85, 0.92, 1.0) * 0.6 * nuit * step(0.45, id);
+			emission = mix(vec3(0.85, 0.92, 1.0), vec3(1.0, 0.9, 0.74), step(0.7, hash(vec2(id, 4.0)))) * (0.4 + 0.3 * hash(vec2(id, 7.0))) * nuit * step(1.0 - bureaux_eclaires(heure), id);
 		} else if (vitre) {
 			albedo = vec3(0.55, 0.58, 0.6);
 			metal = 0.6;
@@ -304,7 +338,12 @@ void fragment() {
 				rugosite = croisee > 0.0 ? 0.6 : 0.05;
 				metal = croisee > 0.0 ? 0.0 : (fond.r > 0.2 ? 0.25 : 0.7);
 				if (croisee == 0.0) {
-					emission = vec3(1.0, 0.72, 0.42) * 0.5 * nuit * step(0.5, id);
+					// chacun sa lampe et son heure : on allume l'un après l'autre à la tombée du jour, on éteint l'un après l'autre
+					float lampe = hash(floor(cellule) * 2.3 + id_bat * 17.0);
+					float allume = step(1.0 - logements_eclaires(heure), id) * smoothstep(0.55 * lampe, 0.55 * lampe + 0.15, nuit);
+					vec3 ton = lampe > 0.94 ? vec3(0.26, 0.38, 0.62) : mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.84, 0.62), fract(lampe * 7.0));      // un téléviseur de temps en temps
+					float clarte = (0.3 + 0.4 * fract(lampe * 13.0)) * (0.7 + 0.5 * smoothstep(yb, yh, f.y));
+					emission = ton * clarte * allume * nuit * (fond.r > 0.2 ? fond * 2.2 : vec3(1.0));       // derrière un rideau, plus doux
 				}
 			} else if (appui || linteau) {
 				albedo = vec3(0.86, 0.85, 0.81);

@@ -3,6 +3,12 @@ extends Node3D
 ## Gestion des interactions à pied : trouve le point visé (le plus proche du centre de l'écran, à portée),
 ## l'entoure d'un repère, affiche l'action (ou la raison qui l'empêche), gère l'appui et le maintien de E.
 
+## Un geste sur la voiture (écrou, vis, bouchon) est petit ; la fenêtre de l'endroit (« Roues avant », « Dessous ») est grande et juste devant.
+## Un geste qu'on peut faire gagne sur une fenêtre jusqu'à 8 degrés du regard (au-delà, on vise
+## le pneu ou le reste : la fenêtre reste accessible), et sur tout le reste (commande du pont derrière) jusqu'à 4,5.
+const GESTES := ["freins", "pieces", "vidange", "prepa"]
+const PRES_FENETRE := 0.14
+const PRES := 0.08
 const IMPOSSIBLE := 0.5         ## recul d'un point impossible : il ne cache plus un point faisable visé presque aussi bien
 
 signal action_faite(inter: Interactif)
@@ -40,6 +46,7 @@ func raison_dite(i: Interactif) -> String:
 
 func ajouter(i: Interactif) -> Interactif:
 	i.retire = false
+	i.geste = i.nom.get_slice(":", 0) in GESTES
 	liste.append(i)
 	return i
 
@@ -61,6 +68,10 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 	# choix de la cible : petit angle entre le regard et la direction du point, pondéré par sa taille apparente
 	var meilleure: Interactif = null
 	var meilleur_score := INF
+	# (un point de la voiture qui n'ouvre pas de fenêtre maintenant, le capot à refermer, est lui aussi un geste : au mieux visé)
+	var geste: Interactif = null              # le geste faisable le mieux visé
+	var score_geste := INF
+	var angle_geste := INF
 	for i in liste:
 		# la distance d'abord : il y a deux cents points dans la ville, et savoir si l'un est visible peut coûter cher
 		if i.noeud == null or not is_instance_valid(i.noeud) or not i.noeud.is_inside_tree():
@@ -74,11 +85,17 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 		if angle > tolerance * 2.2:
 			continue
 		var score := angle / tolerance + dist * 0.05 + (2.5 if i.secondaire else 0.0)
+		if i.geste and score < score_geste and angle < PRES_FENETRE and i.pourquoi_pas() == "" and not derriere_un_mur(oeil, oeil + d):
+			geste = i
+			score_geste = score
+			angle_geste = angle
 		if score < meilleur_score and i.pourquoi_pas() != "":      # deux points au même endroit : celui qu'on peut faire d'abord
 			score += IMPOSSIBLE
 		if score < meilleur_score and not derriere_un_mur(oeil, oeil + d):
 			meilleur_score = score
 			meilleure = i
+	if geste != null and not meilleure.geste and (meilleure.est_une_fenetre() or angle_geste < PRES and not meilleure.fenetre.is_valid()):
+		meilleure = geste
 	if meilleure != cible:
 		_annuler()
 		cible = meilleure

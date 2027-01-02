@@ -62,6 +62,7 @@ var noeuds: Array[Dictionary] = []  ## graphe des piétons : {x, z, adj: [indice
 var aretes: Array[Dictionary] = []  ## {a, b, ux, uz, len, genre ("w" trottoir, "c" passage), o (rue traversée), bx, bz}
 var accidents := 0                  ## chevauchements entre voitures de la ville (contrôlés si controle_accidents)
 var supplement_regions: Array = []  ## voitures des régions (lot 11), même format : obstacles pour la police
+var _gros: Array[Dictionary] = []      ## supplement et bus (regrouper)
 var supplement: Array = []          ## autres voitures à éviter (police) : [{x, z, ry, L, W, v, depasse: false}]
 var vers_regions: Callable           ## (voiture) → bool : la nationale reprend la voiture à la porte (TraficRegions)
 var controle_accidents := false     ## tests : compte les chevauchements à chaque pas
@@ -219,6 +220,7 @@ func etape(dt: float) -> void:
 	temps += dt
 	feux.avancer(dt)
 	_lire_joueur()
+	regrouper()
 	_recon -= dt
 	if _recon <= 0.0:
 		_recon = 0.35
@@ -252,6 +254,12 @@ func etape(dt: float) -> void:
 				LotsVrais.eblouir(c, _joueur_voiture, dt)
 	if controle_accidents:
 		_controler_accidents()
+
+
+## Police et bus ensemble : la liste sert à chaque voiture qui approche d'un carrefour. Refaite à chaque pas, et quand un bus arrive ou s'en va.
+func regrouper() -> void:
+	_gros.assign(supplement)
+	_gros.append_array(bus.bus)
 
 
 func _lire_joueur() -> void:
@@ -689,7 +697,7 @@ func _apparition_voiture(c: Dictionary, libre: bool) -> bool:
 					break
 		if not ok:
 			continue
-		if (supplement + bus.obstacles()).any(func(q: Dictionary) -> bool: return absf(q.x - x) < 14.0 + q.L * 0.5 and absf(q.z - z) < 14.0 + q.L * 0.5):
+		if _gros.any(func(q: Dictionary) -> bool: return absf(q.x - x) < 14.0 + q.L * 0.5 and absf(q.z - z) < 14.0 + q.L * 0.5):
 			continue
 		_preparer_voiture(c)
 		c.o = o
@@ -746,7 +754,7 @@ func _retirer_voiture(c: Dictionary) -> void:
 func _conflit_gauche(c: Dictionary, nx: Dictionary) -> bool:
 	var sens := _direction(c)
 	var centre := Vector2(RX[nx.k], RZ[c.ax]) if c.o == 0 else Vector2(RX[c.ax], RZ[nx.k])
-	for q: Dictionary in supplement + bus.obstacles():
+	for q in _gros:
 		if is_same(q, c):
 			continue
 		var rel := Vector2(q.x, q.z) - centre
@@ -813,7 +821,7 @@ func _carrefour_occupe(c: Dictionary, nx: Dictionary) -> bool:
 	var C := Vector2(RX[nx.k], RZ[c.ax]) if c.o == 0 else Vector2(RX[c.ax], RZ[nx.k])
 	var cle := Vector2i(nx.k, c.ax) if c.o == 0 else Vector2i(c.ax, nx.k)
 	var sens := _direction(c)
-	for q: Dictionary in supplement + bus.obstacles():      # police ou bus dans le carrefour, sauf s'il va dans le même axe que nous
+	for q in _gros:      # police ou bus dans le carrefour, sauf s'il va dans le même axe que nous
 		if not is_same(q, c) and maxf(absf(q.x - C.x), absf(q.z - C.y)) < CARREFOUR + 1.5 + maxf(0.0, float(q.L) * 0.5 - 2.5) and absf(Vector2(sin(q.ry), cos(q.ry)).dot(sens)) < 0.9:
 			return true
 	if bus.tourne_au(C, c):          # douze mètres qui coupent la voie d'en face : on attend qu'il soit sorti
