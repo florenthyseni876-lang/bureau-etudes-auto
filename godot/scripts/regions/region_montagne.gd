@@ -272,6 +272,9 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	await _sapins(dec, rng, regions)
 	if Regions.ferme():
 		return
+	await _pied_des_falaises(m, dec, regions)
+	if Regions.ferme():
+		return
 	_murets(m)
 	_paravalanche(m)
 	var pierre := Color("b8aa90")
@@ -368,6 +371,84 @@ static func _sapins(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regio
 			pres_chalet = pres_chalet or c.distance_to(Vector2(x, z)) < 12.0
 		if not pres_chalet:
 			dec.sapin(x, 0.0, z, s, true)
+
+
+## Là où le pré touche la pente : blocs tombés, jeunes sapins ; et la clôture du pré des chalets.
+static func _pied_des_falaises(m: RouteMaillage, dec: DecorRegion, regions: Regions) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7005
+	var libre := func(p: Vector2, marge: float) -> bool:
+		return hauteur(p.x, p.y) < 0.05 and not _route_proche(regions, p.x, p.y, marge) and not Monde.lieu_de_region_proche("montagne", p.x, p.y, 12.0) \
+				and p.x < 970.0 and not (p.x > 850.0 and p.y < -1530.0) and p.distance_to(BELVEDERE) > 24.0 \
+				and not CHALETS.any(func(c: Vector2) -> bool: return c.distance_to(p) < 15.0) and not Monde.gene_un_acces("montagne", Rect2(p - Vector2(3, 3), Vector2(6, 6)))
+	var x := RELIEF.position.x + 16.0
+	while x < 970.0:
+		var z := RELIEF.position.y + 16.0
+		while z < RELIEF.end.y - 16.0:
+			var p := Vector2(x + rng.randf_range(-5.0, 5.0), z + rng.randf_range(-5.0, 5.0))
+			z += 12.0
+			var pente := 0.0
+			for i in 8:
+				var q := p + Vector2.from_angle(TAU * i / 8.0) * 16.0
+				pente = maxf(pente, hauteur(q.x, q.y))
+			var hasard := rng.randf()
+			var sol := hauteur(p.x, p.y)
+			if sol > 0.6 and sol < 60.0:          # sur la pente : des blocs et des genévriers bas
+				if hasard < 0.3 and _pente(p.x, p.y) < 0.9:
+					for i in rng.randi_range(1, 4):
+						var q := p + Vector2(rng.randfn(0.0, 2.0), rng.randfn(0.0, 2.0))
+						var t := rng.randf_range(0.4, 1.5)
+						if hasard < 0.14:
+							dec._planter(Arbres.Essence.BUISSON, Vector3(q.x, hauteur(q.x, q.y) - 0.15, q.y), Vector3(t, t * 0.6, t))
+						else:
+							dec.rocher(Vector3(q.x, hauteur(q.x, q.y) + t * 0.12, q.y), Vector3(t * 1.3, t * 0.8, t))
+				continue
+			if pente < 1.2 or hasard > 0.7 or not libre.call(p, 8.0):
+				continue
+			if hasard < 0.3:
+				dec.sapin(p.x, 0.0, p.y, rng.randf_range(0.55, 1.25), true)
+				continue
+			for i in rng.randi_range(2, 5):
+				var q := p + Vector2(rng.randfn(0.0, 2.2), rng.randfn(0.0, 2.2))
+				if not libre.call(q, 5.0):
+					continue
+				var t := rng.randf_range(0.35, 1.0) * (1.9 if i == 0 else 1.0)
+				dec.rocher(Vector3(q.x, t * 0.25, q.y), Vector3(t * 1.3, t * 0.85, t))
+				if t > 0.8:
+					dec.collision(Vector3(q.x, t * 0.4, q.y), Vector3(t * 1.5, t, t * 1.5))
+		x += 12.0
+		if not await regions.tranche():
+			return
+	# clôtures de bois entre les prés du bord de route et la pente, par longueurs
+	for e in _routes:
+		if e.classe != "dep":
+			continue
+		var ch: Chemin = e.chemin
+		for cote: float in [-1.0, 1.0]:
+			var s := 20.0
+			while s < float(e.longueur) - 60.0:
+				var fin := minf(s + rng.randf_range(50.0, 110.0), float(e.longueur) - 20.0)
+				var ecart := float(e.c.demi) + rng.randf_range(10.0, 14.0)
+				if rng.randf() < 0.6:
+					var avant := Vector2.INF
+					while s < fin:
+						var p := ch.pos(s, cote * ecart)
+						var h := hauteur(p.x, p.y)
+						var ok: bool = h < 5.0 and p.x < 970.0 and not _route_proche(regions, p.x, p.y, 7.0) and not Monde.lieu_de_region_proche("montagne", p.x, p.y, 14.0) \
+								and not (p.x > 850.0 and p.y < -1530.0) and not CHALETS.any(func(c: Vector2) -> bool: return c.distance_to(p) < 14.0)
+						if ok:
+							m.poutre(p - Vector2(0.065, 0), p + Vector2(0.065, 0), h - 0.3, h + 1.2, 0.13, Campagne.BOIS)
+							if avant != Vector2.INF:
+								var h0 := hauteur(avant.x, avant.y)
+								for y: float in [0.5, 0.95]:
+									m._poutre_penchee(m.st_beton, avant, p, h0 + y, h + y, 0.13, 0.05, Campagne.BOIS.srgb_to_linear())
+								if maxf(h, h0) < 1.5:
+									m._collision(avant, p, 1.3, 0.3)
+						avant = p if ok else Vector2.INF
+						s += 4.0
+				s = fin + rng.randf_range(15.0, 50.0)
+				if not await regions.tranche():
+					return
 
 
 ## Murets de pierre côté mer, là où la corniche va du nord au sud.

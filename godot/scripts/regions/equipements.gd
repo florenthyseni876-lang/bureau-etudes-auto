@@ -64,6 +64,24 @@ static func _aire(u: Dictionary, regions: Regions) -> void:
 		m.dalle(Rect2(x, 467.9, 3.0, 0.18), 0.035, RouteMaillage.BLANC)
 		for k in 5:
 			m.dalle(Rect2(x + 3.0 + k * 0.24, 467.99 - (0.5 - k * 0.1), 0.24, 1.0 - k * 0.2), 0.035, RouteMaillage.BLANC)
+	# îlots plantés entre les voitures et les camions, deux semi-remorques en pause, haies autour de l'aire
+	for i in 3:
+		var r := Rect2(449.0 + i * 27.0, 481.4, 20.0, 2.6)
+		m.dalle(r, 0.13, RouteMaillage.HERBE)
+		for q: Rect2 in [Rect2(r.position - Vector2(0.15, 0.15), Vector2(r.size.x + 0.3, 0.15)), Rect2(r.position.x - 0.15, r.end.y, r.size.x + 0.3, 0.15), Rect2(r.position - Vector2(0.15, 0), Vector2(0.15, r.size.y)), Rect2(r.end.x, r.position.y, 0.15, r.size.y)]:
+			dec.uni(Vector3(q.get_center().x, 0.08, q.get_center().y), Vector3(q.size.x, 0.18, q.size.y), Color("b9b5aa"))
+		for k in 3:
+			dec.arbre(r.position.x + 3.0 + k * 7.0, r.get_center().y, 0.7 + (k % 2) * 0.1, false, true, Arbres.Essence.TILLEUL)
+		for k in 4:
+			dec.buisson(r.position.x + 1.2 + k * 5.9, r.get_center().y, 0.9, 0.7)
+	for c: Array in [[491.7, "frigo", "2f5f86", "e6e6e2"], [501.7, "frigo", "a8352a", "c9cdd0"]]:
+		dec.camion_gare(Vector3(c[0], 0.0, 491.6), PI, c[1], Color(c[2]), Color(c[3]))
+	var bocage := Bocage.new(dec, 7051)
+	bocage.essences = [Arbres.Essence.TILLEUL, Arbres.Essence.TILLEUL]
+	for c: Array in [[Vector2(416, 510.5), Vector2(480, 510.5)], [Vector2(503, 510.5), Vector2(568, 510.5)], [Vector2(440, 383.5), Vector2(456, 383.5)], [Vector2(508, 383.5), Vector2(524, 383.5)], [Vector2(404, 544), Vector2(566, 544)]]:
+		bocage.haie(c[0], c[1], 2.6, 1.8)
+	bocage.bois(Vector2(596, 520), Vector2(13, 17), 5.5, 10)
+	bocage.terminer(racine, 620.0)
 	if not await regions.tranche():
 		return
 	for i in 4:

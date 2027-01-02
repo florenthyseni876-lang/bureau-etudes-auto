@@ -117,6 +117,9 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	await _verdure(dec, rng, regions, places)
 	if Regions.ferme():
 		return
+	await _bocage(racine, dec, regions, places)
+	if Regions.ferme():
+		return
 	# lieux
 	for q in Monde.zones():
 		if q.region != "banlieue" or q.has("concession"):
@@ -271,6 +274,33 @@ static func _jardin(dec: DecorRegion, rng: RandomNumberGenerator, x: float, z: f
 
 static func _plan(p: Vector3) -> Vector2:
 	return Vector2(p.x, p.z)
+
+
+## Ce qui ferme la vue derrière les jardins et autour du lotissement : haies, rideaux d'arbres, petits bois.
+static func _bocage(racine: Node3D, dec: DecorRegion, regions: Regions, places: Array[Rect2]) -> void:
+	var b := Bocage.new(dec, 7012)
+	b.essences = [Arbres.Essence.PIN, Arbres.Essence.PIN]
+	var libre := func(q: Rect2) -> bool:
+		if q.intersects(PARKING.grow(14.0)) or places.any(func(r: Rect2) -> bool: return r.grow(3.5).intersects(q)):
+			return false
+		for p: Vector2 in [q.position, q.end, Vector2(q.position.x, q.end.y), Vector2(q.end.x, q.position.y)]:
+			if _dans_lieu(p.x, p.y) or not regions.reseau.plus_proche(p.x, p.y, 13.0).is_empty():
+				return false
+		return true
+	var xs: Array[float] = [-343.0, -258.0, -85.0, 85.0, 258.0, 343.0]
+	var zs: Array[float] = [1097.0, 1168.0, 1350.0, 1530.0, 1712.0, 1784.0]
+	for i in xs.size():
+		for j in zs.size():
+			if i < xs.size() - 1:
+				b.limite(Vector2(xs[i] + 3.0, zs[j]), Vector2(xs[i + 1] - 3.0, zs[j]), libre, 0.9)
+			if j < zs.size() - 1:
+				b.limite(Vector2(xs[i], zs[j] + 3.0), Vector2(xs[i], zs[j + 1] - 3.0), libre, 0.9)
+			if not await regions.tranche():
+				return
+	for c: Vector2 in [Vector2(-300, 1130), Vector2(300, 1135), Vector2(130, 1132), Vector2(-300, 1750), Vector2(290, 1748), Vector2(-120, 1748)]:
+		if libre.call(Rect2(c, Vector2.ZERO).grow(21.0)):
+			b.bois(c, Vector2(19, 14), 5.0, 12)
+	b.terminer(racine, 620.0)
 
 
 ## Arbres d'alignement au bord des trottoirs, puis bosquets au cœur des îlots.

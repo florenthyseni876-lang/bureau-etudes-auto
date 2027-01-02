@@ -120,7 +120,8 @@ func _poursuite(delta: float) -> void:
 	var voulu := Vector3(base.x - fx * dist + fz * t.x, base.y + haut + t.y, base.z - fz * dist - fx * t.x)
 	# pas à travers les murs : rayon de la voiture vers la caméra
 	var cible := base + Vector3(0, 1.05, 0)
-	var q := PhysicsRayQueryParameters3D.create(cible, voulu, Outils3D.COUCHE_MURS)
+	# à petite vitesse, elle ne se range pas non plus dans une haie qu'on traverse
+	var q := PhysicsRayQueryParameters3D.create(cible, voulu, Outils3D.COUCHE_MURS | (Bocage.COUCHE_HAIES if absf(p.u) < 8.0 else 0))
 	var res := get_world_3d().direct_space_state.intersect_ray(q)
 	if not res.is_empty():
 		voulu = (res.position as Vector3) + (cible - voulu).normalized() * 0.3

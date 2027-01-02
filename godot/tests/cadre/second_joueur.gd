@@ -15,6 +15,7 @@ var _lenteur := 0                  ## ms perdues Ã  chaque image (machine chargÃ
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Partie.temps_fige = true
+	Ambiance.calcul = false
 	Sauvegarde.fichier = "user://tests_second_joueur.json"
 	Partie.depuis_dictionnaire({"argent": 777.0, "jour": 1, "minute": 600.0})
 	jeu = (load("res://scenes/jeu.tscn") as PackedScene).instantiate()

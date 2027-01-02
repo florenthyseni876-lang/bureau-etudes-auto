@@ -373,10 +373,12 @@ Clients, salariés, candidats, conducteurs, contrôleur, voisine, ingénieur, au
   « AmbianceExterieur » (passe-bas) et « AmbianceInterieur » (réverbération) → Ambiance. Sons : `SyntheAmbiance`.
 - En pause, la ville continue à 0,4 (`_niveau_pause`) et se tait sous un écran du Bureau d'études. Limiteur à la sortie (Master) : plusieurs sons forts
   ensemble ne saturent pas. `Ambiance.son(nom)` : son déjà calculé pour un lecteur placé ailleurs (souffle des portes du bus, `BusVille._souffler`).
-- `SonMoteur` : `a_bord` (réglé par `CameraJeu` : même force que dehors, étouffé), `choquer(vitesse)` (choc de tôle, appelé par `Voiture`).
+- `SonMoteur` : `a_bord` (réglé par `CameraJeu` : même force que dehors, étouffé), `choquer(vitesse)` (choc de tôle, appelé par `Voiture`). `charge` tombe à 0,15 pendant un passage de rapport,
+  `frein` (0 à 1, par `Voiture`), `sol` (« dur », « herbe », « gravier », par `PasJoueur.surface`).
   Un bruit continu s'établit et retombe en quelques millisecondes, jamais d'un coup.
 - Sons des lieux hors du centre : `SyntheLieux`, second lot calculé après ceux de la ville (`_complet_lieux`). Un événement nouveau : une ligne dans
   `EVENEMENTS` (cadence par lieu, moment, volume) et une fonction du même nom. Jamais deux fois de suite la même variante ; une boucle dérive lentement.
+- `Ambiance.variantes(nom)` : six pour les bruits fréquents (`NOMBREUX`), trois pour les autres ; 24 Mo de sons en tout, 13 s de calcul dans le fil.
 - `SonsTrafic` : moteurs de la circulation, trois lecteurs sur les plus proches (ville, bus, police, régions), boucles calculées d'avance, Doppler.
 - `PasJoueur` : un pas à chaque creux du balancement de la tête, selon `sol(p)` (« dur », « herbe », « atelier »).
 - **Mesurer le son** : `outils/ecoute.sh <dossier>` enregistre la sortie en temps réel dans une soixantaine de situations (`tests/ecoute/ecoute.gd`) et donne
@@ -434,6 +436,8 @@ Rien d'invisible n'est dessiné : `DecorRegion.halo_de_nuit(g)` pour toute lueur
 
 Pleins phares : action `pleins_phares` (L, croix ↑), `Voiture.pleins_phares` ; `Jeu` ne les garde que feux allumés. `Carrosserie.regler_pleins_phares`
 règle les projecteurs et le témoin. À deux : champ « pp » de « pos ». De jour : simple appel (`appel_phares`). `LotsVrais.eblouir` : réponse d'en face.
+
+Ronds des phares au sol : `LotsVrais._poser_ronds`, derniers du lot des halos (rayon négatif : carré posé au sol), deux par file, douze par lot, rien en Basse.
 
 Autobus : `BusVille` (nœud `Bus` de `Circulation`, avancé par `etape`), corps `CorpsBus` (trois finesses, rôles .64 et .69 : intérieur et vitres
 éclairés la nuit), arrêts et lignes dans `ArretsBus` (Monde). Chaque `Ligne` est une boucle de droites et de virages à gauche, l'abscisse `s` est
