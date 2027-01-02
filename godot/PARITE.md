@@ -94,6 +94,7 @@ Plus rien.
 | Panne ou manque de liquide (`63b`, `58`) | Même effet, mais jamais d'immobilisation ni de réparation imposée (règle du joueur) |
 | Rendre la voiture d'un automobiliste sans l'avoir réparée (`63`) | Refusé ; on peut renoncer sans pénalité |
 | Clients de tuning seulement là où l'on travaille (`58`) | Aussi dans son garage équipé quand on s'y trouve |
+| Deux clients de tuning veulent la même pièce : une seule est commandée, le deuxième attend une livraison de plus (`58` acceptOrder, takePiece) | Une pièce commandée par client. Défaut du web corrigé (pas une règle soumise au joueur) ; même payeur, même délai (tuning_clients : préparateur) |
 | Peinture mate « à rendre brillante » (`58`) | « Polir et contrôler la teinte » |
 | Compresseur et triangle s'achètent sans servir (`63b`) | Utiles, jamais nécessaires : pneus gonflés (usure moitié moindre 500 km), pneu crevé regonflé, gestes de roues −40 % chez soi ; triangle posé au bord de la route : pourboire +10 % et +0,4 de réputation (tests ma_voiture et depannage) |
 
@@ -142,7 +143,7 @@ Plus rien.
 
 | Fonction du web | Fichier js | État | Fichier Godot | Test |
 |---|---|---|---|---|
-| Clients, file d'attente, patience | `41` | fait | `atelier/atelier.gd` | atelier : file d'attente |
+| Clients, file d'attente, patience ; les clients de l'ancien garage repartent sans reproche, aussi quand le nouvel emploi n'a pas de garage (préparateur, carrossier, ingénieur : défaut de Godot seul, corrigé) | `41` onMinute | fait | `atelier/atelier.gd` | atelier : file d'attente ; tuning_clients : préparateur |
 | Devis, facture, note, paie, réputation, expérience | `41` | fait | `atelier/regles_atelier.gd` | atelier : identiques au web |
 | Inspecter, démonter, monter par le panneau | `41` | fait | `atelier/panneaux_atelier.gd` | atelier : plaquettes par les panneaux |
 | Inventaire des pièces | `41` | fait | `atelier/inventaire_atelier.gd` | atelier |

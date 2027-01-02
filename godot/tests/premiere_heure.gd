@@ -2,6 +2,7 @@ extends "res://tests/suite_carriere.gd"
 ## La première heure d'un débutant qui lit tout et ne sait rien : il suit seulement ce que l'écran lui dit (objectif, étape suivante, anneau),
 ## et n'agit qu'après avoir lu, à trois mots par seconde. Le journal dit ce qui a disparu avant d'être lu, les pavés de texte, les attentes
 ## sans rien à faire, et les objectifs qu'on ne sait pas suivre. Les trajets sont abrégés : `TRAJET` secondes sont ajoutées pour chacun.
+## CONNAIT=1 : il a déjà lu cent fois ce que l'écran de jeu affiche (gestes, objectif) ; il ne lit que les fenêtres et les messages.
 ##   MINUTES=60 godot … res://tests/premiere_heure.tscn -- clavier
 
 const MOTS_PAR_S := 3.0
@@ -68,7 +69,7 @@ func _lire_un_peu(dt: float) -> void:
 		for x: Array in _visibles():
 			la[x[0]] = true
 			if not _phrases.has(x[0]):
-				_phrases[x[0]] = {"t": x[1], "lieu": x[2], "reste": maxf(0.6, x[1].split(" ", false).size() / MOTS_PAR_S), "vu": _image, "lu": false, "la": true}
+				_phrases[x[0]] = {"t": x[1], "lieu": x[2], "reste": maxf(0.6, x[1].split(" ", false).size() / MOTS_PAR_S), "vu": _image, "lu": x[2] == "écran" and OS.has_environment("CONNAIT"), "la": true}
 				_phrases[x[0]].total = _phrases[x[0]].reste
 				if x[2] == "message":
 					print("MESSAGE %5.0f s · %s · %s" % [_image / 60.0, Partie.heure_texte(), x[1]])

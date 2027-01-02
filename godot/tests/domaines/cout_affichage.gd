@@ -8,7 +8,7 @@ const BUDGETS := {
 	"monde_rue_jour": [[295, 195], [210, 145]],
 	"monde_garage1_exterieur": [[220, 140], [130, 100]],
 	"hall_pieces": [[280, 250], [285, 215]],
-	"hall_banque": [[310, 170], [270, 145]],
+	"hall_banque": [[310, 170], [270, 148]],
 	"hall_pieces3": [[265, 335], [165, 205]],
 	"regions_pins_avenue": [[230, 170], [215, 155]],
 	"regions_pins_concession": [[250, 235], [165, 210]],
@@ -57,6 +57,8 @@ func _voir(plans: Dictionary, vue: String) -> Dictionary:
 	var ou := get_viewport().get_camera_3d().global_position
 	await Regions.instance.preparer_autour(ou.x, ou.z, true)
 	await CompteAffichage.new(jeu).attendre_les_vitrines()
+	# la personne au guichet n'est cherchée que cinq fois par seconde : sans cela, elle était comptée une fois sur deux
+	(jeu.find_child("PersonnelLieux", true, false) as PersonnelLieux).suivre()
 	await _images(8)
 	return CompteAffichage.new(jeu).compter(get_viewport().get_camera_3d())
 
