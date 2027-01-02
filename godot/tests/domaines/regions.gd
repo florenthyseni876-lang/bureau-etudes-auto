@@ -27,6 +27,7 @@ func tests() -> Array:
 		["Campagne entre les régions : champs, hameaux, limitations, horizon", _test_campagne],
 		["Plan moyen : d'un point au hasard, l'horizon est coupé aux trois quarts avant 250 m ; aucune haie sur une route ni dans un bâtiment", _test_plan_moyen],
 		["Caméra de poursuite : jamais dans une haie, pleine ou traversable", _test_camera_haies],
+		["Haies, clôtures et bois : une voiture passe ou contourne partout, jamais enfermée", _test_enclos],
 		["Semer une case de campagne (herbes, feuilles des haies) ne fait pas d'image longue", _test_cases_campagne, MESURE],
 		["Commerces, terrasses, bancs et abribus de chaque lieu, occupés à son approche", _test_commerces],
 		["Abords des routes : herbes, talus et panneaux jamais sur une chaussée", _test_abords],
@@ -1223,6 +1224,67 @@ func _test_trafic_joueur() -> Array:
 		ecart, vitesse * 3.6, ms, n, "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
 
 
+## Grille de 2 m, disque de 1,1 m de rayon (une voiture) : tout ce qui est libre près d'une haie communique avec le dehors.
+func _test_enclos() -> Array:
+	var reg := _regions()
+	const PAS := 2.0
+	const COTE := 400
+	var libres := 0
+	var fautes: Array[String] = []
+	var espace := jeu.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var disque := CylinderShape3D.new()
+	disque.radius = 1.1
+	disque.height = 1.0
+	q.shape = disque
+	q.collision_mask = Outils3D.COUCHE_MURS
+	for coin: Vector2 in [Vector2(-1790, 30), Vector2(-990, 260), Vector2(-400, 1030)]:
+		for d: Vector2 in [Vector2(200, 200), Vector2(600, 200), Vector2(200, 600), Vector2(600, 600)]:
+			await reg.preparer_autour(coin.x + d.x, coin.y + d.y, true)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var grille := PackedByteArray()          # 0 libre, 1 plein, 2 déjà vu
+		grille.resize(COTE * COTE)
+		for k in COTE * COTE:
+			q.transform.origin = Vector3(coin.x + (k % COTE + 0.5) * PAS, 0.9, coin.y + (k / COTE + 0.5) * PAS)
+			if not espace.intersect_shape(q, 1).is_empty():
+				grille[k] = 1
+		for depart in COTE * COTE:
+			if grille[depart] != 0:
+				continue
+			var pile := PackedInt32Array([depart])
+			grille[depart] = 2
+			var n := 0
+			var somme := Vector2.ZERO
+			var sortie := false
+			while not pile.is_empty():
+				var c := pile[pile.size() - 1]
+				pile.resize(pile.size() - 1)
+				var i := c % COTE
+				var j := c / COTE
+				n += 1
+				somme += coin + Vector2(i, j) * PAS
+				if i == 0 or j == 0 or i == COTE - 1 or j == COTE - 1:
+					sortie = true
+					continue
+				for v: int in [c + 1, c - 1, c + COTE, c - COTE]:
+					if grille[v] == 0:
+						grille[v] = 2
+						pile.append(v)
+			libres += n
+			var centre := somme / n
+			if sortie or n < 5 or reg.reseau.giratoires.any(func(g: Dictionary) -> bool: return centre.distance_to(Vector2(g.cx, g.cz)) < 5.0):
+				continue
+			for lot: Array in reg.haies_hautes:
+				for i in range(0, (lot[0] as PackedVector2Array).size(), 2):
+					if centre.distance_to(Geometry2D.get_closest_point_to_segment(centre, lot[0][i], lot[0][i + 1])) < 20.0:
+						fautes.append("%d m² fermés en %s" % [n * 4, centre])
+						break
+				if not fautes.is_empty() and fautes[-1].ends_with(str(centre)):
+					break
+	return [fautes.is_empty() and libres > 200000, "%.1f km² libres ; %d enclos %s" % [libres * 4 / 1e6, fautes.size(), fautes.slice(0, 5)]]
+
+
 func _test_camera_haies() -> Array:
 	var reg := _regions()
 	await reg.preparer_autour(-1420.0, 430.0, true)
@@ -1319,13 +1381,16 @@ func _test_plan_moyen() -> Array:
 				fautes.append("haie sur une route en %s" % p)
 			elif batis.any(func(r: Rect2) -> bool: return r.has_point(p)):
 				fautes.append("haie dans un bâtiment en %s" % p)
-	# en Basse, les haies lointaines s'effacent plus tôt, et reviennent en Haute
+	# plus près en Moyenne et en Basse ; revenu en Haute, tout revient, d'où que l'on vienne
 	var portees: Array[float] = []
-	for q: int in [0, 1, 2]:
-		Bocage.regler_qualite(get_tree(), q)
-		portees.append((get_tree().get_first_node_in_group(&"bocage") as MeshInstance3D).visibility_range_end)
-	Bocage.regler_qualite(get_tree(), Reglages.qualite)
-	if portees[0] >= portees[1] or portees[1] >= portees[2]:
+	var haie := get_tree().get_first_node_in_group(&"bocage") as MeshInstance3D
+	var ou := haie.get_aabb().get_center()
+	jeu.camera.global_position = Vector3(ou.x, 2.0, ou.z)
+	for q: int in [2, 1, 0, 2, 0, 1, 2]:
+		Reglages.modifier("qualite", q)
+		await _images(40)
+		portees.append(haie.visibility_range_end)
+	if portees[1] >= portees[0] or portees[2] >= portees[1] or portees[3] != portees[0] or portees[4] != portees[2] or portees[5] != portees[1] or portees[6] != portees[0]:
 		fautes.append("portées %s" % [portees])
 	# Regions raccourcit aussi les haies en Basse, morceau par morceau : deux allers et retours les laissent comme au départ
 	var u: Dictionary = Regions.instance.unites.filter(func(x: Dictionary) -> bool: return x.etat == "pret" and (x.racine as Node).find_child("Bocage", true, false) != null)[0]

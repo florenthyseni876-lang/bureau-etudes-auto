@@ -5,10 +5,10 @@ extends RefCounted
 ## arbres qui en dépassent rejoignent les semis de DecorRegion. `Regions.rideaux` garde les pieds des haies : tests/domaines/regions.gd
 ## vérifie que, d'un point au hasard, les trois quarts de l'horizon sont coupés à moins de 250 m.
 
-const PAS := 5.5
-const PORTEES: Array[float] = [0.68, 0.82, 1.0, 1.0]        ## part de la distance de vue, par qualité
+const PAS := 7.0
+const PORTEES: Array[float] = [0.6, 0.82, 1.0, 1.0]        ## part de la distance de vue, par qualité
 const PASSAGE := 7.0                 ## m ouverts au milieu d'une limite : on passe d'un champ à l'autre
-const VERTS: Array[Color] = [Color("4f7434"), Color("5b7d38"), Color("47693a"), Color("667f3c")]
+const VERTS: Array[Color] = [Color("4f7434"), Color("5b7d38"), Color("47693a"), Color("5e7639")]
 
 const COUCHE_HAIES := 16              ## couche physique 5 : haies qu'on traverse ; seule la caméra de poursuite s'arrête devant
 
@@ -186,7 +186,15 @@ func bois(c: Vector2, rayon: Vector2, h: float, nb_arbres: int) -> void:
 		tour.append(c + Vector2(cos(a) * rayon.x, sin(a) * rayon.y) * rng.randf_range(0.82, 1.1))
 	var vert: Color = VERTS[rng.randi() % VERTS.size()].darkened(0.08)
 	for i in nb:
-		haie(tour[i], tour[(i + 1) % nb], h * rng.randf_range(0.85, 1.15), 4.4, vert)
+		var a := tour[i]
+		var b := tour[(i + 1) % nb]
+		var haut := h * rng.randf_range(0.85, 1.15)
+		if i % 4 == 0 and i < 8:          # deux entrées, face à face : personne ne reste enfermé dedans
+			var coupe := (b - a).normalized() * (PASSAGE * 0.5 + 0.5)
+			haie(a, (a + b) * 0.5 - coupe, haut, 4.4, vert)
+			haie((a + b) * 0.5 + coupe, b, haut, 4.4, vert)
+		else:
+			haie(a, b, haut, 4.4, vert)
 	for i in nb_arbres if arbres else 0:
 		var a := rng.randf() * TAU
 		var q := c + Vector2(cos(a) * rayon.x, sin(a) * rayon.y) * sqrt(rng.randf()) * 0.9
@@ -254,7 +262,7 @@ func terminer(racine: Node3D, portee: float, nom := "Bocage") -> void:
 	mi.mesh = maille
 	mi.material_override = materiau
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_meta(&"portee_haies", portee)
+	mi.set_meta(&"portee_haute", portee)
 	mi.add_to_group(&"bocage")
 	mi.visibility_range_end = portee * PORTEES[clampi(Reglages.qualite, 0, 3)]
 	mi.visibility_range_end_margin = 25.0
@@ -266,14 +274,10 @@ func terminer(racine: Node3D, portee: float, nom := "Bocage") -> void:
 	Regions.instance.haies_hautes.append([_pieds, _feuilles])
 
 
-## Basse et Moyenne : les haies lointaines s'effacent plus tôt.
+## Basse et Moyenne : les haies lointaines s'effacent plus tôt (Regions._alleger ne s'occupe pas d'elles).
 static func regler_qualite(arbre: SceneTree, q: int) -> void:
 	for mi: MeshInstance3D in arbre.get_nodes_in_group(&"bocage"):
-		var portee := float(mi.get_meta(&"portee_haies")) * PORTEES[clampi(q, 0, 3)]
-		if mi.has_meta(&"portee"):          # morceau allégé par Regions, qui lui rendra cette distance
-			mi.set_meta(&"portee", portee)
-		else:
-			mi.visibility_range_end = portee
+		mi.visibility_range_end = float(mi.get_meta(&"portee_haute")) * PORTEES[clampi(q, 0, 3)]
 
 
 ## Part de l'horizon coupée à moins de `portee` mètres de p par une haie, un bois ou un bâtiment (36 directions).
