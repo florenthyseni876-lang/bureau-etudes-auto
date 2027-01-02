@@ -338,7 +338,8 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		await _lire("au réveil")
 		await _trajet()
 		return true
-	if t.begins_with("Accueillez") or (au_comptoir and au_travail.is_empty()):
+	var en_attente := au_travail.all(func(o: Dictionary) -> bool: return (jeu.get_meta("carriere") as Carriere)._attend_livraison(o))      # il prend un autre client pendant ce temps
+	if t.begins_with("Accueillez") or (au_comptoir and en_attente):
 		if not au_comptoir:
 			return false
 		await _agir(comptoir)
@@ -411,7 +412,9 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		await _action("voiture")
 		await _images(20)
 		if jeu.mode != "volant":
-			dire("NE PEUT PAS PRENDRE LE VOLANT · étape « %s »" % etape.phrase)
+			var pres := jeu.voiture_proche()
+			dire("NE PEUT PAS PRENDRE LE VOLANT · étape « %s » · verrouillée %s, commandée %s, levée %s, à %.1f m, la plus proche %s, touches %s, pause %s" % [etape.phrase, v.verrouillee, v.commande_externe, v.hauteur_imposee,
+				v.global_position.distance_to(jeu.pieton.global_position), pres.name if pres else "aucune", Interface.touches_libres(), get_tree().paused])
 			return false
 		if not monter:
 			var cour: Rect2 = a.garages[z].cour
