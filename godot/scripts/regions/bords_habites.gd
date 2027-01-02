@@ -271,7 +271,8 @@ static func _barque(dec: DecorRegion, p: Vector2, i: int) -> void:
 ## Devant le centre commercial (rue des Tilleuls) et à l'angle de l'avenue, de part et d'autre de la concession : haies, massifs, bancs.
 static func pelouses_des_pins(m: RouteMaillage, dec: DecorRegion) -> void:
 	var t := dec.trottoir(0.0)
-	var libre := func(x: float, z: float) -> bool: return not dec.pieds().any(func(p: Vector2) -> bool: return p.distance_to(Vector2(x, z)) < 2.2)
+	var pieds := dec.pieds()          # une seule fois : elle relit tous les arbres de la région
+	var libre := func(x: float, z: float) -> bool: return not pieds.any(func(p: Vector2) -> bool: return p.distance_to(Vector2(x, z)) < 2.2)
 	for i in 5:
 		var x := 72.0 + i * 15.0
 		dec.haie(Vector2(x - 5.5, 1268.6), Vector2(x + 5.5, 1268.6), 0.75, 0.7)

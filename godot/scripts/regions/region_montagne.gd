@@ -387,6 +387,8 @@ static func _pied_des_falaises(m: RouteMaillage, dec: DecorRegion, regions: Regi
 		while z < RELIEF.end.y - 16.0:
 			var p := Vector2(x + rng.randf_range(-5.0, 5.0), z + rng.randf_range(-5.0, 5.0))
 			z += 12.0
+			if not await regions.tranche():
+				return
 			var pente := 0.0
 			for i in 8:
 				var q := p + Vector2.from_angle(TAU * i / 8.0) * 16.0

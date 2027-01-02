@@ -1319,6 +1319,14 @@ func _test_plan_moyen() -> Array:
 				fautes.append("haie sur une route en %s" % p)
 			elif batis.any(func(r: Rect2) -> bool: return r.has_point(p)):
 				fautes.append("haie dans un bâtiment en %s" % p)
+	# en Basse, les haies lointaines s'effacent plus tôt, et reviennent en Haute
+	var portees: Array[float] = []
+	for q: int in [0, 1, 2]:
+		Bocage.regler_qualite(get_tree(), q)
+		portees.append((get_tree().get_first_node_in_group(&"bocage") as MeshInstance3D).visibility_range_end)
+	Bocage.regler_qualite(get_tree(), Reglages.qualite)
+	if portees[0] >= portees[1] or portees[1] >= portees[2]:
+		fautes.append("portées %s" % [portees])
 	return [bons >= total * 0.9 and fautes.is_empty(), "%d points sur %d au moins aux trois quarts, %.0f %% en moyenne ; %d haies, %d mal placées%s" % [
 		bons, total, somme / total * 100.0, l.size() / 2, fautes.size(), "" if fautes.is_empty() else " : " + ", ".join(fautes.slice(0, 6))]]
 

@@ -52,6 +52,8 @@ static func amenager(m: RouteMaillage, dec: DecorRegion, regions: Regions) -> vo
 	if not await regions.tranche():
 		return
 	_entrees(m, dec)
+	if not await regions.tranche():
+		return
 	# sens de circulation peint dans les voies
 	for z: float in [1349.0, 1371.75, 1394.25, 1417.0]:
 		for x: float in [42.0, 70.0, 108.0, 136.0]:
