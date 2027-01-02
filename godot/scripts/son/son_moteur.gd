@@ -63,6 +63,13 @@ var _pneu1 := 0.0
 var _pneu2 := 0.0
 var _trouble := 0.0
 var _frein := 0.0
+var _vite_au_frein := 0.0  ## allure au début du freinage : les pneus ne grincent qu'au bout d'un vrai freinage
+var _bosse := 0.0         ## force du coup de trottoir en cours
+var _bosse_t := 0.0
+var _bosse_f := 0.0
+var _levier_t := 9.0      ## s depuis le dernier geste sur le levier
+var _levier_f := 0.0
+var manuelle := false     ## boîte manuelle : on entend le levier, à bord
 var _plaq1 := 0.0
 var _plaq2 := 0.0
 var _meuble := 0.0        ## 0 sur l'enrobé, 1 sur l'herbe ou le gravier
@@ -100,6 +107,7 @@ func _ready() -> void:
 func regler_moteur(gmp: GroupeMotopropulseur, fiche: Dictionary) -> void:
 	carburant = "electrique" if gmp.ev else ("diesel" if gmp.diesel else "essence")
 	cylindres = int(fiche.get("eng", {}).get("n", 4))
+	manuelle = gmp.boite == "man"
 
 
 func _bruit() -> float:
@@ -110,9 +118,13 @@ func _bruit() -> float:
 
 func _process(delta: float) -> void:
 	var cible := clampf((glissement - 0.72) / 0.5, 0.0, 1.0) if vitesse > 2.5 else 0.0
+	# fin d'un freinage fort : un grincement léger entre 25 et 4 km/h, pas au ralenti d'un parking
+	_vite_au_frein = maxf(_vite_au_frein, vitesse) if frein > 0.1 else 0.0
+	if frein > 0.75 and _vite_au_frein > 14.0:
+		cible = maxf(cible, 0.2 * smoothstep(8.0, 5.0, vitesse) * smoothstep(0.6, 1.6, vitesse))
 	crissement += (cible - crissement) * (1.0 - exp(-10.0 * delta))
 	# voiture silencieuse (moteur coupé, à l'arrêt) : on n'occupe pas le processeur à fabriquer du silence
-	var silencieux := not actif and vitesse < 0.1 and _niveau < 0.001 and not klaxon and _klaxon < 0.001 and _choc < 0.001
+	var silencieux := not actif and vitesse < 0.1 and _niveau < 0.001 and not klaxon and _klaxon < 0.001 and _choc < 0.001 and _bosse < 0.001
 	var entendu := not silencieux and _entendu()
 	_fondu = move_toward(_fondu, 1.0 if entendu else 0.0, delta / FONDU)
 	volume_db = VOLUME + (A_BORD if a_bord else 0.0) + linear_to_db(maxf(_fondu, 0.001))
@@ -145,6 +157,16 @@ func choquer(v: float) -> void:
 	if force > _choc:
 		_choc = force
 		_choc_t = 0.0
+
+
+## Une roue monte sur un trottoir, ou en descend : `marche` (m), à la vitesse `v` (m/s). Rien au pas.
+func cogner(marche: float, v: float) -> void:
+	if v < 2.2:
+		return
+	var force := clampf((v - 1.5) / 11.0, 0.08, 1.0) * clampf(marche / 0.15, 0.4, 1.2)
+	if force > _bosse * exp(-_bosse_t * 16.0):
+		_bosse = force
+		_bosse_t = 0.0
 
 
 ## Ce moteur s'entend : à portée de la caméra, et parmi les VOIX plus proches. Une petite avance va à ceux qui jouent déjà, pour ne pas
@@ -180,6 +202,8 @@ func generer(n: int) -> PackedVector2Array:
 	var rates_possibles := panne == "huile" or panne == "surchauffe" or panne == "batterie"
 	if passage and not _passage_avant and not electrique:
 		_claque = 1.0
+	if passage and not _passage_avant and manuelle and a_bord:
+		_levier_t = 0.0
 	_passage_avant = passage
 	# crissement des pneus (js/40s) : bruit passe-bande 1 100 à 2 000 Hz, volume selon le glissement au-delà de 0,72
 	var f_crisse := 1100.0 + 900.0 * minf(1.0, vitesse / 20.0)
@@ -299,6 +323,17 @@ func generer(n: int) -> PackedVector2Array:
 			_phase_k1 += 415.0 * dt
 			_phase_k2 += 523.0 * dt
 			x += 0.18 * _klaxon * (signf(sin(TAU * _phase_k1)) + signf(sin(TAU * _phase_k2)))
+		if _bosse > 0.001:      # coup de trottoir : suspension et pneu, sans tôle
+			_bosse_t += dt
+			_bosse_f += 0.09 * (b - _bosse_f)
+			x += _bosse * minf(1.0, _bosse_t * 500.0) * (1.1 * sin(TAU * (78.0 + 40.0 * exp(-_bosse_t * 40.0)) * _bosse_t) * exp(-_bosse_t * 19.0) + 3.0 * _bosse_f * exp(-_bosse_t * 24.0))
+			if _bosse_t > 0.4:
+				_bosse = 0.0
+		if _levier_t < 0.3:     # levier : sortie du rapport, puis verrouillage du suivant
+			_levier_t += dt
+			var u := _levier_t if _levier_t < 0.15 else _levier_t - 0.15
+			_levier_f += 0.4 * (b - _levier_f)
+			x += (_levier_f * 0.5 + 0.12 * sin(TAU * 240.0 * u)) * minf(1.0, u * 900.0) * exp(-u * 95.0) * (2.0 if _levier_t < 0.15 else 2.8)
 		# choc : coup sourd, tôle qui se froisse, éclats
 		if _choc > 0.001:
 			_choc_t += dt
