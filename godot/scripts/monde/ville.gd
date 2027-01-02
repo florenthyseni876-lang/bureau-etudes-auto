@@ -149,6 +149,7 @@ func regler_qualite(q: int) -> void:
 	if verdure:
 		verdure.regler_qualite(q)
 	coeurs.regler_qualite(q)
+	Bocage.regler_qualite(get_tree(), q)
 
 
 ## À plus de Regions.VUE du bord de la ville, la brume l'a entièrement cachée : on ne la dessine plus. Le sol reste (c'est

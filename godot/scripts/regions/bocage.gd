@@ -6,6 +6,7 @@ extends RefCounted
 ## vérifie que, d'un point au hasard, les trois quarts de l'horizon sont coupés à moins de 250 m.
 
 const PAS := 5.5
+const PORTEES: Array[float] = [0.68, 0.82, 1.0, 1.0]        ## part de la distance de vue, par qualité
 const PASSAGE := 7.0                 ## m ouverts au milieu d'une limite : on passe d'un champ à l'autre
 const VERTS: Array[Color] = [Color("4f7434"), Color("5b7d38"), Color("47693a"), Color("667f3c")]
 
@@ -253,7 +254,9 @@ func terminer(racine: Node3D, portee: float, nom := "Bocage") -> void:
 	mi.mesh = maille
 	mi.material_override = materiau
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = portee
+	mi.set_meta(&"portee", portee)
+	mi.add_to_group(&"bocage")
+	mi.visibility_range_end = portee * PORTEES[clampi(Reglages.qualite, 0, 3)]
 	mi.visibility_range_end_margin = 25.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	racine.add_child(mi)
@@ -261,6 +264,12 @@ func terminer(racine: Node3D, portee: float, nom := "Bocage") -> void:
 		racine.add_child(_souple)
 	Regions.instance.rideaux.append_array(_rideaux)
 	Regions.instance.haies_hautes.append([_pieds, _feuilles])
+
+
+## Basse et Moyenne : les haies lointaines s'effacent plus tôt.
+static func regler_qualite(arbre: SceneTree, q: int) -> void:
+	for mi: MeshInstance3D in arbre.get_nodes_in_group(&"bocage"):
+		mi.visibility_range_end = float(mi.get_meta(&"portee")) * PORTEES[clampi(q, 0, 3)]
 
 
 ## Part de l'horizon coupée à moins de `portee` mètres de p par une haie, un bois ou un bâtiment (36 directions).
