@@ -46,7 +46,7 @@ func _partie() -> bool:
 	Partie.argent = 600.0
 	Partie.jour = 6
 	Partie.minute = 455.0
-	jeu.voiture.placer(Vector3(-50.0, 0, Ville.VOIE), -PI * 0.5)
+	jeu.voiture.placer(Vector3(-37.5, 0, Ville.STATIONNEMENT), -PI * 0.5)      # au bord, pas au milieu de la voie
 	await _images(10)
 	if jeu.mode == "volant":
 		await _action("voiture")

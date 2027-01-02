@@ -7,6 +7,7 @@ extends Node
 signal termine
 
 static var poses_de_force := 0    ## combien de fois la sécurité a posé une voiture au lieu de la conduire : les essais et les joueurs simulés le comptent comme un blocage
+static var derniere_pose := ""     ## laquelle, d'où et vers où
 
 var voiture: Voiture
 var points: Array[Vector3] = []
@@ -20,6 +21,11 @@ var _depart := Vector3.INF
 var _temps := 0.0
 var _fini := false
 var _bloque := 0.0              ## temps passé à pousser sans avancer (obstacle)
+
+
+static func noter_pose(quoi: String) -> void:
+	poses_de_force += 1
+	derniere_pose = quoi
 
 
 func demarrer(v: Voiture, p_points: Array[Vector3], p_cap_final: float = NAN) -> void:
@@ -77,7 +83,7 @@ func _physics_process(delta: float) -> void:
 	# coincé contre un obstacle (voiture garée en travers, joueur…) : au bout de 4 s, on abrège
 	_bloque = _bloque + delta if (gaz > 0.1 and v < 1.0) else 0.0
 	if _temps > delai_max or _bloque > 4.0:
-		poses_de_force += 1
+		noter_pose("%s à (%.1f, %.1f), pour (%.1f, %.1f), %s" % [voiture.name, pos.x, pos.z, points[-1].x, points[-1].z, "arrêtée 4 s" if _bloque > 4.0 else "%d s de trajet" % int(_temps)])
 		voiture.placer(points[-1], cap_final if not is_nan(cap_final) else voiture.physique.ry)
 		_terminer()
 

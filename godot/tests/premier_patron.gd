@@ -82,7 +82,7 @@ func _partie() -> bool:
 	Partie.jour = 8
 	Partie.minute = 490.0
 	_depart = Partie.jour
-	jeu.voiture.placer(Vector3(-50.0, 0, Ville.VOIE), -PI * 0.5)
+	jeu.voiture.placer(Vector3(-37.5, 0, Ville.STATIONNEMENT), -PI * 0.5)      # au bord, pas au milieu de la voie
 	await _images(10)
 	if jeu.mode == "volant":
 		jeu.descendre()
