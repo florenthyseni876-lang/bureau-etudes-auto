@@ -335,6 +335,11 @@ static func _comptoir_marque(car: Carriere, p: Panneau, ct: Container, zone: Str
 	var em := ReglesCarriere.emploi(eid)
 	var c := car.c
 	if c.emp == eid:
+		var dit: Dictionary = c.get_or_add("poste_dit", {})      # dit une fois en entier, comme au Garage du Coin ; le reste est dans « Ma carrière »
+		if dit.get("emp", "") == eid:
+			PanneauxAtelier.petit(p, ct, "Votre paie : %s par semaine, plus %d %% de la main-d'œuvre. Le reste : « Ma carrière » (%s, à pied)." % [_e(float(em.sem)), int(float(em.part) * 100.0), Reglages.nom_touche("carriere")])
+			return
+		dit.emp = eid
 		p.carte(ct, "Vous travaillez ici", "%s : %s de paie à la semaine (versée tous les %d jours), plus %d %% de la main-d'œuvre de chaque voiture rendue. Voitures jusqu'au niveau %d de difficulté.\n%s" % [
 			car.employeur().nom, _e(float(em.sem)), ReglesCarriere.PAYDAYS, int(float(em.part) * 100.0), int(em.niv), _remuneration(eid)], [], [], ORANGE)
 		return

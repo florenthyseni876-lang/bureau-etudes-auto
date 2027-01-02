@@ -15,6 +15,7 @@ func tests() -> Array:
 		["Freins arrière à tambour : mâchoires (clio4)", _test_tambours],
 		["Écrou oublié dans le bac magnétique : malus et remarque", _test_bac],
 		["Quatre pneus à la machine, du comptoir au paiement (megane3)", _test_pneus],
+		["Viser un écrou : jamais la fenêtre « Roues » à sa place, autour des 4 roues, pont bas et levé (6 gabarits)", _test_viser_ecrous],
 		["Batterie : cosses, bride, batterie neuve, du comptoir au paiement (C3)", _test_batterie],
 		["Filtres à air et d'habitacle : clips, filtre usé au sol, filtre neuf (p208)", _test_filtres],
 		["Bougies d'allumage, étape par étape (208 essence)", _test_bougies.bind("p208")],
@@ -206,6 +207,87 @@ func _rendre(o: Dictionary, journal: Array[String]) -> bool:
 		return false
 	await _images(2)
 	return true
+
+
+## Balayage de la visée, sans rien déplacer : l'œil partout où un joueur peut se tenir autour de la roue, debout ou baissé, le regard sur
+## l'écrou exactement, puis à côté (2, 4 et 6 degrés, comme à la souris ou au stick). L'écrou qu'on peut faire gagne toujours sur la fenêtre des
+## roues ; visé exactement, c'est lui et pas son voisin.
+func _test_viser_ecrous() -> Array:
+	var a := jeu.atelier
+	var inter := jeu.interactions
+	var total := 0
+	var fenetres := {}
+	var voisins := 0
+	var rates: Array[String] = []
+	var fenetre_utile := 0
+	_expert(["pneus"])
+	if jeu.mode == "volant":
+		jeu.descendre()
+	jeu.pieton.placer(Vector3(300.0, 0.0, 300.0), 0.0)
+	a.gestes_detailles = true
+	for mdl: String in ["clio4", "captur2", "p208", "bmw320d", "trafic3", "huracan"]:
+		if Catalogues.voiture(mdl).is_empty():
+			rates.append("modèle %s inconnu" % mdl)
+			continue
+		var o := a.faire_venir_client(true, {"travaux": ["pneus"], "mdl": mdl, "rend": false})
+		a.accepter(o)
+		var v := a.voiture_de(o)
+		var pont := jeu.garage.pont
+		v.placer(Vector3(pont.global_position.x, 0, pont.global_position.z), pont.global_rotation.y)
+		await _images(6)
+		for haut: bool in [false, true]:
+			if haut:
+				for g: GestesTravail in a.familles_de(o):
+					if g is GestesFreins:
+						for w: Dictionary in g.e.w:
+							w.n = (w.n as Array).map(func(_x: int) -> int: return 1)      # desserrés au sol, à retirer pont levé
+				await _lever(o)
+			for i in 4:
+				for it: Interactif in inter.liste.duplicate():
+					if not it.nom.begins_with("freins:%s:ecrou:%d:" % [o.id, i]) or not it.est_visible() or it.pourquoi_pas() != "":
+						continue
+					var p := it.position()
+					var dehors := v.global_transform.basis.x * (1.0 if v.to_local(p).x > 0.0 else -1.0)
+					var long := v.global_transform.basis.z
+					for dist: float in [0.55, 0.9, 1.4, 2.0]:
+						for cote: float in [-1.2, -0.6, 0.0, 0.6, 1.2]:
+							for h: float in [0.95, 1.62]:
+								var oeil := p + (dehors * cos(cote) + long * sin(cote)) * dist
+								oeil.y = h
+								if oeil.distance_to(p) > it.portee:
+									continue
+								var droit := (p - oeil).normalized()
+								var axe := droit.cross(Vector3.UP).normalized()
+								for ecart: Vector2 in [Vector2.ZERO, Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2), Vector2(4, 0), Vector2(-4, 0), Vector2(0, 4), Vector2(0, -4), Vector2(6, 0), Vector2(0, -6)]:
+									var regard := droit.rotated(Vector3.UP, deg_to_rad(ecart.x)).rotated(axe, deg_to_rad(ecart.y))
+									inter.mettre_a_jour(oeil, regard, 0.0, true)
+									total += 1
+									if inter.cible and inter.cible.nom == "pont" and ecart.length() > 5.0:
+										continue                # à 2 m, 6 degrés sont 21 cm : on vise la commande du pont, derrière
+									var c := inter.cible
+									if c == null or not c.nom.begins_with("freins:%s:" % o.id):
+										var cle := "%s %s" % [c.nom.get_slice(":", 2) if c else "rien", "exact" if ecart == Vector2.ZERO else "à %d°" % int(ecart.length())]
+										fenetres[cle] = int(fenetres.get(cle, 0)) + 1
+										if rates.size() < 4:
+											rates.append("%s %s roue %d %s, œil à %.1f m, %.1f rad, %.2f m de haut, écart %s → %s" % [mdl, "levée" if haut else "au sol", i, it.nom.get_slice(":", 4), dist, cote, h, ecart, c.nom if c else "rien"])
+									elif ecart == Vector2.ZERO and c != it:
+										voisins += 1
+				# la fenêtre reste accessible : regard sur le flanc du pneu (au moins 3 directions sur 12), du côté où elle est
+				if i in [0, 2]:
+					var roue: Node3D = v.carrosserie.roues[i]
+					var ou := roue.global_position + v.global_transform.basis.x * 1.3
+					ou.y = 1.62
+					var atteinte := 0
+					for q in 12:
+						var bord := roue.global_position + (v.global_transform.basis.z * cos(q * TAU / 12.0) + Vector3.UP * sin(q * TAU / 12.0)) * 0.31
+						inter.mettre_a_jour(ou, (bord - ou).normalized(), 0.0, true)
+						atteinte += int(inter.cible != null and inter.cible.nom.contains(":roue_"))
+					fenetre_utile += int(atteinte >= 3)
+		jeu.garage.pont.regler_hauteur(0.0, v)
+		await _images(2)
+		a._fin_client(o)
+		await _images(4)
+	return [rates.is_empty() and voisins == 0 and total > 20000 and fenetre_utile == 24, "%d visées ; autre chose que les gestes des roues : %s ; écrou voisin à la place, visé exactement : %d ; fenêtre « Roues » atteinte en visant le pneu : %d sur 24 ; %s" % [total, fenetres, voisins, fenetre_utile, " | ".join(rates)]]
 
 
 func _test_plaquettes() -> Array:

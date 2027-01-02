@@ -463,6 +463,9 @@ func _suivre(t: String, but: Dictionary) -> bool:
 	if etape.cible:
 		var avant := etape.cible
 		await _agir(avant)
+		if avant.geste and Interface.panneau_actif() and avant.est_visible():
+			dire("FENÊTRE AU LIEU DU GESTE %s à %s · joueur %s, œil %s, regard %s · voiture %s cap %.2f · refus « %s » · visé maintenant %s · fenêtre « %s »" % [avant.nom, avant.position(), jeu.pieton.global_position, jeu.pieton.tete.global_position, jeu.pieton.direction_regard(),
+				v.global_position, v.physique.ry, avant.pourquoi_pas(), jeu.interactions.cible.nom if jeu.interactions.cible else "rien", (Interface.panneau_actif() as Panneau).titre])
 		if Interface.panneau_actif():
 			await _lire("fenêtre ouverte par l'étape")
 			dire("FENÊTRE de l'étape « %s » : %s" % [etape.phrase, _boutons_vus()])
