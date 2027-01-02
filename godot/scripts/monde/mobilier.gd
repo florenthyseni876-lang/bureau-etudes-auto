@@ -46,6 +46,7 @@ func _ready() -> void:
 	_fixe.name = "Fixe"
 	add_child(_fixe)
 	_lampadaires()
+	_lampes_d_allee()
 	_feux()
 	_arbres()
 	trottoir = Trottoir.new(_fixe, places, func(p: Vector3, taille: Vector3, ry: float) -> void:
@@ -233,6 +234,14 @@ func _lampadaires() -> void:
 				if not _pres(t, Monde.RX, 15.0):
 					points.append([Vector3(t, Ville.HAUTEUR_TROTTOIR, r + s * 8.7), Vector3(0, 0, -s)])
 				t += PAS_LAMPADAIRES
+	# quatre aux coins de chaque carrefour, le bras vers le milieu : à quinze mètres du dernier lampadaire, il y faisait nuit noire
+	for rx in Monde.RX:
+		for rz in Monde.RZ:
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					var coin := Vector3(sx * 11.7, 0, sz * 8.9) if sx * sz > 0.0 else Vector3(sx * 8.9, 0, sz * 11.7)      # derrière le passage piéton
+					if _libre(rx + coin.x, rz + coin.z, 0.2):
+						points.append([Vector3(rx, Ville.HAUTEUR_TROTTOIR, rz) + coin, -coin.normalized()])
 	for pt: Array in points:
 		var p: Vector3 = pt[0]
 		var d: Vector3 = pt[1]
@@ -303,6 +312,60 @@ func _lampadaires() -> void:
 
 
 # ═══════════ Feux tricolores (décor : le lot circulation les animera) ═══════════
+
+## Lampes basses le long des allées des cœurs d'îlot (CoeursIlot.ILOTS) : mât de 3 m, globe et rond de lumière, sans vraie lumière.
+func _lampes_d_allee() -> void:
+	var mats: Array = []
+	var globes: Array = []
+	var ronds: Array = []
+	var segments: Array = []
+	var interdits: Array[Rect2] = []
+	for o: Dictionary in CoeursIlot.ILOTS:
+		for a: Array in o.get("allees", []) + o.get("sentiers", []):
+			for i in a.size() - 1:
+				segments.append([a[i], a[i + 1]])
+		for p: Array in o.get("parkings", []):
+			interdits.append(CoeursIlot._rect(p[0]))
+		for cle: String in ["enrobe", "jardinets", "basket", "boules"]:
+			for r: Array in o.get(cle, []):
+				interdits.append(CoeursIlot._rect(r))
+		for p: Array in o.get("pieces", []):
+			interdits.append(CoeursIlot._rect(p[1]))
+	for s: Array in segments:
+		var a: Vector2 = s[0]
+		var b: Vector2 = s[1]
+		var l := a.distance_to(b)
+		var n := roundi(l / 17.0)
+		for i in n:
+			var p := a.lerp(b, (i + 0.5) / n) + (b - a).orthogonal().normalized() * 1.35
+			if globes.any(func(t: Transform3D) -> bool: return Vector2(t.origin.x - p.x, t.origin.z - p.y).length() < 11.0) \
+					or segments.any(func(q: Array) -> bool: return Geometry2D.get_closest_point_to_segment(p, q[0], q[1]).distance_to(p) < 1.2) \
+					or (interdits + ville.emprises).any(func(r: Rect2) -> bool: return r.grow(0.4).has_point(p)) or _pres(p.x, Monde.RX, 11.0) or _pres(p.y, Monde.RZ, 11.0) \
+					or CoeursIlot.arbres().any(func(t: Vector2) -> bool: return t.distance_to(p) < 1.6):
+				continue
+			mats.append(Transform3D(Basis(), Vector3(p.x, 1.5, p.y)))
+			globes.append(Transform3D(Basis(), Vector3(p.x, 3.05, p.y)))
+			ronds.append(Transform3D(Basis().scaled(Vector3(13.0, 1, 13.0)), Vector3(p.x, 0.07, p.y)))
+			Outils3D.poteau(_murs, 0.07, 3.0, Vector3(p.x, 1.5, p.y))
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.045
+	cyl.bottom_radius = 0.06
+	cyl.height = 3.0
+	cyl.radial_segments = 6
+	cyl.rings = 1
+	_sans_ombre(petite_piece(Outils3D.multimesh(self, cyl, mats, Outils3D.materiau(Color(0.21, 0.24, 0.26), 0.55, 0.6)), mats, 110.0), "MatsAllees")
+	var boule := SphereMesh.new()
+	boule.radius = 0.16
+	boule.height = 0.3
+	boule.radial_segments = 10
+	boule.rings = 5
+	_sans_ombre(petite_piece(Outils3D.multimesh(self, boule, globes, materiau_ampoule), globes, 190.0), "GlobesAllees")
+	var disque := PlaneMesh.new()
+	disque.size = Vector2.ONE
+	var lueurs := petite_piece(Outils3D.multimesh(self, disque, ronds, DecorRegion.mat_seuil()), ronds, 190.0)
+	_sans_ombre(lueurs, "LueursAllees")
+	DecorRegion.halo_de_nuit(lueurs)
+
 
 func _feux() -> void:
 	var poteaux: Array = []

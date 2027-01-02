@@ -95,7 +95,7 @@ func _ready() -> void:
 	lune = DirectionalLight3D.new()
 	lune.name = "Lune"
 	lune.light_color = Color(0.55, 0.65, 0.95)
-	lune.light_energy = 0.12
+	lune.light_energy = 0.2
 	lune.shadow_enabled = false
 	lune.rotation_degrees = Vector3(-50, 30, 0)
 	add_child(lune)
@@ -145,7 +145,7 @@ func regler_heure(minute: float) -> void:
 	ciel_mat.set_shader_parameter("vers_soleil", Vector2(s.x, s.z))
 	environnement.ambient_light_sky_contribution = PART_DU_CIEL * (1.0 - sous_toit)
 	environnement.ambient_light_color = Color(0.2, 0.22, 0.3).lerp(Color(0.72, 0.7, 0.66), jour).lerp(Color(0.86, 0.84, 0.8), sous_toit)
-	environnement.ambient_light_energy = lerpf(lerpf(0.35, AMBIANCE_JOUR, jour), AMBIANCE_INTERIEUR, sous_toit)
+	environnement.ambient_light_energy = lerpf(lerpf(0.42, AMBIANCE_JOUR, jour), AMBIANCE_INTERIEUR, sous_toit)
 	environnement.fog_light_color = horizon
 	environnement.fog_light_energy = lerpf(0.3, 1.0, jour)
 	nuit_changee.emit(nuit)

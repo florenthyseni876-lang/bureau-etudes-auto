@@ -34,6 +34,7 @@ func tests() -> Array:
 	return [
 		["Objets fondus en un maillage : mêmes places dans la scène et hors d'elle (aperçu de voiture)", _test_fusion_hors_scene],
 		["Zones et garages de la version web", _test_zones],
+		["La nuit : chaque trottoir et chaque carrefour près d'un lampadaire, allées des îlots éclairées, halls en veilleuse après 20 h", _test_nuit],
 		["Rues dégagées (aucune voie bloquée)", _test_voies_degagees],
 		["Garages : ponts, établi, étagère, comptoir, portes", _test_garages],
 		["Hauteur du sol : trottoirs, chaussée, entrées", _test_hauteur_sol],
@@ -1097,3 +1098,38 @@ func _test_fusion_hors_scene() -> Array:
 		boites.append((racine.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.get_aabb())
 		racine.free()
 	return [boites[0].is_equal_approx(boites[1]) and absf(boites[1].get_center().x - 6.0) < 0.01, str(boites)]
+
+
+func _test_nuit() -> Array:
+	var m: Mobilier = jeu.ville.mobilier
+	var noirs: Array[String] = []
+	var loin := 0.0
+	# tous les quatre mètres, au milieu des trottoirs, et aux quatre coins des carrefours
+	for r: float in Monde.RX:
+		for sd: float in [-8.7, 8.7]:
+			for i in 130:
+				for p: Vector2 in [Vector2(r + sd, -258.0 + i * 4.0), Vector2(-258.0 + i * 4.0, r + sd)]:
+					var d := INF
+					for l in m.lampadaires:
+						d = minf(d, p.distance_to(Vector2(l.x, l.z)))
+					loin = maxf(loin, d)
+					if d > 27.0:
+						noirs.append("%.0f, %.0f" % [p.x, p.y])
+	var allees := m.get_node("GlobesAllees") as MultiMeshInstance3D
+	var genes := 0
+	for i in allees.multimesh.instance_count:
+		var q := allees.multimesh.get_instance_transform(i).origin
+		if CoeursIlot.emprises().any(func(e: Rect2) -> bool: return e.has_point(Vector2(q.x, q.z))) or jeu.ville.emprises.any(func(e: Rect2) -> bool: return e.has_point(Vector2(q.x, q.z))):
+			genes += 1
+	# halls : en veilleuse la nuit, rallumés le matin
+	var minute := Partie.minute
+	var vus: Array[float] = []
+	for h: float in [15.0, 21.0, 3.0, 9.0]:
+		Partie.minute = h * 60.0
+		await _images(2)
+		for g: MeshInstance3D in get_tree().get_nodes_in_group(HallVitre.HALLS).slice(0, 1):
+			vus.append(float(g.get_instance_shader_parameter(&"eclairage")))
+	Partie.minute = minute
+	var halls: bool = vus.size() == 4 and vus[0] == 1.0 and vus[1] < 0.5 and vus[2] < 0.5 and vus[3] == 1.0
+	return [noirs.is_empty() and allees.multimesh.instance_count >= 12 and genes == 0 and halls, "trottoir à %.0f m au plus d'un lampadaire%s ; %d lampes d'allée, %d gênantes ; éclairage des halls à 15, 21, 3 et 9 h : %s" % [loin,
+		"" if noirs.is_empty() else " ; trop noir : " + ", ".join(noirs.slice(0, 6)), allees.multimesh.instance_count, genes, vus]]
