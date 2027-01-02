@@ -1,7 +1,7 @@
 class_name PasJoueur
 extends AudioStreamPlayer
 ## Pas du joueur à pied, discrets : un à chaque creux du balancement de la tête, selon le sol (trottoir et chaussée, herbe, sol d'atelier). Six pas par sol,
-## jamais deux fois le même de suite, chacun à une hauteur et une force un peu différentes.
+## jamais deux fois le même de suite, chacun à une hauteur et une force un peu différentes. Au volant, dit à la voiture sur quoi elle roule.
 
 const SOLS := ["dur", "herbe", "atelier"]
 const PAR_SOL := 6
@@ -12,6 +12,7 @@ var dernier := ""                 ## dernier pas joué (essais)
 var nombre := 0
 var _rang := 0
 var _au := 0
+var _t := 0.0
 
 
 func _init(j: Jeu) -> void:
@@ -24,7 +25,11 @@ func _exit_tree() -> void:
 	stop()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_t -= delta
+	if jeu.voiture_conduite and _t <= 0.0:
+		_t = 0.2
+		jeu.voiture_conduite.son.sol = surface(jeu, jeu.voiture_conduite.global_position)
 	var p := jeu.pieton
 	if jeu.mode != "pieton" or p == null:
 		return
@@ -52,6 +57,13 @@ func _process(_delta: float) -> void:
 func sol(p: Vector3) -> String:
 	if jeu.ambiance.interieur > 0.6:
 		return "atelier"
+	return "herbe" if surface(jeu, p) == "herbe" else "dur"
+
+
+## « dur », « herbe » ou « gravier » (cours de la longère de Valcombe et du sud de la ville).
+static func surface(jeu: Jeu, p: Vector3) -> String:
+	if PlacesValcombe.COUR.has_point(Vector2(p.x, p.z)) or BordsHabites.COUR.has_point(Vector2(p.x, p.z)):
+		return "gravier"
 	if jeu.ville and jeu.ville.hauteur_sol(p.x, p.z) > 0.03:
 		return "dur"
 	var q := Vector2(p.x, p.z)

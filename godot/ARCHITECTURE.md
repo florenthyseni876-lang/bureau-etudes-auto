@@ -373,7 +373,8 @@ Clients, salariés, candidats, conducteurs, contrôleur, voisine, ingénieur, au
   « AmbianceExterieur » (passe-bas) et « AmbianceInterieur » (réverbération) → Ambiance. Sons : `SyntheAmbiance`.
 - En pause, la ville continue à 0,4 (`_niveau_pause`) et se tait sous un écran du Bureau d'études. Limiteur à la sortie (Master) : plusieurs sons forts
   ensemble ne saturent pas. `Ambiance.son(nom)` : son déjà calculé pour un lecteur placé ailleurs (souffle des portes du bus, `BusVille._souffler`).
-- `SonMoteur` : `a_bord` (réglé par `CameraJeu` : même force que dehors, étouffé), `choquer(vitesse)` (choc de tôle, appelé par `Voiture`).
+- `SonMoteur` : `a_bord` (réglé par `CameraJeu` : même force que dehors, étouffé), `choquer(vitesse)` (choc de tôle, appelé par `Voiture`). `charge` tombe à 0,15 pendant un passage de rapport,
+  `frein` (0 à 1, par `Voiture`), `sol` (« dur », « herbe », « gravier », par `PasJoueur.surface`).
   Un bruit continu s'établit et retombe en quelques millisecondes, jamais d'un coup.
 - Sons des lieux hors du centre : `SyntheLieux`, second lot calculé après ceux de la ville (`_complet_lieux`). Un événement nouveau : une ligne dans
   `EVENEMENTS` (cadence par lieu, moment, volume) et une fonction du même nom. Jamais deux fois de suite la même variante ; une boucle dérive lentement.
