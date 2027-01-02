@@ -16,6 +16,8 @@ func tests() -> Array:
 		["Viser dans un garage plein, outils pris : trois ponts occupés, clients, comptoir, étagère, établi, ordinateur, servantes (Ventoux)", _test_garage.bind(true)],
 		["Viser dans un garage plein, sans les outils, une voiture en panne capot ouvert : ce qui manque, « Inspecter »", _test_garage.bind(false)],
 		["À pied dans chaque garage, une voiture sur chaque pont : tous les gestes et les commandes ont un endroit où aller se mettre", _test_a_pied],
+		["À pied dans les garages des régions : de même", _test_a_pied.bind(true)],
+		["À pied chez le préparateur et le carrossier : chaque commande, à chaque poste, geste après geste", _test_a_pied_tuning],
 		["Viser chez le préparateur et chez le carrossier, voitures aux postes", _test_tuning],
 		["Viser dans un logement et au magasin de pièces", _test_lieux],
 		["Viser cinq écrous au stick droit, joueur simulé au pouce imparfait : avec et sans « Stick précis »", _test_stick, MESURE],
@@ -447,7 +449,110 @@ func _avancer_travaux(o: Dictionary) -> void:
 			f.e.pdoor = true
 
 
-func _test_a_pied() -> Array:
+## Parmi ces cases, d'où regarder ce point le donne (ou un pareil) : [nombre, debout ou baissé, compté jusqu'à 30 ; nombre debout].
+func _compter(cases: Array[Vector3], it: Interactif) -> Array:
+	var inter := jeu.interactions
+	var p := it.position()
+	var ou := 0
+	var debout := 0
+	for c: Vector3 in cases:
+		for haut: float in [DEBOUT, BAISSE]:
+			var oeil := c + Vector3(0, haut, 0)
+			if ou >= 30 or oeil.distance_to(p) > it.portee or not _voit(oeil, p):
+				continue
+			inter.cible = null
+			inter.mettre_a_jour(oeil, (p - oeil).normalized(), 0.0, true)
+			var bon: bool = inter.cible == it or inter.cible != null and _famille(inter.cible.nom) == _famille(it.nom)
+			ou += int(bon)
+			debout += int(bon and haut == DEBOUT)
+	return [ou, debout]
+
+
+## Préparateur et carrossier : chaque commande du catalogue, à chaque poste, geste après geste.
+func _test_a_pied_tuning() -> Array:
+	var t := Tuning.de(jeu)
+	var c := t.clients
+	c.hasard = false
+	jeu.atelier.arrivees_automatiques = false
+	jeu.atelier.gestes_detailles = true
+	Partie.minute = 600.0
+	jeu.atelier.xp = {"preparation": 5000.0, "moteur": 5000.0, "liaison": 5000.0, "entretien": 5000.0}
+	jeu.atelier.reputation = 80.0
+	if jeu.mode == "volant":
+		jeu.descendre()
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())
+	var gestes: GestesTuning = jeu.find_children("*", "GestesTuning", true, false)[0]
+	var r: Array[String] = []
+	var juste := {}
+	var baisse := {}
+	var n := 0
+	var commandes := 0
+	for x: Array in [["prepa", "tune1", "sport"], ["style", "tune2", "style"]]:
+		t.carriere.embaucher(x[0])
+		var g := Garage.de_zone(x[1])
+		_pres_de(g.place_client)
+		for tp: Array in Catalogues.tuning().modeles.filter(func(m: Array) -> bool: return m[2] in [x[2], "both"]):
+			for e: Dictionary in tp[3]:
+				if e.k == "part":
+					jeu.atelier.stock.ajouter(x[1], Catalogues.TUNE + str(e.id), c.postes(x[1]).size())
+			var l := []
+			for k in c.postes(x[1]).size():
+				var o := c.creer({"zone": x[1], "tpl": tp[0], "model": ["golfgti", "mustang"][k % 2], "instantane": true})
+				if not o.is_empty():
+					c.accepter(o)
+					l.append(o)
+			if l.is_empty():
+				r.append("%s : commande %s impossible" % [x[1], tp[0]])
+			commandes += l.size()
+			for o: Dictionary in l:
+				var v := c.voiture_de(o)
+				jeu.pieton.placer(Vector3(g.place_client.x, 0, g.place_client.z), 0.0)
+				if jeu.pieton.global_position.distance_to(v.global_position) > 14.0:
+					jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 2.2, 0.0)
+				await _images(3)
+				var etape := -1
+				var cases: Array[Vector3] = []
+				for tour in 400:
+					if c.finie(o):
+						break
+					var w: Dictionary = gestes.travaux.get(o.id, {})
+					if w.is_empty():
+						await _images(2)
+						continue
+					w.haut = w.cible
+					w.capot = w.capot_cible
+					await _images(2)
+					if etape != int(o.step) * 10 + int(w.haut > 0.1):
+						etape = int(o.step) * 10 + int(w.haut > 0.1)
+						cases = _a_pied(g, Vector3(g.place_client.x, 0, g.place_client.z))
+					var la := jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom.begins_with("prepa:%s:" % o.id) and i.est_visible())
+					if la.is_empty():
+						r.append("%s %s étape %d : plus aucun geste" % [x[1], tp[0], o.step])
+						break
+					for it: Interactif in la:
+						var vu := _compter(cases, it)
+						n += 1
+						var nom := "%s poste %d %s %s · %s" % [x[1], int(o.slot), str(o.mdl), str(o.steps[int(o.step)].txt), ":".join(Array(it.nom.split(":")).slice(2))]
+						juste[nom] = vu[0]
+						if vu[1] < 5:
+							baisse[nom] = vu[1]
+						if vu[0] == 0:
+							r.append("%s : aucun endroit (%s)" % [nom, it.pourquoi_pas()])
+					for it: Interactif in la:
+						if is_instance_valid(it.noeud) and it.est_visible():
+							it.action.call()
+				if not c.finie(o):
+					r.append("%s %s : pas finie, « %s » (%s)" % [x[1], tp[0], o.steps[int(o.step)].txt, c.etape(o, int(o.step)).get("msg", "")])
+			for o: Dictionary in l:
+				c.commandes.erase(o)
+				c._liberer(o)
+			await _images(4)
+	var noms := juste.keys()
+	noms.sort_custom(func(u: String, v: String) -> bool: return juste[u] < juste[v])
+	return [r.is_empty() and n > 200, "%d commandes, %d gestes ; les plus étroits : %s ; moins de 5 places debout : %s ; %s" % [commandes, n, noms.slice(0, 8).map(func(k: String) -> String: return "%s %d" % [k, juste[k]]), baisse, " | ".join(r)]]
+
+
+func _test_a_pied(regions := false) -> Array:
 	var a := jeu.atelier
 	var inter := jeu.interactions
 	a.arrivees_automatiques = false
@@ -463,8 +568,17 @@ func _test_a_pied() -> Array:
 	var juste := {}
 	var faisables := {}
 	var baisse := {}
-	for x: Array in [["garage1", "meca"], ["garage2", "ventoux"], ["garage3", "aurele"], ["garage4", "brivio"]]:
-		(jeu.get_meta("carriere") as Carriere).embaucher(x[1])
+	for x: Array in [["garage8", ""], ["garage9", ""], ["garage10", ""], ["garage11", ""]] if regions else [["garage1", "meca"], ["garage2", "ventoux"], ["garage3", "aurele"], ["garage4", "brivio"], ["garage5", ""], ["garage6", ""], ["garage7", ""]]:
+		if x[1] != "":
+			(jeu.get_meta("carriere") as Carriere).embaucher(x[1])
+		if regions:
+			var z := Monde.zone(x[0])
+			jeu.pieton.placer(Vector3(float(z.x), 0, float(z.z) + 30.0), 0.0)
+			await Regions.instance.preparer_autour(float(z.x), float(z.z), true)
+			for i in 600:
+				if Garage.de_zone(x[0]) != null and a.garages.has(x[0]):
+					break
+				await _images(1)
 		var g := Garage.de_zone(x[0])
 		for mdl: String in ["clio4", "classea", "trafic3"]:
 			var l := []
@@ -496,19 +610,9 @@ func _test_a_pied() -> Array:
 					var geste: bool = it.geste and l.any(func(o: Dictionary) -> bool: return ":%s:" % o.id in it.nom)
 					if not (commande or geste) or not it.est_visible():
 						continue
-					var p := it.position()
-					var ou := 0
-					var debout := 0
-					for c: Vector3 in cases:
-						for haut: float in [DEBOUT, BAISSE]:
-							var oeil := c + Vector3(0, haut, 0)
-							if ou >= 30 or oeil.distance_to(p) > it.portee or not _voit(oeil, p):
-								continue
-							inter.cible = null
-							inter.mettre_a_jour(oeil, (p - oeil).normalized(), 0.0, true)
-							var bon: bool = inter.cible == it or inter.cible != null and _famille(inter.cible.nom) == _famille(it.nom)
-							ou += int(bon)
-							debout += int(bon and haut == DEBOUT)
+					var vu := _compter(cases, it)
+					var ou: int = vu[0]
+					var debout: int = vu[1]
 					n += 1
 					if it.pourquoi_pas() != "":        # pas encore faisable : il passe derrière ce qui l'est (la roue derrière ses écrous)
 						continue

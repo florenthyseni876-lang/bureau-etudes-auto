@@ -246,6 +246,7 @@ func _test_temps() -> Array:
 	var pire := ["", 0.0, 0]
 	var n := 0
 	var sans := 0
+	var postes := 0
 	for regions: bool in [false, true]:
 		for zone: String in await _garages(regions):
 			var g: GarageAtelier = jeu.atelier.garages[zone]
@@ -267,8 +268,22 @@ func _test_temps() -> Array:
 				if ManoeuvreAuto.pire_image > float(pire[1]):
 					pire = [zone, ManoeuvreAuto.pire_image, Engine.get_process_frames() - image]
 				ManoeuvreAuto.pire_image = maxi(avant, ManoeuvreAuto.pire_image)
+			# l'entrée à un poste de préparation, depuis chaque place, les autres prises
+			for i in g.places.size():
+				garees[i].placer(LOIN, 0.0)
+				v.placer(g.places[i][0], g.places[i][1])
+				await _images(2)
+				for p: Dictionary in EquipementsTuning.postes(jeu, zone, {} if zone.begins_with("tune") else {"banc": 1, "cabine": 1}):
+					ManoeuvreAuto.pire_image = 0
+					var image := Engine.get_process_frames()
+					await ManoeuvreAuto.trajet_etale(jeu, v, zone, g.places[i][0], g.places[i][1], p.pos, p.cap)
+					postes += 1
+					if ManoeuvreAuto.pire_image > float(pire[1]):
+						pire = ["%s, %s" % [zone, p.genre], ManoeuvreAuto.pire_image, Engine.get_process_frames() - image]
+				garees[i].placer(g.places[i][0], g.places[i][1])
+			EquipementsTuning.retirer(zone)
 			jeu.retirer_voiture(v)
 			for x in garees:
 				jeu.retirer_voiture(x)
 			await _images(2)
-	return [n > 20 and float(pire[1]) < 2000.0, "%d recherches, %d sans issue tant que rien ne bouge ; pire part d'une image %.2f ms (%s, étalée sur %d images)" % [n, sans, float(pire[1]) / 1000.0, pire[0], pire[2]]]
+	return [n > 20 and float(pire[1]) < 2000.0, "%d sorties cherchées, %d sans issue tant que rien ne bouge ; %d entrées à un poste ; pire part d'une image %.2f ms (%s, étalée sur %d images)" % [n, sans, postes, float(pire[1]) / 1000.0, pire[0], pire[2]]]

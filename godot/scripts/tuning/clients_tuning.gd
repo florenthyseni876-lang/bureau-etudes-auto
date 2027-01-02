@@ -553,23 +553,29 @@ func en_manoeuvre(o: Dictionary) -> bool:
 	return _scene.get(o.id, {}).get("manoeuvre") != null
 
 
-## Conduit la voiture au pas entre une place de la cour et un poste ; faux si aucun trajet ne passe (elle y est alors posée).
-func _manoeuvrer(o: Dictionary, place: Array, poste: Dictionary, sortie: bool, apres: Callable) -> bool:
+## Conduit la voiture au pas entre une place de la cour et un poste, puis `apres` ; si aucun trajet ne passe, `sinon` (elle y est alors posée).
+## Le trajet se cherche sur quelques images : la voiture est déjà « en manœuvre » pendant ce temps.
+func _manoeuvrer(o: Dictionary, place: Array, poste: Dictionary, sortie: bool, apres: Callable, sinon: Callable) -> void:
 	var s: Dictionary = _scene[o.id]
 	var v: Voiture = s.voiture
-	var tr := ManoeuvreAuto.trajet(jeu, v, o.zone, place[0], place[1], poste.pos, poste.cap)
-	if tr.is_empty():
-		return false
 	var m := ManoeuvreAuto.new()
 	add_child(m)
 	s.manoeuvre = m
+	var tr: Array = await ManoeuvreAuto.trajet_etale(jeu, v, o.zone, place[0], place[1], poste.pos, poste.cap)
+	if not is_instance_valid(m) or m.is_queued_for_deletion():
+		return                     # la commande s'est fermée entre-temps
+	if tr.is_empty():
+		m.queue_free()
+		if is_same(_scene.get(o.id), s):
+			s.manoeuvre = null
+			sinon.call()
+		return
 	m.demarrer(jeu, v, tr, sortie)
 	m.termine.connect(func() -> void:
 		m.queue_free()
 		if _scene.get(o.id, {}) == s:
 			s.manoeuvre = null
 			apres.call(), CONNECT_ONE_SHOT)
-	return true
 
 
 ## La voiture passe au poste de travail et le client va patienter.
@@ -583,8 +589,10 @@ func _au_poste(o: Dictionary) -> void:
 	var au_bout := func() -> void: v.placer(p.pos, p.cap)
 	if Partie.invite:
 		pass                    # la voiture suit celle de l'hôte
-	elif s.direct or not _manoeuvrer(o, [v.global_position, v.physique.ry], p, false, au_bout):
+	elif s.direct:
 		au_bout.call()
+	else:
+		_manoeuvrer(o, [v.global_position, v.physique.ry], p, false, au_bout, au_bout)
 	(s.point as Node3D).global_position = p.point
 	if s.client:
 		var g: GarageAtelier = jeu.atelier.garages[o.zone]
@@ -645,9 +653,14 @@ func _partir(o: Dictionary) -> void:
 		var l := postes(o.zone)
 		var p: Dictionary = l[mini(int(o.slot), l.size() - 1)] if not l.is_empty() else {}
 		var au_poste: bool = not p.is_empty() and v.global_position.distance_to(p.pos) < 0.5
-		if not s.direct and au_poste and _manoeuvrer(o, g.places[i], p, true, _dans_la_rue.bind(o)):
-			return
-		v.placer(g.places[i][0], g.places[i][1])
+		var dehors_d_un_coup := func() -> void:
+			v.placer(g.places[i][0], g.places[i][1])
+			_dans_la_rue(o)
+		if not s.direct and au_poste:
+			_manoeuvrer(o, g.places[i], p, true, _dans_la_rue.bind(o), dehors_d_un_coup)
+		else:
+			dehors_d_un_coup.call()
+		return
 	_dans_la_rue(o)
 
 
