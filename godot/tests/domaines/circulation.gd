@@ -5,6 +5,7 @@ extends SuiteTests
 func tests() -> Array:
 	Circulation.graine_imposee = 2026    # les jeux créés pour ces tests ont la même flotte et les mêmes apparitions
 	return [
+		["Ronds des phares au sol : la nuit seulement, deux par file, en fondu, devant le véhicule et à plat ; dans le lot des halos", _test_ronds],
 		["Feux : cycle de 48 s, décor animé", _test_feux],
 		["Voiture de la ville : arrêt au feu rouge, départ au vert", _test_arret_feu],
 		["10 minutes simulées à densité maximale : ni accident ni blocage", _test_dix_minutes],
@@ -738,3 +739,57 @@ func _test_vrais_modeles() -> Array:
 	c.vider()
 	c.imposer_densite(0, 0)
 	return [r.values().all(func(x: bool) -> bool: return x) and vues > 4, "%s ; %d voitures vues, corps fins, moyens, légers : %s ; écriture %.2f ms ; %.1f Mo pour la flotte" % [r, vues, vraies, avec, octets / 1048576.0]]
+
+
+func _test_ronds() -> Array:
+	var n := CorpsVille.new()
+	add_child(n)
+	n.demander(["golf4", "bus"])
+	n.finir()
+	n.free()
+	var c := _circ()
+	var lots := c.vrais
+	var nuit := lots._nuit
+	var objets := c.find_children("*", "GeometryInstance3D", true, false).size()
+	# deux files opposées de cinq voitures, et une seule au loin
+	var l := []
+	for k in 11:
+		var sens := 1.0 if k < 5 else -1.0
+		var v := {"x": 7.0 * (k % 5), "z": 3.2 * sens, "ry": PI * 0.5 * sens, "couleur": Color.WHITE, "modele": {"id": "golf4"}, "v": 0.0}
+		if k == 10:
+			v.x = 75.0
+		l.append(v)
+	var proches := func() -> Array: return l.map(func(v: Dictionary) -> Array: return [Vector2(v.x, v.z).length(), v])
+	var limites := [[40, 20.0], [40, 50.0], [40, 175.0]]
+	var r := {}
+	lots.regler_nuit(0.0)
+	lots.ecrire(proches.call(), limites)
+	r.jour = lots.ronds == 0 and not lots._halos.visible
+	lots.regler_nuit(1.0)
+	lots.ecrire(proches.call(), limites)
+	var debut: float = l[0].rond
+	for i in 200:
+		lots.ecrire(proches.call(), limites)
+	var allumes := l.filter(func(v: Dictionary) -> bool: return v.rond > 0.5)
+	r.fondu = debut < 0.3 and l[0].rond > 0.9
+	r.par_file = allumes.size() == 2 * LotsVrais.RONDS_PAR_FILE and lots.ronds == allumes.size() and is_same(allumes[0], l[0]) and l[10].rond == 0.0
+	r.compte = lots._halos.multimesh.visible_instance_count == 11 * 4 + lots.ronds
+	# la première s'en va : son rond s'éteint en fondu, la troisième prend le relais
+	l[0].x = 200.0
+	lots.ecrire(proches.call(), limites)
+	r.sortie = l[0].rond > 0.5
+	for i in 200:
+		lots.ecrire(proches.call(), limites)
+	r.releve = l[0].rond == 0.0 and l[2].rond > 0.9
+	lots.ecrire(proches.call(), CorpsVille.NOMBRES[0])
+	for i in 200:
+		lots.ecrire(proches.call(), CorpsVille.NOMBRES[0])
+	r.basse = lots.ronds == 0
+	r.objets = c.find_children("*", "GeometryInstance3D", true, false).size() - objets <= 3      # les lots du modèle, rien pour les ronds
+	r.reserve = lots._halos.multimesh.instance_count == (int(CorpsVille.NOMBRES[3][0][0]) + int(CorpsVille.NOMBRES[3][1][0]) + int(CorpsVille.NOMBRES[3][2][0])) * 4 + LotsVrais.RONDS
+	var t := Time.get_ticks_usec()
+	for i in 100:
+		lots._poser_ronds(proches.call(), 0)
+	var ms := (Time.get_ticks_usec() - t) / 100000.0
+	lots._nuit = nuit
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %.3f ms par image pour onze voitures" % [r, ms]]

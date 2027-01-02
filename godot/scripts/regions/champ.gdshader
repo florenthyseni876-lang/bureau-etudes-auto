@@ -42,6 +42,15 @@ void fragment() {
 		float epis = gs_bruit(pm * vec2(11.0, 30.0)) * 0.55 + gs_bruit(pm * vec2(37.0, 43.0)) * 0.45;
 		c *= 1.0 + (epis - 0.5) * 0.95 * (1.0 - smoothstep(0.015, 0.07, pixel));
 		c *= mix(1.0, 0.84, smoothstep(0.5, 0.75, gs_bruit(pm * vec2(0.11, 0.2))));
+		// passages du tracteur : deux ornières de terre et de tiges écrasées, pas tout à fait droites
+		float trace = abs(mod(pm.y + 1.6 * gs_bruit(vec2(pm.x * 0.03, 5.0)), 18.0) - 9.0);
+		float orniere = 1.0 - smoothstep(0.18, 0.42, abs(trace - 0.9));
+		vec3 sous = mix(vec3(0.2, 0.2, 0.06), vec3(0.24, 0.16, 0.08), gs_bruit(pm * 1.7));
+		c = mix(c, sous, orniere * 0.85 * (1.0 - smoothstep(0.3, 1.5, pixel)));
+		// manques : levée clairsemée, on voit la terre et les tiges vertes ; nappes moins mûres
+		float manque = gs_bruit(pm * 0.13 + 9.0) * 0.6 + gs_bruit(pm * 0.55) * 0.4;
+		c = mix(c, c * vec3(0.74, 0.92, 0.78), smoothstep(0.42, 0.68, gs_bruit(pm * vec2(0.035, 0.05) + 3.0)));
+		c = mix(c, sous, smoothstep(0.62, 0.74, manque) * (0.55 + 0.45 * epis));
 	} else {
 		// mottes : la crête du sillon s'effrite, le creux reste sombre
 		float mottes = gs_bruit(pm * 5.5) * 0.5 + gs_bruit(pm * 17.0) * 0.5;

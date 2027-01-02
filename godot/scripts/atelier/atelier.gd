@@ -1301,6 +1301,7 @@ func _faire_partir(o: Dictionary) -> void:
 	cl.arrive.connect(_client_repart.bind(o), CONNECT_ONE_SHOT)
 
 
+const ATTENTE_SORTIE := 10.0       ## min : cour pleine, voiture enfermée ; au-delà, elle disparaît et libère son pont
 const SORTIE_MIN := 2.0            ## min : ce que met une voiture finie à dégager son pont, à l'allure du jeu
 var passe_vite := false:          ## la journée file (FinDeJournee) : une voiture finie ne roule pas, elle libère son pont après SORTIE_MIN
 	set(oui):
@@ -1332,10 +1333,21 @@ func _client_repart(o: Dictionary) -> void:
 	var p := pont_de(v)
 	if p and p.voiture == v:
 		poser_au_sol(p)
-	var tr := ManoeuvreAuto.vers_la_rue(jeu, v, garage_de(o), str(o.zone))
-	if tr.is_empty():
+	if not ManoeuvreAuto.mal_tournee(v, garage_de(o)):
 		_prendre_la_rue(o)
 		return
+	var tr := []
+	var depuis := t_abs()
+	while tr.is_empty():
+		tr = await ManoeuvreAuto.vers_la_rue(jeu, v, garage_de(o), str(o.zone))
+		if tr.is_empty() and is_inside_tree():                  # la cour est pleine : il attend qu'une voiture bouge, et regarde à nouveau
+			await get_tree().create_timer(2.0, false).timeout
+		if not is_inside_tree() or _scene.get(o.id, {}) != s or passe_vite:
+			return                     # partie fermée ou rechargée, ou la journée file : elle est partie autrement
+		if tr.is_empty() and t_abs() - depuis > ATTENTE_SORTIE:
+			ConducteurAuto.noter_pose("%s, aucun passage pour sortir en %d min" % [v.name, int(ATTENTE_SORTIE)])
+			_fin_client(o)
+			return
 	var m := ManoeuvreAuto.new()
 	m.name = "Recul_" + str(o.id)
 	add_child(m)

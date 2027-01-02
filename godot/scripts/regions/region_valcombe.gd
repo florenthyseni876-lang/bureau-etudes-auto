@@ -38,6 +38,9 @@ static func enregistrer(regions: Regions) -> void:
 		"construire": func(u: Dictionary) -> void: await construire(u, regions)})
 
 
+const FERMES: Array[Vector2] = [Vector2(-1250, 180), Vector2(-1560, 650), Vector2(-1240, 610)]
+
+
 static func _lieu_proche(x: float, z: float, m: float) -> bool:
 	return Monde.lieu_de_region_proche("campagne", x, z, m)
 
@@ -70,7 +73,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	_eglise(dec, Vector2(-1452, 362))
 	if not await regions.tranche():
 		return
-	for f: Vector2 in [Vector2(-1250, 180), Vector2(-1560, 650), Vector2(-1240, 610)]:
+	for f in FERMES:
 		_ferme(dec, f)
 		if not await regions.tranche():
 			return
@@ -189,6 +192,29 @@ static func _champs(racine: Node3D, dec: DecorRegion, rng: RandomNumberGenerator
 			if not await regions.tranche():
 				return
 		x += 130.0
+	# bocage entre les champs
+	var bocage := Bocage.new(dec, 7013)
+	var maisons := dec.batiments.pleins().duplicate()
+	for f in FERMES:          # bâties après les champs
+		maisons.append(Rect2(f.x - 24.0, f.y - 14.0, 60.0, 42.0))
+	var libre := func(q: Rect2) -> bool:
+		if maisons.any(func(b: Rect2) -> bool: return b.grow(2.0).intersects(q)) or regions.batis.any(func(b: Rect2) -> bool: return b.grow(3.0).intersects(q)):
+			return false
+		if q.intersects(Rect2(VILLAGE, Vector2.ZERO).grow(92.0)):
+			return false
+		for p: Vector2 in [q.position, q.end, q.get_center(), Vector2(q.position.x, q.end.y), Vector2(q.end.x, q.position.y)]:
+			if _route_proche(regions, p.x, p.y, 5.0) or _lieu_proche(p.x, p.y, 9.0):
+				return false
+		return true
+	for i in 5:
+		for j in 6:
+			var o := Vector2(-1740.0 + i * 130.0, 110.0 + j * 120.0)
+			if j < 5:
+				bocage.limite(o + Vector2(0, 3), o + Vector2(0, 117), libre)
+			bocage.limite(o + Vector2(3, 3.0), o + Vector2(127, 3.0), libre)
+			if not await regions.tranche():
+				return
+	bocage.terminer(racine, 620.0)
 	var mi := MeshInstance3D.new()
 	mi.name = "Champs"
 	mi.mesh = st.commit()

@@ -22,6 +22,7 @@ func tests() -> Array:
 		["Circulation : trois lecteurs au plus, sur les plus proches ; camions et bus plus graves ; effet de passage ; on s'éteint en fondu", _test_circulation],
 		["Pas du joueur : selon le sol, au rythme de la marche, jamais deux fois le même de suite ; rien à l'arrêt ni au volant", _test_pas],
 		["Budget : moteurs de la circulation dans une ville pleine", _test_budget_circulation, MESURE],
+		["Conduite : creux du moteur à chaque passage de rapport ; freinage, herbe et gravier s'entendent, et cessent", _test_conduite_son],
 		["Garde du son : active à chaque image, même en pause, et presque gratuite", _test_garde_audio, MESURE],
 	]
 
@@ -235,7 +236,7 @@ func _test_repetition() -> Array:
 	var bilan: Array[String] = []
 	var manque: Array[String] = []
 	for nom: String in Ambiance.EVENEMENTS:
-		for k in Ambiance.VARIANTES:
+		for k in Ambiance.variantes(nom):
 			if not a._sons.has("%s_%d" % [nom, k]):
 				manque.append(nom)
 	for cas: Array in [["ville", Vector2(-30, 2)], ["campagne", Vector2(-1400, 250)], ["bord de l'A2", Vector2(300, 455)], ["atelier", Vector2(-72, 24)], ["port", Vector2(1900, 420)]]:
@@ -379,6 +380,49 @@ func _test_budget_circulation() -> Array:
 	s.set_process(true)
 	c.bus.impose = -1
 	return [mieux < 0.1, "%.3f ms par image en moyenne, choix des plus proches compris (budget 0,1 ms) ; %d suivis" % [mieux, s._voix.filter(func(q: Dictionary) -> bool: return q.v != null).size()]]
+
+
+func _test_conduite_son() -> Array:
+	var r := {}
+	var v := jeu.voiture
+	jeu.monter(v)
+	v.placer(Vector3(-340, 0, 2.0), -PI * 0.5)
+	(jeu.get_node("TraficRegions") as TraficRegions).set_process(false)
+	(jeu.get_node("TraficRegions") as TraficRegions).vider()
+	var pleins: Array[float] = []
+	var creux: Array[float] = []
+	Input.action_press("avancer")
+	for i in 60 * 7:
+		await _images(1)
+		(creux if v.physique.gmp.en_passage > 0.0 else pleins).append(v.son.charge)
+	Input.action_release("avancer")
+	r.passage = creux.size() > 5 and creux.max() < 0.2 and pleins.max() > 0.95
+	Input.action_press("reculer")
+	await _images(20)
+	r.frein = v.son.frein > 0.5
+	Input.action_release("reculer")
+	await _images(5)
+	r.frein_lache = v.son.frein == 0.0
+	r.sols = PasJoueur.surface(jeu, Vector3(-340, 0, 2)) == "dur" and PasJoueur.surface(jeu, Vector3(-1400, 0, 250)) == "herbe" and PasJoueur.surface(jeu, Vector3(-1480, 0, 412)) == "gravier"
+	# ce que fabrique le synthétiseur à 43 km/h, moteur au ralenti
+	var f := {}
+	for cas: Array in [["route", "dur", 0.0, 12.0], ["herbe", "herbe", 0.0, 12.0], ["gravier", "gravier", 0.0, 12.0], ["libre", "dur", 0.0, 27.0], ["freine", "dur", 1.0, 27.0]]:
+		var m := SonMoteur.new()
+		m.sol = cas[1]
+		m.frein = cas[2]
+		m.vitesse = cas[3]
+		m.generer(22050)
+		f[cas[0]] = _force(m.generer(11025))
+		m.frein = 0.0
+		m.sol = "dur"
+		m.vitesse = 0.0
+		m.generer(33000)
+		r["fin_" + cas[0]] = _force(m.generer(4000)) < -55.0
+		m.free()
+	r.herbe = f.herbe > f.route + 2.0
+	r.gravier = f.gravier > f.herbe + 2.0
+	r.freinage = f.freine > f.libre + 2.0
+	return [r.values().all(func(b: bool) -> bool: return b), "charge pendant un passage : %.2f au plus ; %s ; %s" % [creux.max() if creux else -1.0, f, r]]
 
 
 ## GardeAudio (défaut de Godot : le fil du son lisait des réglages déjà libérés). Coût mesuré au rythme réel, ambiance en marche.

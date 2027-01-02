@@ -22,7 +22,7 @@ func _tout() -> Array:
 	AudioServer.add_bus_effect(0, _prise)
 	while not jeu.ambiance.pret or not Ambiance._complet_lieux:
 		await get_tree().process_frame
-	for nom: String in ["moteurs", "conduite", "ville", "lieux", "circulation", "pas", "garage", "bruitages", "police", "chocs", "bus", "pause"]:
+	for nom: String in ["moteurs", "conduite", "maniement", "ville", "lieux", "circulation", "pas", "garage", "bruitages", "police", "chocs", "bus", "pause"]:
 		if _seulement == "" or nom in _seulement.split(","):
 			await call("_" + nom)
 	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
@@ -107,6 +107,75 @@ func _conduite() -> void:
 	Input.action_press("klaxon")
 	await _prendre("klaxon", 1.5, func() -> void: get_tree().create_timer(0.7).timeout.connect(func() -> void: Input.action_release("klaxon")))
 	await _temps(1.0)
+
+
+## Passages de rapport, freinage, dérapage, herbe : le son, et à côté ce que fait la voiture (temps, régime, passage, vitesse, glissement).
+func _maniement() -> void:
+	var v := jeu.voiture
+	_silence_ambiance(true)
+	if jeu.mode != "volant":
+		jeu.monter(v)
+	await Regions.instance.preparer_autour(-430.0, 2.0, true)
+	var t := jeu.get_node("TraficRegions") as TraficRegions
+	t.set_process(false)
+	t.vider()
+	for m: Array in [["c1", "manuelle"], ["tiguan2", "double_embrayage"], ["p3008", "automatique"]]:
+		v.changer_modele(m[0])
+		v.placer(Vector3(-340, 0, 2.0), -PI * 0.5)
+		jeu.camera.changer_mode("poursuite")
+		await _temps(1.5)
+		Input.action_press("avancer")
+		await _suivre("passages_" + m[1], 8.0)
+		Input.action_release("avancer")
+	v.changer_modele("golf4")
+	for cas: Array in [["roue_libre", "", 0.0], ["freinage_leger", "reculer", 0.35], ["freinage_fort", "reculer", 1.0]]:
+		v.placer(Vector3(-340, 0, 2.0), -PI * 0.5)
+		v.physique.u = 27.0
+		await _temps(0.4)
+		if cas[1] != "":
+			Input.action_press(cas[1], cas[2])
+		await _suivre(cas[0], 2.5 if cas[2] == 1.0 else 4.0)
+		if cas[1] != "":
+			Input.action_release(cas[1])
+	v.placer(Vector3(-340, 0, 2.0), -PI * 0.5)
+	v.physique.u = 17.0
+	await _temps(0.3)
+	Input.action_press("gauche")
+	Input.action_press("frein_main")
+	await _suivre("derapage", 2.5)
+	Input.action_release("gauche")
+	Input.action_release("frein_main")
+	for cas: Array in [["roule_route", Vector3(-340, 0, 2.0)], ["roule_herbe", Vector3(-1400, 0, 250)], ["roule_gravier", Vector3(-1400, 0, 250)]]:
+		await Regions.instance.preparer_autour(cas[1].x, cas[1].z, true)
+		v.placer(cas[1], -PI * 0.5)
+		await _temps(0.3)
+		v.physique.u = 12.0
+		Input.action_press("avancer", 0.2)
+		if cas[0] == "roule_gravier":      # la seule cour de gravier est trop courte pour y rouler deux secondes
+			jeu.get_node("PasJoueur").set_process(false)
+			v.son.sol = "gravier"
+		await _suivre(cas[0], 2.5)
+		Input.action_release("avancer")
+	jeu.get_node("PasJoueur").set_process(true)
+	t.set_process(true)
+	v.physique.u = 0.0
+	_silence_ambiance(false)
+
+
+func _suivre(nom: String, s: float) -> void:
+	var l := []
+	var fini := [false]
+	var suivi := func() -> void:
+		var t0 := Time.get_ticks_msec()
+		while not fini[0]:
+			var p := jeu.voiture.physique
+			l.append([(Time.get_ticks_msec() - t0) / 1000.0, p.gmp.rpm, p.gmp.en_passage, p.u, p.slip, p.gmp.rapport])
+			await get_tree().process_frame
+	suivi.call()
+	await _prendre(nom, s)
+	fini[0] = true
+	var f := FileAccess.open(_sortie.path_join(nom + ".json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(l))
 
 
 func _ville() -> void:

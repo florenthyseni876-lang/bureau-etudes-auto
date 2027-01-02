@@ -33,6 +33,8 @@ var rpm := 850.0
 var charge := 0.0         ## 0..1 : pied sur l'accélérateur
 var vitesse := 0.0        ## m/s
 var limiteur := false
+var frein := 0.0          ## 0..1 : pédale de frein ; plaquettes sur les disques, et pneus qui raclent quand on freine fort
+var sol := "dur"          ## ce qu'il y a sous les roues : « dur », « herbe » ou « gravier » (réglé par PasJoueur pour la voiture conduite)
 var klaxon := false
 var carburant := "essence"  ## « essence », « diesel » ou « electrique » (voir regler_moteur)
 var cylindres := 4
@@ -60,6 +62,13 @@ var _roul := 0.0
 var _pneu1 := 0.0
 var _pneu2 := 0.0
 var _trouble := 0.0
+var _frein := 0.0
+var _plaq1 := 0.0
+var _plaq2 := 0.0
+var _meuble := 0.0        ## 0 sur l'enrobé, 1 sur l'herbe ou le gravier
+var _cailloux := 0.0
+var _eclat := 0.0
+var _eclat2 := 0.0
 var _graine := 12345
 var _fondu := 0.0         ## 0..1 : entrée et sortie parmi les moteurs entendus
 var _niveau := 0.0        ## volume moteur lissé (démarrage / arrêt)
@@ -178,6 +187,10 @@ func generer(n: int) -> PackedVector2Array:
 	var amort := exp(-w0 / (2.0 * 3.2))           # résonateur à deux pôles, Q ≈ 3,2
 	var a1 := 2.0 * amort * cos(w0)
 	var a2 := -amort * amort
+	var cible_frein := frein * minf(1.0, vitesse / 9.0)
+	var cible_meuble := 0.0 if sol == "dur" else 1.0
+	var cible_cailloux := 1.0 if sol == "gravier" else 0.0
+	var allure := minf(1.0, vitesse / 11.0)
 	var pneus := 0.34 * minf(1.3, pow(vitesse / 30.0, 1.5))
 	var k_grave := 1.0 - exp(-TAU * 70.0 * dt)
 	var k_habitacle := 1.0 - exp(-TAU * COUPURE_A_BORD * dt)
@@ -261,7 +274,20 @@ func generer(n: int) -> PackedVector2Array:
 		# les pneus sur la chaussée, entre 200 et 700 Hz : ce qu'on entend d'abord à 90 km/h
 		_pneu1 += 0.18 * (b - _pneu1)
 		_pneu2 += 0.055 * (_pneu1 - _pneu2)
-		x += (_pneu1 - _pneu2) * pneus * battement
+		x += (_pneu1 - _pneu2) * pneus * battement * (1.0 - 0.6 * _meuble)
+		_frein += (cible_frein - _frein) * 0.0015
+		if _frein > 0.002:      # souffle des plaquettes, 1 à 3 kHz ; au-delà des trois quarts de la pédale, la gomme racle
+			_plaq1 += 0.5 * (b - _plaq1)
+			_plaq2 += 0.22 * (_plaq1 - _plaq2)
+			x += (_plaq1 - _plaq2) * _frein * 0.055 + (_pneu1 - _pneu2) * maxf(0.0, _frein - 0.7) * 0.9
+		_meuble += (cible_meuble - _meuble) * 0.0004
+		_cailloux += (cible_cailloux - _cailloux) * 0.0004
+		if _meuble > 0.002 and allure > 0.01:
+			# sol meuble : roulement sourd ; herbe qui frotte sous la caisse, ou cailloux projetés
+			var pierre := b if absf(b) > lerpf(0.94, 0.965, _cailloux) else 0.0
+			_eclat += lerpf(0.3, 0.55, _cailloux) * (pierre - _eclat)
+			_eclat2 += 0.12 * (_eclat - _eclat2)
+			x += _meuble * allure * (_roul * 1.6 + _vent * 0.5 + (_eclat - _eclat2) * lerpf(0.3, 1.0, _cailloux))
 		# l'habitacle étouffe moteur, vent et pneus ; pas le klaxon ni les chocs
 		if a_bord or _dedans > 0.001:
 			_dedans += ((1.0 if a_bord else 0.0) - _dedans) * 0.001

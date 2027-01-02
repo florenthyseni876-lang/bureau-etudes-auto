@@ -101,13 +101,15 @@ func rumeur_nuit(secondes: float = 9.0) -> PackedFloat32Array:
 
 
 ## Grillons : stridulations par trains (≈ 4,5 kHz), deux individus décalés.
-func grillons(secondes: float = 8.0) -> PackedFloat32Array:
+func grillons(secondes: float = 14.0) -> PackedFloat32Array:
 	var n := int(secondes * FREQ)
 	var s := PackedFloat32Array()
 	s.resize(n)
 	for g in 2:
 		var f := 4300.0 + g * 380.0
 		var rythme := 2.6 + g * 0.7
+		var pause := 0.0              ## un grillon se tait par moments : la boucle ne bat pas comme une montre
+		var voulu := 1.0
 		var ph := 0.0
 		for i in n:
 			var t := float(i) / FREQ
@@ -115,7 +117,10 @@ func grillons(secondes: float = 8.0) -> PackedFloat32Array:
 			var on := clampf(train * 40.0, 0.0, 1.0) * clampf((0.35 - train) * 40.0, 0.0, 1.0)      # ni attaque ni fin nettes : elles claquaient
 			var pulse := 0.5 + 0.5 * sin(t * TAU * 38.0)
 			ph += TAU * f / FREQ
-			s[i] += sin(ph) * on * pulse * 0.25
+			if i % 11025 == 0:
+				voulu = 1.0 if _alea01() < 0.72 else 0.0
+			pause = move_toward(pause, voulu, 1.0 / 5000.0)
+			s[i] += sin(ph) * on * pulse * 0.25 * pause * (0.75 + 0.25 * sin(t * (0.9 + g * 0.4)))
 	return normaliser(boucler(s), 0.5)
 
 
