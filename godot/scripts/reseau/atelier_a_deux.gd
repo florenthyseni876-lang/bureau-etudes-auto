@@ -348,6 +348,7 @@ func _action(m: Dictionary) -> String:
 		return "Demande inconnue."
 	var r := str(_a_sa_place(func() -> String: return a.mots(a.ordre_par_id(m.o), _faire(m.f, m.o, m.a)), a.ordre_par_id(m.o)))
 	if m.f in ["rendre", "auto_finir", "t_rendre"]:
+		_dire_etat()                            # son expérience d'abord : il l'écrit sur son disque avec la paie
 		_verser()
 	return r
 

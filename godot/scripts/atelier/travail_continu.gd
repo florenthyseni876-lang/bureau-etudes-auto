@@ -218,7 +218,9 @@ func _suivre_demande(delta: float) -> void:
 		var o := ordre
 		ordre = {}
 		_t = PAUSE
-		if service:
+		if service and a.a_ami(o):         # l'autre l'a prise entre-temps : rien à signaler
+			_dire("en attente du prochain client")
+		elif service:
 			_laisser(o, r)
 		else:
 			_dire("")
