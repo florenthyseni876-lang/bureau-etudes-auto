@@ -698,10 +698,14 @@ func _api_positions() -> void:
 	var f := _le_long(face)
 	place_face = [face, atan2(float(zone.n.x), float(zone.n.y)), [_sur_rue(f - 14.0, 1.2), _sur_rue(f - 3.0, 0.2),
 		_sur_rue(f + 1.0, 3.6), _sur_rue(f + 0.5, 7.6), W(portes_u[0], -2.8)]]      # dépasse l'axe puis y revient : la voiture finit droite
+	# dans l'ordre où on les remplit : celle d'avant la porte, celle d'après, et en dernier celle qui est derrière la première, qui la bloque en
+	# ville. Elle est à 9 m et non 6 (8 au Garage du Port, `derriere`, un obstacle est juste après) : sinon la voiture de devant ne se garait pas, et celle-ci ne repartait pas, sans toucher
 	places_clients = [place_client_garee]
-	for p: Vector3 in ([_sur_rue(amont - 11.5, gare), _sur_rue(aval + 5.5, gare)] if en_ville else [_sur_rue(-14.0, gare), _sur_rue(8.0, gare)]):
-		if cour.grow(0.01).has_point(Vector2(p.x, p.z)):
-			places_clients.append(p)
+	var derriere := [_sur_rue(amont - 11.5, gare), _sur_rue(amont - 14.5, gare)] if en_ville else [_sur_rue(-14.0, gare), _sur_rue(-8.0 - float(zone.get("derriere", 9.0)), gare)]
+	var apres := _sur_rue(aval + 5.5 if en_ville else 8.0, gare)
+	for p: Array in [[apres, apres], derriere]:      # [dans la cour si, place]
+		if cour.grow(0.01).has_point(Vector2(p[0].x, p[0].z)):
+			places_clients.append(p[1])
 	for p in places_clients:                  # un conducteur s'arrête à un mètre près : la voiture reste « dans la cour »
 		cour = cour.expand(Vector2(p.x, p.z) - t * 1.2).expand(Vector2(p.x, p.z) + t * 1.2)
 	if comptoir:
@@ -715,7 +719,7 @@ func chemin_arrivee() -> Array[Vector3]:
 	var voie := float(_rue.voie)
 	var ecart := float(_rue.gare) - voie
 	if ecart < 4.0:
-		return [_sur_rue(s - 16.0, voie), _sur_rue(s - 7.0, 3.9), place_client_garee]
+		return [_sur_rue(s - 16.0, voie), _sur_rue(s - 8.0, 3.0), _sur_rue(s - 3.5, 5.3), place_client_garee]      # dépasse la voiture de derrière avant de se ranger
 	# cour en retrait de la route
 	var l: Array[Vector3] = []
 	if s - 18.0 > _le_long(depart_client) + 3.0:

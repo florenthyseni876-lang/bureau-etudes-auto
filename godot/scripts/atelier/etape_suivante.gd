@@ -114,7 +114,7 @@ func texte_fiche() -> String:
 		return ""
 	var a := jeu.atelier      # plusieurs voitures en travail : on dit laquelle
 	var laquelle := ""
-	if suivie != "" and a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") == "travail" and _a_moi(o) and not a.depot_loin(o)).size() > 1:
+	if not a.ordre_par_id(suivie).is_empty() and a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") == "travail" and _a_moi(o) and not a.depot_loin(o)).size() > 1:
 		laquelle = a.nom_voiture(a.ordre_par_id(suivie)) + " · "
 	var car: Carriere = jeu.get_meta("carriere")
 	var but := car.tutoriel() if not Partie.invite else {}      # chez l'hôte, notre carrière attend

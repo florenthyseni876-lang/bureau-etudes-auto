@@ -6,6 +6,8 @@ extends Node
 
 signal termine
 
+static var poses_de_force := 0    ## combien de fois la sécurité a posé une voiture au lieu de la conduire : les essais et les joueurs simulés le comptent comme un blocage
+
 var voiture: Voiture
 var points: Array[Vector3] = []
 var vitesse_croisiere := 32.0   ## km/h
@@ -75,6 +77,7 @@ func _physics_process(delta: float) -> void:
 	# coincé contre un obstacle (voiture garée en travers, joueur…) : au bout de 4 s, on abrège
 	_bloque = _bloque + delta if (gaz > 0.1 and v < 1.0) else 0.0
 	if _temps > delai_max or _bloque > 4.0:
+		poses_de_force += 1
 		voiture.placer(points[-1], cap_final if not is_nan(cap_final) else voiture.physique.ry)
 		_terminer()
 

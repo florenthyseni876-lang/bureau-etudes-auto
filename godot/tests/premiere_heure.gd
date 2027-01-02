@@ -444,7 +444,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 				var place := (a.garages[z] as GarageAtelier).place_libre(jeu.voitures.filter(func(x: Voiture) -> bool: return x != v))
 				if place >= 0:
 					v.placer(a.garages[z].places[place][0], a.garages[z].places[place][1])
-					dire("REPLACÉE dans la cour par le script")
+					_blocage("voiture replacée dans la cour par le script")
 		return true
 	if etape.attente and not etape.forcee.is_empty():      # il suivait celle-là de mémoire et elle n'avance plus (pont, livraison) : une autre
 		var autres := au_travail.filter(func(x: Dictionary) -> bool: return x != etape.forcee)
