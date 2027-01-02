@@ -6,9 +6,10 @@ func tests() -> Array:
 	Circulation.graine_imposee = 2026
 	return [
 		["Corps du bus : trois finesses, dix-huit baies, feux et intérieur éclairé la nuit", _test_corps],
+		["Portes avant et du milieu : vantaux dans les trois finesses, aux mêmes places que dans le shader ; le bus garde ses lots de rendu, portes ouvertes ou non", _test_portes],
 		["Nombre de bus : réglage de qualité, heures de service, circulation coupée", _test_nombre],
 		["Dix minutes à trois bus, 40 voitures et 60 piétons : tous les arrêts servis ; carrefours et entrées de garage libres, aucun contact", _test_service],
-		["Les dix arrêts : porte du milieu devant l'abri, rien dans la caisse du bus de l'approche au départ, les gens montent et partent avec lui", _test_montee],
+		["Les dix arrêts : porte du milieu devant l'abri, portes ouvertes au passage et fermées en roulant, rien dans la caisse du bus de l'approche au départ, les gens montent et partent avec lui", _test_montee],
 		["Un bus à l'arrêt : chaque porte de garage garde sa sortie ; les voitures passent à sa gauche", _test_sorties],
 		["Le joueur à pied devant un bus : il s'arrête sans le toucher, puis repart", _test_joueur_devant],
 		["Voiture du joueur laissée vide dans la voie : le bus la contourne sans la toucher, lancé comme arrêté derrière elle ; en travers de la rue, il attend, et s'en va hors de vue", _test_laissee_la],
@@ -57,6 +58,50 @@ func _test_corps() -> Array:
 		ok = ok and tri <= f[1] and complet and absf(b.size.z - CorpsBus.L) < 0.3 and absf(b.size.y + b.position.y - CorpsBus.H) < 0.25 and b.size.x < 3.1 and b.position.y > 0.1
 		bilan.append("%s %d triangles, %.2f × %.2f × %.2f m, rôles %s" % [f[0], tri, b.size.z, b.size.x, b.end.y, roles.keys()])
 	return [ok, " ; ".join(bilan)]
+
+
+func _test_portes() -> Array:
+	var n := CorpsVille.new()
+	add_child(n)
+	n.demander(["bus"])
+	n.finir()
+	n.free()
+	var c := _ville(0, 0, 1)
+	var code := (load("res://scripts/circulation/voiture_ville.gdshader") as Shader).code
+	var r := {}
+	for k in CorpsBus.OUVRANTES:
+		r["shader %d" % k] = code.contains("vec2(%s, %s)" % [str(CorpsBus.PORTES[k][0]), str(CorpsBus.PORTES[k][1] * 0.5)])
+	r.flanc = code.contains("FLANC = %s;" % str(CorpsBus.W * 0.5))
+	for f: String in ["pres", "moyen", "leger"]:
+		var t := (CorpsVille.corps("bus")[f] as ArrayMesh).surface_get_arrays(0)
+		var vus := [0, 0]
+		var ailleurs := 0
+		for i in (t[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			var role: float = t[Mesh.ARRAY_COLOR][i].a
+			if role < 0.78 or role > 0.89:
+				continue
+			var p: Vector3 = t[Mesh.ARRAY_VERTEX][i]
+			var k := 0 if p.z > 2.5 else 1
+			if p.x < -1.1 and absf(p.z - CorpsBus.PORTES[k][0]) < CorpsBus.PORTES[k][1] * 0.5 + 0.01 and absf(p.z - CorpsBus.PORTES[k][0]) > 0.005:
+				vus[k] += 1
+			else:
+				ailleurs += 1
+		r[f] = vus[0] >= 8 and vus[1] >= 8 and ailleurs == 0
+	# ce qui est écrit pour l'instance : freins et portes dans la même valeur ; aucun lot de plus
+	var b := c.bus.poser(1, c.bus.lignes[1].projeter(Vector2(-10, 3.2), 3.0))
+	var lots: LotsVrais = c.bus.lots
+	var compte := []
+	var ecrit := []
+	for o: float in [0.0, 0.6, 1.0]:
+		b.ouverture = o
+		b.frein = true
+		lots.ecrire([[5.0, b]], BusVille.NOMBRES[3])
+		compte.append(c.bus.find_children("*", "GeometryInstance3D", true, false).filter(func(n: GeometryInstance3D) -> bool: return n.visible).size())
+		ecrit.append(LotsVrais.etat(b))
+	r.lots = compte[0] == compte[1] and compte[1] == compte[2]
+	r.valeurs = is_equal_approx(ecrit[0], 1.0) and absf(ecrit[1] + 0.6) < 0.01 and absf(ecrit[2] + 1.0) < 0.01
+	_fin(c)
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; objets %s ; valeurs %s" % [r, compte, ecrit]]
 
 
 func _test_nombre() -> Array:
@@ -229,6 +274,8 @@ func _test_montee() -> Array:
 	var fautes: Array[String] = []
 	var montes := 0
 	var longs := 0.0
+	var au_seuil := 1.0
+	var ouvertes := 0.0
 	var boite := BoxShape3D.new()
 	boite.size = Vector3(2.9, 2.3, CorpsBus.L)            # rétroviseurs compris
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -261,6 +308,11 @@ func _test_montee() -> Array:
 					# dans la tôle, ailleurs qu'à la porte du milieu
 					if absf(l.x) < 1.5 and absf(l.y) < 6.0 and (absf(l.x) > 1.05 and absf(l.y - Habitues.PORTE) > 0.1 or p.route.is_empty()) and fautes.size() < 6:
 						fautes.append("%s : quelqu'un dans la tôle en %s" % [a.nom, l])
+					if not p.route.is_empty() and l.x > -1.7 and l.x < -0.6:      # dans la porte
+						au_seuil = minf(au_seuil, b.ouverture)
+			if b.ouverture > 0.0 and (b.v > 0.0 or not b.frein or not b.a_l_arret) and fautes.size() < 6:
+				fautes.append("%s : roule les portes ouvertes" % a.nom)
+			ouvertes += 0.05 if b.ouverture >= 1.0 else 0.0
 			if b.a_l_arret:
 				arret_t += 0.05
 				if attendaient < 0:
@@ -280,7 +332,7 @@ func _test_montee() -> Array:
 			fautes.append("%s : pas servi" % a.nom)
 	Partie.minute = heure
 	_fin(c)
-	return [fautes.is_empty() and montes >= 10 and longs < 16.0, "%d voyageurs attendaient aux %d arrêts ; arrêt le plus long %.0f s ; %s" % [montes, ArretsBus.ARRETS.size(), longs, "rien à redire" if fautes.is_empty() else " | ".join(fautes)]]
+	return [fautes.is_empty() and montes >= 10 and longs < 16.0 and au_seuil > 0.85 and ouvertes > 50.0, "%d voyageurs attendaient aux %d arrêts ; arrêt le plus long %.0f s ; portes ouvertes à %.0f %% au moins quand on les passe ; %s" % [montes, ArretsBus.ARRETS.size(), longs, au_seuil * 100.0, "rien à redire" if fautes.is_empty() else " | ".join(fautes)]]
 
 
 func _test_joueur_devant() -> Array:

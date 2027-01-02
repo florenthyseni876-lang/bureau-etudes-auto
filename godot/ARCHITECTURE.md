@@ -429,7 +429,9 @@ Autobus : `BusVille` (nœud `Bus` de `Circulation`, avancé par `etape`), corps 
 éclairés la nuit), arrêts et lignes dans `ArretsBus` (Monde). Chaque `Ligne` est une boucle de droites et de virages à gauche, l'abscisse `s` est
 celle de l'essieu avant. Les autres les voient par `obstacles()` ; au carrefour `tourne_au` et `tourne_vers` leur réservent le passage. Un bus
 ne s'arrête que là où il ne bouche rien (`_sans_boucher`, `_bout_de_file`, `_sortie_libre`, `_passage_pris`) ; `contourner` passe la voiture laissée
-dans la voie ; bloqué 45 s hors de vue, il est remplacé. `impose` fixe leur nombre dans un essai. Toute règle nouvelle se vérifie par les dix
+dans la voie ; bloqué 45 s hors de vue, il est remplacé. `impose` fixe leur nombre dans un essai.
+`ouverture` (0 à 1) : portes avant et du milieu, ouvertes à l'arrêt, fermées avant le départ ; `LotsVrais.etat` la passe à `voiture_ville.gdshader`, qui fait
+pivoter les vantaux (rôles .80 et .86) : ni objet ni appel de plus. Toute règle nouvelle se vérifie par les dix
 minutes simulées de `tests/domaines/bus.gd`.
 
 Pneus : sculptures, nervures et dimension du flanc viennent de `pneu.gdshader` ; `RouesVoiture.pneu` lui passe largeur, flanc et jante dans la couleur
