@@ -274,7 +274,7 @@ func _voit(oeil: Vector3, p: Vector3) -> bool:
 		return false
 	q.collision_mask = Outils3D.COUCHE_VOITURES      # un écrou se fait de son côté, pas à travers la voiture
 	r = monde.intersect_ray(q)
-	return r.is_empty() or (r.position as Vector3).distance_to(p) < 0.7
+	return r.is_empty() or (r.position as Vector3).distance_to(p) < (1.4 if p.y > 0.5 else 0.7)      # le moteur et l'habitacle sont au milieu de la boîte de la voiture
 
 
 ## S'approche d'un point : à portée, d'où on le voit.
@@ -475,6 +475,10 @@ func _reculer(v: Voiture, cour: Rect2) -> void:
 	for t in 1200:
 		if cour.grow(-0.8).has_point(Vector2(v.position.x, v.position.z)):
 			break
+		# garée un peu de travers sur le pont : il la redresse en reculant, pour passer la porte
+		var ici := Garage.de_zone(jeu.atelier.zone_travail())
+		if ici != null and t % 6 == 0:
+			_axe(JOY_AXIS_LEFT_X, clampf(wrapf(ici.cap_pont() - v.physique.ry, -PI, PI) * 4.0 * (1.0 + _de.randfn() * 0.15), -1.0, 1.0))
 		_axe(JOY_AXIS_TRIGGER_LEFT, 0.5 if v.vitesse_kmh() < 7.0 else 0.0)
 		await get_tree().physics_frame
 	await _freiner(v)

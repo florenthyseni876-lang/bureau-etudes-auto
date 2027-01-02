@@ -462,6 +462,7 @@ func _test_a_pied() -> Array:
 	var n := 0
 	var juste := {}
 	var faisables := {}
+	var baisse := {}
 	for x: Array in [["garage1", "meca"], ["garage2", "ventoux"], ["garage3", "aurele"], ["garage4", "brivio"]]:
 		(jeu.get_meta("carriere") as Carriere).embaucher(x[1])
 		var g := Garage.de_zone(x[0])
@@ -497,6 +498,7 @@ func _test_a_pied() -> Array:
 						continue
 					var p := it.position()
 					var ou := 0
+					var debout := 0
 					for c: Vector3 in cases:
 						for haut: float in [DEBOUT, BAISSE]:
 							var oeil := c + Vector3(0, haut, 0)
@@ -504,13 +506,17 @@ func _test_a_pied() -> Array:
 								continue
 							inter.cible = null
 							inter.mettre_a_jour(oeil, (p - oeil).normalized(), 0.0, true)
-							ou += int(inter.cible == it or inter.cible != null and _famille(inter.cible.nom) == _famille(it.nom))
+							var bon: bool = inter.cible == it or inter.cible != null and _famille(inter.cible.nom) == _famille(it.nom)
+							ou += int(bon)
+							debout += int(bon and haut == DEBOUT)
 					n += 1
 					if it.pourquoi_pas() != "":        # pas encore faisable : il passe derrière ce qui l'est (la roue derrière ses écrous)
 						continue
 					var nom := "%s %s %s %s" % [x[0], mdl, temps, ":".join(Array(it.nom.split(":")).filter(func(m: String) -> bool: return m != l[0].id))]
 					faisables[_famille(it.nom).get_slice(":", 0) + ":" + it.nom.split(":")[2] if geste else "pont"] = true
 					juste[nom] = mini(ou, int(juste.get(nom, 99999)))
+					if debout < 5:            # un débutant ne pense pas à se baisser
+						baisse[nom] = debout
 					if ou == 0:
 						r.append("%s : aucun endroit (%s %s, %s)" % [it.nom, x[0], mdl, temps])
 			for o: Dictionary in l:               # comme un départ, sans attendre la voiture
@@ -522,4 +528,4 @@ func _test_a_pied() -> Array:
 			await _images(4)
 	var noms := juste.keys()
 	noms.sort_custom(func(u: String, v: String) -> bool: return juste[u] < juste[v])
-	return [r.is_empty() and n > 200, "%d points, dont %s ; les plus étroits (places d'où on l'a, comptées jusqu'à 30) : %s ; %s" % [n, ", ".join(faisables.keys()), noms.slice(0, 8).map(func(k: String) -> String: return "%s %d" % [k, juste[k]]), " | ".join(r)]]
+	return [r.is_empty() and n > 200, "%d points, dont %s ; les plus étroits (places d'où on l'a, comptées jusqu'à 30) : %s ; moins de 5 places debout : %s ; %s" % [n, ", ".join(faisables.keys()), noms.slice(0, 8).map(func(k: String) -> String: return "%s %d" % [k, juste[k]]), baisse, " | ".join(r)]]
