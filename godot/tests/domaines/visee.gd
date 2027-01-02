@@ -17,7 +17,7 @@ func tests() -> Array:
 		["Viser dans un garage plein, sans les outils, une voiture en panne capot ouvert : ce qui manque, « Inspecter »", _test_garage.bind(false)],
 		["Viser chez le préparateur et chez le carrossier, voitures aux postes", _test_tuning],
 		["Viser dans un logement et au magasin de pièces", _test_lieux],
-		["Viser cinq écrous au stick droit, joueur simulé au pouce imparfait : réglage actuel, et ce que changeraient courbe et ralentissement", _test_stick, MESURE],
+		["Viser cinq écrous au stick droit, joueur simulé au pouce imparfait : avec et sans « Stick précis »", _test_stick, MESURE],
 	]
 
 
@@ -297,7 +297,7 @@ func _test_lieux() -> Array:
 	return [r.is_empty() and non == "" and car != null, "%d points ; %s %s" % [n, non, " | ".join(r)]]
 
 
-## Vitesse du regard (rad/s, à droite et en bas) pour une poussée du stick, selon le réglage essayé. 0 : celui du jeu (Pieton).
+## Vitesse du regard (rad/s, à droite et en bas) pour une poussée du stick, selon le réglage essayé. 0 : sans « Stick précis », 2 : avec.
 ##   1 ralenti : moitié moins vite quand le geste faisable visé, ou presque visé (4 degrés), est là ; la caméra ne bouge jamais seule
 ##   2 courbe : la zone morte ne fait plus partir à 22 degrés par seconde, petite poussée = petite vitesse, à fond rien ne change
 ##   3 les deux
@@ -305,7 +305,7 @@ func _vitesse_stick(reglage: int, s: Vector2, pres: bool) -> Vector2:
 	var l := minf(s.length(), 1.0)
 	if l <= 0.15:
 		return Vector2.ZERO
-	var v := s / s.length() * (pow((l - 0.15) / 0.85, 1.7) if reglage in [2, 3] else l)
+	var v := Reglages.courbe_stick(s, 0.15) if reglage in [2, 3] else s / s.length() * l
 	return Vector2(v.x * 2.6, v.y * 1.9) * (0.5 if reglage in [1, 3] and pres else 1.0)
 
 
@@ -397,5 +397,5 @@ func _test_stick() -> Array:
 			depasse += int(r[1])
 		series.sort()
 		moyennes.append(somme / maxi(1, n))
-		dit.append("%s : cinq écrous en %.1f s (9 sur 10 sous %.1f s), %.2f s par écrou, %d dépassements, %d manqués sur %d" % [["jeu actuel", "ralenti", "courbe", "ralenti et courbe"][reglage], series[series.size() / 2], series[int(series.size() * 0.9)], moyennes[-1], depasse, rates, n])
-	return [moyennes.size() == 4, " ; ".join(dit)]
+		dit.append("%s : cinq écrous en %.1f s (9 sur 10 sous %.1f s), %.2f s par écrou, %d dépassements, %d manqués sur %d" % [["sans « Stick précis »", "ralenti (essai)", "avec « Stick précis »", "les deux (essai)"][reglage], series[series.size() / 2], series[int(series.size() * 0.9)], moyennes[-1], depasse, rates, n])
+	return [moyennes.size() == 4 and moyennes[2] < moyennes[0] * 0.8, " ; ".join(dit)]

@@ -7,6 +7,7 @@ func tests() -> Array:
 	return [
 		["Tous les boutons s'atteignent à la croix et tiennent dans la fenêtre : concessions, carte, tuning, achat à deux", _test_parcours],
 		["Stick gauche : mêmes pas que la croix, répétés si on le tient, sans rien valider", _test_stick],
+		["Stick précis : courbe continue du bord de la zone morte jusqu'à fond, regard à pied, baissé et au volant ; réglage gardé", _test_precis],
 		["Grande carte : stick, gâchettes, mire ; la croix passe aux boutons sans fermer ; B ferme", _test_carte],
 		["Tuning : la sélection reste en place après un essai ou une couleur ; LB / RB arrivent dans l'onglet", _test_tuning],
 		["Écrans bâtis au fil des images : même contenu que bâtis d'un coup, un bouton choisi dès l'ouverture, sélection gardée", _test_au_fil],
@@ -625,3 +626,71 @@ func _test_au_fil() -> Array:
 	Panneau.immediat = true
 	var ok: bool = ecarts.is_empty() and sans_choix.is_empty() and garde and attente > 0
 	return [ok, "%d écrans, contenus différents : %s ; sans bouton choisi : %s ; sélection gardée au rang %d %s ; %d images d'attente" % [ecrans.size(), ecarts, sans_choix, rang, garde, attente]]
+
+
+func _stick_droit(x: float, y: float) -> void:
+	for a: Array in [[JOY_AXIS_RIGHT_X, x], [JOY_AXIS_RIGHT_Y, y]]:
+		var ev := InputEventJoypadMotion.new()
+		ev.axis = a[0]
+		ev.axis_value = a[1]
+		Input.parse_input_event(ev)
+	await _images(2)
+
+
+func _test_precis() -> Array:
+	var r := {}
+	var avant := Reglages.stick_precis
+	r.allume = avant
+	# la courbe : 0 au bord, monotone, sans saut, la même vitesse à fond, la direction gardée
+	var l := 0.0
+	r.continue = Reglages.courbe_stick(Vector2(0.15, 0.0), 0.15).length() < 0.00001 and Reglages.courbe_stick(Vector2(0.151, 0.0), 0.15).length() < 0.001
+	r.a_fond = Reglages.courbe_stick(Vector2(0.0, -1.0), 0.15).is_equal_approx(Vector2(0.0, -1.0))
+	r.monotone = true
+	for i in range(1, 101):
+		var s := Vector2.from_angle(0.6) * (i / 100.0)
+		var c := Reglages.courbe_stick(s, 0.15)
+		r.monotone = r.monotone and c.length() >= l and c.length() - l < 0.025 and (c == Vector2.ZERO or absf(c.angle_to(s)) < 0.0001)
+		l = c.length()
+	# dans le jeu : vitesse du regard mesurée, à pied debout et baissé, puis au volant ; le réglage éteint rend l'ancienne
+	if jeu.mode == "volant":
+		jeu.descendre()
+	var vitesse := func(x: float) -> float:
+		await _stick_droit(x, 0.0)
+		var de := jeu.pieton.rotation.y
+		await _images(20)
+		var tourne := absf(wrapf(jeu.pieton.rotation.y - de, -PI, PI)) * 3.0
+		await _stick_droit(0.0, 0.0)
+		return tourne
+	Reglages.stick_precis = true
+	var lente: float = await vitesse.call(0.3)
+	var fond: float = await vitesse.call(1.0)
+	jeu.pieton.accroupi = true
+	var baisse: float = await vitesse.call(0.3)
+	jeu.pieton.accroupi = false
+	Reglages.stick_precis = false
+	var brute: float = await vitesse.call(0.3)
+	var fond_brut: float = await vitesse.call(1.0)
+	r.a_pied = lente > 0.0 and lente < brute * 0.35 and absf(baisse - lente) < 0.02 and absf(fond - fond_brut) < 0.05
+	jeu.monter(jeu.voiture)
+	await _images(4)
+	var orbite := func() -> float:
+		jeu.camera._orbite = Vector2.ZERO
+		await _stick_droit(0.35, 0.0)
+		await _images(20)
+		var o := absf(jeu.camera._orbite.x)
+		await _stick_droit(0.0, 0.0)
+		return o
+	var o_brut: float = await orbite.call()
+	Reglages.stick_precis = true
+	var o_precis: float = await orbite.call()
+	r.au_volant = o_precis > 0.0 and o_precis < o_brut * 0.45
+	jeu.descendre()
+	# gardé en mémoire
+	Reglages.stick_precis = false
+	Reglages.enregistrer()
+	Reglages.stick_precis = true
+	Reglages.charger()
+	r.garde = not Reglages.stick_precis
+	Reglages.stick_precis = avant
+	Reglages.enregistrer()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; à pied, poussée de 30 %% : %.1f degrés par seconde au lieu de %.1f ; à fond %.0f et %.0f" % [r, rad_to_deg(lente), rad_to_deg(brute), rad_to_deg(fond), rad_to_deg(fond_brut)]]

@@ -233,6 +233,10 @@ func _construire_reglages() -> void:
 	sens.value = Reglages.sensibilite
 	sens.value_changed.connect(func(x: float) -> void: Reglages.modifier("sensibilite", x))
 	_ligne(v, "Vitesse du regard (souris, stick)", sens)
+	var precis := CheckButton.new()
+	precis.button_pressed = Reglages.stick_precis
+	precis.toggled.connect(func(b: bool) -> void: Reglages.modifier("stick_precis", b))
+	_ligne(v, "Stick précis (manette : petite poussée, regard lent)", precis)
 	var aides := CheckButton.new()
 	aides.button_pressed = Reglages.aides
 	aides.toggled.connect(func(b: bool) -> void: Reglages.modifier("aides", b))

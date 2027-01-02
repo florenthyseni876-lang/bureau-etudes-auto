@@ -104,6 +104,9 @@ Plus rien.
 
 - **Pleins phares** (ajout accepté par le joueur le 1er janvier) : L au clavier, croix ↑ à la manette, la nuit et au volant seulement ; témoin bleu ;
   ni amende ni règle nouvelle. Le web n'a que le croisement automatique.
+- **Stick précis** (manette ; décidé par le coordinateur le 2 janvier, à sentir par le joueur) : le regard au stick droit, à pied et au volant, part
+  de zéro au bord de la zone morte et atteint la même vitesse qu'avant à fond ; avant, il partait d'un coup à 22 degrés par seconde. Allumé par
+  défaut, réglable ; ni la direction, ni les pédales, ni les menus, ni la souris.
 - **Autobus en ville** (ajout accepté par le joueur le 1er janvier) : deux lignes de cinq arrêts, un à trois bus selon la qualité, de 5 h 30 à 23 h 30 ;
   aucun si la circulation est coupée. On ne monte pas à bord. Le web n'a pas de bus.
 
