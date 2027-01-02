@@ -407,7 +407,7 @@ func flasher(inf: Dictionary) -> void:
 			return
 	var b := BaremePolice.calculer(inf)
 	dossier.dettes.append({"montant": b.montant, "points": b.points, "jour": Partie.jour, "motifs": [b.texte + " (radar automatique)"]})
-	Interface.notifier("Flashé par un radar : %d km/h (limite %d). L'amende arrivera par courrier." % [roundi(inf.vitesse), inf.limite], "attention")
+	Interface.notifier("Flashé par un radar : %d km/h (limite %d). %s" % [roundi(inf.vitesse), inf.limite, PanneauxPolice.phrase_ami(jeu) if Partie.invite else "L'amende arrivera par courrier."], "attention")
 
 
 func _courrier(jour: int) -> void:

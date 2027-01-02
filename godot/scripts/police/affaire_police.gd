@@ -436,8 +436,9 @@ func _echapper() -> void:
 	var tot := total()
 	police.dossier.dettes.append({"montant": roundf(tot.montant * 1.5), "points": tot.points, "jour": Partie.jour,
 		"motifs": tot.lignes.map(func(l: Dictionary) -> String: return l.texte)})
-	Interface.notifier("Vous avez semé la police… mais votre plaque a été relevée : l'amende arrivera par courrier, 50 % plus chère.", "attention")
-	police.alerter("SEMÉE", "Plaque relevée : l'amende arrivera par courrier")
+	var ami := PanneauxPolice.phrase_ami(police.jeu)
+	Interface.notifier("Vous avez semé la police… mais votre plaque a été relevée%s" % (" : l'amende arrivera par courrier, 50 % plus chère." if ami == "" else ". " + ami), "attention")
+	police.alerter("SEMÉE", "Plaque relevée" + (" : l'amende arrivera par courrier" if ami == "" else ""))
 	police.finir_affaire()
 
 
