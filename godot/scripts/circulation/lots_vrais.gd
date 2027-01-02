@@ -8,8 +8,8 @@ extends RefCounted
 ## Halo des feux la nuit : rayon (m), éclat au centre ; il s'éteint au carré vers le bord. Un lot, deux triangles par feu.
 const APPEL := 0.9                ## s : durée des deux appels de phares
 ## Rond des phares au sol, la nuit : dans le même lot que les halos, sans vraie lumière. Largeur et longueur (m), éclat, distance où il s'efface.
-const ROND := Vector2(6.5, 13.0)
-const ROND_ECLAT := 0.3
+const ROND := Vector2(8.5, 15.0)
+const ROND_ECLAT := 0.28
 const ROND_PORTEE := Vector2(42.0, 60.0)
 const RONDS := 12                 ## au plus par lot
 const RONDS_PAR_FILE := 2         ## au-delà, ils se superposeraient : lumière brûlée et pixels peints plusieurs fois
@@ -42,8 +42,8 @@ void fragment() {
 		// du pare-chocs (v = 0) au bout : il s'élargit, et s'éteint en douceur de tous les côtés
 		float v = 1.0 - UV.y;
 		float cote = abs(UV.x * 2.0 - 1.0) / mix(0.5, 1.0, v);
-		k = (1.0 - smoothstep(0.0, 1.0, cote)) * smoothstep(0.0, 0.22, v) * (1.0 - v);
-		k = sqrt(k) * (1.0 - smoothstep(0.55, 1.0, max(cote, v)));
+		k = exp(-3.0 * cote * cote) * (1.0 - smoothstep(0.35, 1.0, cote));      // en cloche : aucun flanc net
+		k *= smoothstep(0.0, 0.25, v) * (1.0 - v) * (1.0 - v) * 1.9;
 	}
 	ALBEDO = v_eclat * k * k;
 }"

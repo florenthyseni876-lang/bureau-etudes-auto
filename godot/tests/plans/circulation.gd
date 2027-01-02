@@ -92,11 +92,11 @@ func _plan_visages() -> void:
 	await _attendre(8)
 
 
-## Ronds de lumière des phares au sol, avant (à gauche) et après : rue de la ville, file au feu, nationale droite, Corniche.
+## Ronds de lumière des phares au sol, avant (à gauche) et après : rue de la ville, file au feu, nationale droite, Corniche, et notre voiture face à une autre.
 func _plan_ronds() -> void:
 	Interface.fermer_tout()
 	var vignette := Vector2i(800, 450)
-	var planche := Image.create(vignette.x * 2, vignette.y * 4, false, Image.FORMAT_RGB8)
+	var planche := Image.create(vignette.x * 2, vignette.y * 5, false, Image.FORMAT_RGB8)
 	var c := jeu.get_node("Circulation") as Circulation
 	var t := jeu.get_node("TraficRegions") as TraficRegions
 	(jeu.get_node("Police") as Police).active = false
@@ -108,7 +108,7 @@ func _plan_ronds() -> void:
 	t._materiau.set_shader_parameter("nuit", 1.0)
 	jeu.hud.visible = false
 	var ch: Chemin = Regions.instance.reseau.troncon_id("MI_Co1").chemin
-	for k in 4:
+	for k in 5:
 		c.vider()
 		c.imposer_densite(0, 0)
 		c.set_process(false)
@@ -130,17 +130,22 @@ func _plan_ronds() -> void:
 					break
 		else:
 			lot = t.vrais
-			if k == 2:
-				oeil = Vector3(-430, 1.7, 2.0)
+			if k == 4:
+				jeu.voiture.placer(Vector3(-437, 0, 2.0), -PI * 0.5)
+				if not jeu.voiture_conduite:
+					jeu.monter(jeu.voiture)
+				jeu.voiture.phares_allumes = true
+			if k != 3:
+				oeil = Vector3(-430, 1.7 if k == 2 else 3.0, 2.0)
 				vise = Vector3(-500, 0.6, -1.0)
 			else:
 				oeil = Vector3(ch.pos(330.0, 2.0).x, 1.7, ch.pos(330.0, 2.0).y)
 				vise = Vector3(ch.pos(375.0, 0.0).x, 0.6, ch.pos(375.0, 0.0).y)
 			await Regions.instance.preparer_autour(oeil.x, oeil.z, true)
-			for q: Array in [[16.0, -1.0, 0], [34.0, -1.0, 2], [22.0, 1.0, 3]]:
+			for q: Array in [[16.0 if k != 4 else 30.0, -1.0, 0], [44.0, -1.0, 2], [22.0 if k != 4 else 60.0, 1.0, 3]]:
 				var v := t.poser(0, 0.0, 0.0, q[2])
-				var sur: Vector2 = Vector2(-430.0 - q[0], 2.0 * q[1]) if k == 2 else ch.pos(330.0 + q[0], 2.0 * q[1])
-				var cap: Vector2 = Vector2(-1, 0) if k == 2 else ch.tangente(330.0 + q[0])
+				var sur: Vector2 = Vector2(-430.0 - q[0], 2.0 * q[1]) if k != 3 else ch.pos(330.0 + q[0], 2.0 * q[1])
+				var cap: Vector2 = Vector2(-1, 0) if k != 3 else ch.tangente(330.0 + q[0])
 				v.x = sur.x
 				v.z = sur.y
 				v.ry = atan2(cap.x * q[1], cap.y * q[1])
@@ -149,6 +154,11 @@ func _plan_ronds() -> void:
 		jeu.camera.look_at(vise)
 		jeu.camera.fov = 60.0
 		await _attendre(30)
+		var modeles: Array[String] = []
+		for v in t.voitures:
+			if v.on:
+				modeles.append(v.modele.id)
+		c.corps.demander(modeles)
 		c.corps.finir()
 		for v in c.voitures + t.voitures:
 			v.attend = false
