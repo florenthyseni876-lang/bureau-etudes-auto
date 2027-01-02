@@ -160,6 +160,7 @@ func _semaine(cas: String, graine: int, niveau: int) -> void:
 		cas, graine, float(g.rx.get("atelier", 0.0)) + float(g.rx.get("autres", 0.0)), float(ch.get("pieces", 0.0)), float(ch.get("personnel", 0.0)) + du, float(ch.get("batiment", 0.0)),
 		garage / j, perso / j, (garage + perso) / j, servis.joueur, servis.depots, servis.equipe, soir / j, reprises, int(perdus.attente) + int(perdus.accueil) + int(perdus.equipe), int((g.pl as Array)[0]),
 		utile / j, 660.0 - utile / j, float(s.get("compte", 0.0)), a.reputation])
+	print("BLOCAGES;%s;%d;voitures posées de force par leur pilote %d" % [cas, graine, ConducteurAuto.poses_de_force])
 	if x.garage and int(x.equipe) > 0:
 		var n := maxf(1.0, float(equipe.minutes))
 		print("EQUIPE;%s;%d;ponts %d;travaille %.0f %%;attend une pièce %.0f %%;sans voiture %.0f %%;voitures de l'équipe %.2f;dont en attente de pièce %.2f" % [cas, graine, a.garages[z].ponts.size(),

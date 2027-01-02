@@ -15,6 +15,7 @@ func tests() -> Array:
 	return [
 		["Viser dans un garage plein, outils pris : trois ponts occupés, clients, comptoir, étagère, établi, ordinateur, servantes (Ventoux)", _test_garage.bind(true)],
 		["Viser dans un garage plein, sans les outils, une voiture en panne capot ouvert : ce qui manque, « Inspecter »", _test_garage.bind(false)],
+		["À pied dans chaque garage, une voiture sur chaque pont : tous les gestes et les commandes ont un endroit où aller se mettre", _test_a_pied],
 		["Viser chez le préparateur et chez le carrossier, voitures aux postes", _test_tuning],
 		["Viser dans un logement et au magasin de pièces", _test_lieux],
 		["Viser cinq écrous au stick droit, joueur simulé au pouce imparfait : avec et sans « Stick précis »", _test_stick, MESURE],
@@ -399,3 +400,119 @@ func _test_stick() -> Array:
 		moyennes.append(somme / maxi(1, n))
 		dit.append("%s : cinq écrous en %.1f s (9 sur 10 sous %.1f s), %.2f s par écrou, %d dépassements, %d manqués sur %d" % [["sans « Stick précis »", "ralenti (essai)", "avec « Stick précis »", "les deux (essai)"][reglage], series[series.size() / 2], series[int(series.size() * 0.9)], moyennes[-1], depasse, rates, n])
 	return [moyennes.size() == 4 and moyennes[2] < moyennes[0] * 0.8, " ; ".join(dit)]
+
+
+## Tout ce qu'on atteint en marchant depuis l'accueil (corps de 30 cm de rayon, comme le joueur), par cases de 20 cm.
+func _a_pied(g: Garage, depuis: Vector3) -> Array[Vector3]:
+	const CASE := 0.2
+	var tient := func(p: Vector3) -> bool:
+		var q := PhysicsShapeQueryParameters3D.new()
+		var c := CylinderShape3D.new()
+		c.radius = 0.3
+		c.height = 1.2
+		q.shape = c
+		q.transform = Transform3D(Basis(), Vector3(p.x, 1.0, p.z))
+		q.collision_mask = Outils3D.COUCHE_MURS | Outils3D.COUCHE_VOITURES
+		q.exclude = [jeu.pieton.get_rid()]
+		return jeu.get_world_3d().direct_space_state.intersect_shape(q, 4).all(func(x: Dictionary) -> bool: return (x.collider as Node).name == "CorpsSol")
+	var vu := {Vector2i.ZERO: true}
+	var file := [Vector2i.ZERO]
+	var l: Array[Vector3] = []
+	var zone := g.interieur.grow(1.5)
+	while not file.is_empty():
+		var c: Vector2i = file.pop_back()
+		l.append(depuis + Vector3(c.x * CASE, 0, c.y * CASE))
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n := c + d
+			if vu.has(n):
+				continue
+			vu[n] = true
+			var p := depuis + Vector3(n.x * CASE, 0, n.y * CASE)
+			if zone.has_point(Vector2(p.x, p.z)) and tient.call(p):
+				file.append(n)
+	return l
+
+
+func _avancer_travaux(o: Dictionary) -> void:
+	for f: GestesTravail in jeu.atelier.familles_de(o):
+		if f is GestesFreins:
+			for w: Dictionary in f.e.w:
+				w.n = (w.n as Array).map(func(_q: int) -> int: return 0)
+		elif f is GestesVidange:
+			f.e.rempli = true
+			f.e.verse = (f as GestesVidange).capacite
+		elif f is GestesPieces:
+			f.e.pdoor = true
+
+
+func _test_a_pied() -> Array:
+	var a := jeu.atelier
+	var inter := jeu.interactions
+	a.arrivees_automatiques = false
+	a.gestes_detailles = true
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())
+	Partie.minute = 600.0
+	if jeu.mode == "volant":
+		jeu.descendre()
+	for k: String in ReglesAtelier.competences():
+		a.xp[k] = 5000.0
+	var r: Array[String] = []
+	var n := 0
+	var juste := {}
+	var faisables := {}
+	for x: Array in [["garage1", "meca"], ["garage2", "ventoux"], ["garage3", "aurele"], ["garage4", "brivio"]]:
+		(jeu.get_meta("carriere") as Carriere).embaucher(x[1])
+		var g := Garage.de_zone(x[0])
+		for mdl: String in ["clio4", "classea", "trafic3"]:
+			var l := []
+			for p in g.ponts:
+				var o := a.faire_venir_client(true, {"travaux": ["pneus", "huile", "filtre_huile", "filtre_hab"], "mdl": mdl, "rend": false}, x[0])
+				a.accepter(o)
+				a.voiture_de(o).placer(Vector3(p.global_position.x, 0, p.global_position.z), p.global_rotation.y)
+				l.append(o)
+			_pres_de(g.place_client)
+			await _images(8)
+			for o: Dictionary in l:
+				a.basculer_capot(o)
+			await _images(100)
+			for temps: String in ["au sol", "en cours", "levée"]:
+				for o: Dictionary in l:
+					if temps == "en cours":           # portière ouverte, huile versée, écrous retirés : la jauge, la trappe du filtre, les roues
+						_avancer_travaux(o)
+					elif temps == "levée":
+						a.pont_de(a.voiture_de(o)).regler_hauteur(PontElevateur.HAUT, a.voiture_de(o))
+				await _images(40)
+				var cases := _a_pied(g, Vector3(g.place_client.x, 0, g.place_client.z))
+				for it: Interactif in inter.liste.duplicate():
+					var commande: bool = it.noeud != null and g.ponts.any(func(p: PontElevateur) -> bool: return p.commande == it.noeud)
+					var geste: bool = it.geste and l.any(func(o: Dictionary) -> bool: return ":%s:" % o.id in it.nom)
+					if not (commande or geste) or not it.est_visible():
+						continue
+					var p := it.position()
+					var ou := 0
+					for c: Vector3 in cases:
+						for haut: float in [DEBOUT, BAISSE]:
+							var oeil := c + Vector3(0, haut, 0)
+							if ou >= 30 or oeil.distance_to(p) > it.portee or not _voit(oeil, p):
+								continue
+							inter.cible = null
+							inter.mettre_a_jour(oeil, (p - oeil).normalized(), 0.0, true)
+							ou += int(inter.cible == it or inter.cible != null and _famille(inter.cible.nom) == _famille(it.nom))
+					n += 1
+					if it.pourquoi_pas() != "":        # pas encore faisable : il passe derrière ce qui l'est (la roue derrière ses écrous)
+						continue
+					var nom := "%s %s %s %s" % [x[0], mdl, temps, ":".join(Array(it.nom.split(":")).filter(func(m: String) -> bool: return m != l[0].id))]
+					faisables[_famille(it.nom).get_slice(":", 0) + ":" + it.nom.split(":")[2] if geste else "pont"] = true
+					juste[nom] = mini(ou, int(juste.get(nom, 99999)))
+					if ou == 0:
+						r.append("%s : aucun endroit (%s %s, %s)" % [it.nom, x[0], mdl, temps])
+			for o: Dictionary in l:               # comme un départ, sans attendre la voiture
+				for f: GestesTravail in a.familles_de(o):
+					f.arreter()
+				a._gestes.erase(o.id)
+				inter.retirer_par_nom("atelier:%s:" % o.id)
+				a._fin_client(o)
+			await _images(4)
+	var noms := juste.keys()
+	noms.sort_custom(func(u: String, v: String) -> bool: return juste[u] < juste[v])
+	return [r.is_empty() and n > 200, "%d points, dont %s ; les plus étroits (places d'où on l'a, comptées jusqu'à 30) : %s ; %s" % [n, ", ".join(faisables.keys()), noms.slice(0, 8).map(func(k: String) -> String: return "%s %d" % [k, juste[k]]), " | ".join(r)]]

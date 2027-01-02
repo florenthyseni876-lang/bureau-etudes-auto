@@ -276,7 +276,7 @@ func _approcher(p: Vector3, portee: float) -> bool:
 		var convient := func(c: Vector3) -> bool:
 			var d := Vector2(c.x - p.x, c.z - p.z).length()
 			var oeil := Vector3(c.x, y + 1.65, c.z)
-			return d > 0.55 and d < 1.7 and oeil.distance_to(p) < portee - 0.15 and _voit(oeil, p)
+			return d > 0.55 and d < 2.2 and oeil.distance_to(p) < portee - 0.15 and _voit(oeil, p)
 		if convient.call(jeu.pieton.global_position):
 			return true
 		var l := _chemin(jeu.pieton.global_position, p, convient)
@@ -416,7 +416,7 @@ func _conduire(v: Voiture, points: Array[Vector3]) -> void:
 				await _freiner(v)
 				var g: Garage = Garage.par_zone.get(jeu.atelier.zone_travail(), jeu.garage)
 				v.placer(points[-1], g.cap_pont())
-				dire("POSÉE SUR LE PONT par le script")
+				_blocage("voiture posée sur le pont par le script")
 				return
 			_axe(JOY_AXIS_TRIGGER_RIGHT, 0.0)
 			for k in 130:
